@@ -3302,7 +3302,14 @@
           "step6": "Reconstrua os arquivos de inicialização e reinicie: <code>sudo update-initramfs -u -k all &amp;&amp; sudo update-grub &amp;&amp; sudo reboot</code>.",
           "step7": "Importe o pool mais uma vez: <code>sudo zpool import -f &lt;pool&gt;</code>. A restauração trouxe de volta o ID do host da máquina antiga, enquanto o pool carrega o do reinstalação, então ele não é importado na inicialização até este momento único; a partir daí, ele é. Então <code>sudo exportfs -ra</code>, e inicie o agente SysManage se ele não estiver rodando. O próprio estado do agente volta com a restauração, então ele se reconecta como o mesmo host; os backups dos outros hosts retomam em sua próxima janela.",
           "title": "9. O host de armazenamento faz o próprio backup",
-          "fig": "O host de armazenamento aparece por último na página de backups, como host de armazenamento, e sua única ação é Configurar o backup deste host."
+          "fig": "O host de armazenamento aparece por último na página de backups, como host de armazenamento, e sua única ação é Configurar o backup deste host.",
+          "pool_title": "Se o pool também for perdido",
+          "pool_intro": "Então os backups voltam primeiro da cópia na nuvem, e depois vêm as etapas acima, sem as etapas 1 e 2. O descongelamento do Deep Archive leva de 12 a 48 horas; a caixa de diálogo Restaurar mostra quanto tempo leva e quanto custa antes de qualquer coisa começar. Se o servidor do SysManage também tiver sido perdido, <a href=\"../runbooks/recover-from-cloud-copy.html\">Recuperar a partir da cópia na nuvem</a> faz à mão as restaurações abaixo.",
+          "pool1": "Reinstale o sistema operacional em um disco novo e instale as ferramentas do ZFS, o restate 2.2 ou posterior e o agente do SysManage; depois aprove o agente. Até que seus arquivos antigos voltem na etapa 5, ele é um host novo.",
+          "pool2": "Crie o pool novamente com o nome antigo, para que os conjuntos de dados voltem com os nomes que a cópia na nuvem registrou: <code>sudo zpool create -O compression=lz4 &lt;pool&gt; &lt;disks&gt;</code>.",
+          "pool3": "Na página Backups, abra <strong>Restaurar</strong> no cartão Cópia na nuvem e restaure primeiro o conjunto de dados do caminho de armazenamento, com o nome antigo e com <strong>Restaurar em</strong> definido para o host novo. Quando ele voltar, devolva o ponto de montagem antigo: <code>sudo zfs set mountpoint=&lt;storage path&gt; &lt;dataset&gt;</code>. Os conjuntos de dados abaixo dele então ficam onde estavam.",
+          "pool4": "Restaure todos os outros conjuntos de dados da mesma forma, cada um com o nome antigo, começando pelo repositório do próprio host de armazenamento (<code>&lt;fqdn&gt;-&lt;short id&gt;</code>), de que as etapas acima precisam. Depois monte todos: <code>sudo zfs mount -a</code>.",
+          "pool5": "Continue com a etapa 3 acima. Quando a etapa 7 tiver trazido o agente antigo de volta como o host antigo, exclua o host temporário que o agente novo criou."
         },
         "proxy_note": "Em um destino que usa o restate-proxy, o armazenamento em si e a conta de backup são configurados da mesma forma, mas os hosts que fazem backup pelo proxy não montam nada e não recebem exportação: as configurações do servidor NFS abaixo são necessárias apenas para os hosts que ainda usam NFS. <a href=\"backup-proxy.html\">Backups via HTTPS com restate-proxy</a> trata do que o proxy acrescenta: seu pacote, seu certificado e uma concessão para cada host."
       },
@@ -18339,7 +18346,8 @@
           "title": "Alertas de backup",
           "body": "Com o <a href=\"alerting.html\">motor de alertas</a>, uma regra <strong>Saúde dos backups</strong> gera um alerta por host quando os backups dele precisam de atenção: o último backup falhou ou está atrasado, a última verificação do repositório falhou ou o cache de gravação dele ultrapassa o limite do destino. No host de armazenamento, ela também cobre os problemas de armazenamento do destino: uma unidade com falha, um armazenamento criticamente cheio ou uma selagem, limpeza ou verificação que não foi executada a tempo. Um backup com falha, uma unidade com falha ou um armazenamento criticamente cheio é crítico; qualquer outra coisa é um aviso. A gravidade do alerta é elevada no próprio alerta; ele é resolvido, com uma notificação, quando tudo volta a ficar saudável, e repetido diariamente até que alguém o reconheça. Um host sem política de backup nunca gera alerta.",
           "params": "Os parâmetros da regra: <code>statuses</code> (padrão <code>[\"failed\", \"overdue\"]</code>; adicione <code>\"incomplete\"</code> para backups que pularam arquivos ilegíveis), <code>max_age_hours</code> (também alerta quando não há um backup bem-sucedido há esse número de horas), <code>check_failed</code>, <code>write_cache</code> e <code>storage</code> (cada um ativado por padrão) e <code>renotify_minutes</code> (1440).",
-          "verification": "A verificação agendada alimenta a mesma regra: uma passagem com leitura completa com falha é crítica, e um host que não teve nenhuma aprovada dentro da cadência é um aviso. Desative ambos com <code>verification</code> definido como <code>false</code> nos parâmetros da regra."
+          "verification": "A verificação agendada alimenta a mesma regra: uma passagem com leitura completa com falha é crítica, e um host que não teve nenhuma aprovada dentro da cadência é um aviso. Desative ambos com <code>verification</code> definido como <code>false</code> nos parâmetros da regra.",
+          "cloudcopy": "No host de armazenamento, o mesmo alerta cobre a sua cópia na nuvem: a última verificação ou envio falhou (crítico), ou nenhum envio bem-sucedido em 48 horas enquanto nada está sendo enviado (um aviso)."
         },
         "requirements": {
           "title": "Requisitos",
@@ -18408,7 +18416,9 @@
           "setup": "<strong>Configuração.</strong> Na página Backups, <strong>Configurar a cópia na nuvem</strong> pede o bucket, sua região e uma chave de acesso; todo o resto tem um valor padrão. Em seguida, <strong>Configuração do bucket</strong> mostra o que aplicar na AWS: os comandos <code>aws</code> que criam o bucket com Object Lock, suas regras de ciclo de vida (<code>lifecycle.json</code>) e um usuário IAM cuja política (<code>iam-policy.json</code>) pode enviar, ler e descongelar sob o prefixo da cópia, mas nunca excluir nada. <strong>Verificar o bucket</strong> comprova que as credenciais conseguem enviar dados e mostra se o Object Lock está ativado.",
           "status": "<strong>Status.</strong> O cartão de cópia em nuvem exibe o que é armazenado por conjunto de dados, o último upload bem-sucedido, o próximo, uma estimativa do custo mensal e a última tarefa. Uma cópia sem uploads bons nos últimos 48 horas é marcada como <strong>Vencida</strong>.",
           "title": "Cópia em nuvem: Glacier S3 Deep Archive",
-          "runbook": "<strong>Passo a passo.</strong> <a href=\"../runbooks/recover-from-cloud-copy.html\">Recuperar a partir da cópia na nuvem</a> mostra como exportar as chaves para um cofre de senhas, comprovar uma restauração e restaurar manualmente apenas com a exportação quando o servidor SysManage também não existe mais."
+          "runbook": "<strong>Passo a passo.</strong> <a href=\"../runbooks/recover-from-cloud-copy.html\">Recuperar a partir da cópia na nuvem</a> mostra como exportar as chaves para um cofre de senhas, comprovar uma restauração e restaurar manualmente apenas com a exportação quando o servidor SysManage também não existe mais.",
+          "moving": "Uma cópia que ainda está sendo enviada e informou progresso nas últimas seis horas não está atrasada: a primeira cópia completa de um armazenamento grande pode levar dias.",
+          "others": "<strong>Antes de adicionar um conjunto de dados.</strong> Cada verificação e cada envio listam, nas configurações da cópia, os outros conjuntos de dados do host de armazenamento, cada um com seu tamanho e aproximadamente quanto custa por mês uma cópia completa na classe de armazenamento da cópia; <strong>Adicionar</strong> o inclui na cópia. Uma restauração pode ir para outro host (<strong>Restaurar em</strong>): a máquina reinstalada, quando o host de armazenamento e seu pool foram perdidos."
         }
       },
       "backupops": {
@@ -21344,7 +21354,7 @@
         },
         "description": "Avalie sua infraestrutura em relação a diversas estruturas de conformidade:",
         "disa_stig": {
-          "description": "Guia de Implementação Técnica de Segurança da Agência de Sistemas de Informação para Linux, a partir do RHEL 8 STIG.",
+          "description": "Regras do Security Technical Implementation Guide da Defense Information Systems Agency, do STIG do RHEL 8, verificadas apenas no Red Hat Enterprise Linux e em suas recompilações (Rocky Linux, AlmaLinux, CentOS, Oracle Linux).",
           "title": "DISA STIG"
         },
         "title": "Suportado Frameworks"

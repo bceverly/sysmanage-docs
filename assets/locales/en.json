@@ -2502,7 +2502,14 @@
           "step5": "Restore the system's files with the agent stopped (<code>sudo systemctl stop sysmanage-agent</code>; installing its package started it): <code>sudo restate restore --plan --allow-unverified &lt;repository&gt;::&lt;snapshot&gt;</code> to see what comes back, then the same with <code>--check-first --root / --exclude /etc/fstab --exclude /etc/crypttab</code>, which keeps the new installation's own <code>fstab</code> and <code>crypttab</code>, since the reinstall made new volumes. Or restore with <code>--root /restore</code> into an empty directory to copy from by hand. Use <code>--trusted-key</code> with the target's signing key instead of <code>--allow-unverified</code> when snapshot signing is on.",
           "step6": "Rebuild the boot files and restart: <code>sudo update-initramfs -u -k all &amp;&amp; sudo update-grub &amp;&amp; sudo reboot</code>.",
           "step7": "Import the pool once more: <code>sudo zpool import -f &lt;pool&gt;</code>. The restore brought back the old machine's host ID while the pool carries the reinstall's, so it is not imported at boot until this one time; from then on it is. Then <code>sudo exportfs -ra</code>, and start the SysManage agent if it is not running. The agent's own state comes back with the restore, so it reconnects as the same host; the other hosts' backups resume on their next window.",
-          "fig": "The storage host is listed last on the Backups page, as the storage host, and its only action is Configure self-backup."
+          "fig": "The storage host is listed last on the Backups page, as the storage host, and its only action is Configure self-backup.",
+          "pool_title": "If the pool is lost too",
+          "pool_intro": "Then the backups come back from the cloud copy first, and the steps above follow, without steps 1 and 2. A Deep Archive thaw takes 12 to 48 hours; the Restore dialog shows how long and what it costs before anything starts. If the SysManage server is gone as well, <a href=\"../runbooks/recover-from-cloud-copy.html\">Recover From the Cloud Copy</a> does the restores below by hand.",
+          "pool1": "Reinstall the operating system on a new disk and install the ZFS tools, restate 2.2 or later and the SysManage agent, then approve the agent. Until its old files come back in step 5, it is a new host.",
+          "pool2": "Create the pool again under its old name, so the datasets come back under the names the cloud copy recorded: <code>sudo zpool create -O compression=lz4 &lt;pool&gt; &lt;disks&gt;</code>.",
+          "pool3": "On the Backups page, open <strong>Restore</strong> on the Cloud copy card and restore the dataset at the storage path first, under its old name, with <strong>Restore onto</strong> set to the new host. When it is back, give it its old mount point: <code>sudo zfs set mountpoint=&lt;storage path&gt; &lt;dataset&gt;</code>. The datasets under it then land where they were.",
+          "pool4": "Restore every other dataset the same way, each under its old name, starting with the storage host's own repository (<code>&lt;fqdn&gt;-&lt;short id&gt;</code>), which the steps above need. Then mount them all: <code>sudo zfs mount -a</code>.",
+          "pool5": "Carry on with step 3 above. When step 7 has brought the old agent back as the old host, delete the temporary host the new agent made."
         },
         "proxy_note": "On a target that uses restate-proxy, the storage itself and the backup account are set up the same way, but hosts that back up through the proxy mount nothing and get no export: the NFS server settings below are needed only for hosts that still use NFS. <a href=\"backup-proxy.html\">Backups over HTTPS with restate-proxy</a> covers what the proxy adds: its package, its certificate and a grant for each host."
       },
@@ -4949,7 +4956,8 @@
           "title": "Backup alerts",
           "body": "With the <a href=\"alerting.html\">alerting engine</a>, a <strong>Backup health</strong> rule raises one alert per host when its backups need attention: the last backup failed or is overdue, the last repository check failed, or its write cache is over the target's budget. On the storage host it also covers the target's storage problems: a failed drive, critically full storage, or a seal, prune or check that has not run in time. A failed backup, a failed drive or critically full storage is critical; anything else is a warning. The alert is escalated in place, resolved, with a notice, when everything is healthy again, and repeated daily until someone acknowledges it. A host without a backup policy is never alerted on.",
           "params": "The rule's parameters: <code>statuses</code> (default <code>[\"failed\", \"overdue\"]</code>; add <code>\"incomplete\"</code> for backups that skipped unreadable files), <code>max_age_hours</code> (also alert when there has been no good backup in that many hours), <code>check_failed</code>, <code>write_cache</code> and <code>storage</code> (each on by default), and <code>renotify_minutes</code> (1440).",
-          "verification": "Scheduled verification feeds the same rule: a failed full-read pass is critical, and a host that has not passed one within its cadence is a warning. Turn both off with <code>verification</code> set to <code>false</code> in the rule's parameters."
+          "verification": "Scheduled verification feeds the same rule: a failed full-read pass is critical, and a host that has not passed one within its cadence is a warning. Turn both off with <code>verification</code> set to <code>false</code> in the rule's parameters.",
+          "cloudcopy": "On the storage host the same alert covers its cloud copy: the last check or upload failed (critical), or no good upload in 48 hours while nothing is uploading (a warning)."
         },
         "requirements": {
           "title": "Requirements",
@@ -5018,7 +5026,9 @@
           "export": "<strong>Export keys.</strong> Everything a restore needs without SysManage, sealed to your own OpenPGP key like the break-glass export: the bucket, region and prefix, the credentials, every key the copy has held, the record of every stream and its parts, and a README with the procedure by hand. Export again after every <strong>New key</strong>. It needs both <strong>Manage Backups</strong> and <strong>Restore Files</strong>, and every export is audited.",
           "lapse": "<strong>After a lapse.</strong> Setting the copy up and running it needs Professional+. Without it the copy is frozen, not removed: nothing new is uploaded, and the record of what is in the bucket, <strong>Restore</strong>, <strong>Check the bucket</strong>, <strong>Turn off</strong> and <strong>Export keys</strong> keep working.",
           "requirements": "<strong>Requirements.</strong> A storage host on ZFS, on Linux or FreeBSD, with a SysManage agent that has the cloud copy. Air-gapped sites have no cloud copy: nothing on such a site may reach out. An S3-compatible store can stand in for AWS under <strong>S3-compatible endpoint</strong>.",
-          "runbook": "<strong>Step by step.</strong> <a href=\"../runbooks/recover-from-cloud-copy.html\">Recover From the Cloud Copy</a> walks through exporting the keys into a password vault, proving a restore, and restoring by hand with only the export when the SysManage server is gone too."
+          "runbook": "<strong>Step by step.</strong> <a href=\"../runbooks/recover-from-cloud-copy.html\">Recover From the Cloud Copy</a> walks through exporting the keys into a password vault, proving a restore, and restoring by hand with only the export when the SysManage server is gone too.",
+          "moving": "A copy that is still uploading, and has reported progress in the last six hours, is not overdue: a first full of a large store can take days.",
+          "others": "<strong>Before adding a dataset.</strong> Each check and upload lists the storage host's other datasets in the copy's settings, each with its size and about what one full copy of it costs a month in the copy's storage class; <strong>Add</strong> puts it in the copy. A restore can go onto another host (<strong>Restore onto</strong>): the reinstalled machine, when the storage host and its pool are gone."
         }
       },
       "backupops": {
@@ -19987,7 +19997,7 @@
         },
         "description": "Assess your infrastructure against multiple compliance frameworks:",
         "disa_stig": {
-          "description": "Defense Information Systems Agency Security Technical Implementation Guide rules for Linux, from the RHEL 8 STIG.",
+          "description": "Defense Information Systems Agency Security Technical Implementation Guide rules from the RHEL 8 STIG, checked on Red Hat Enterprise Linux and its rebuilds (Rocky Linux, AlmaLinux, CentOS, Oracle Linux) only.",
           "title": "DISA STIG"
         },
         "title": "Supported Frameworks"

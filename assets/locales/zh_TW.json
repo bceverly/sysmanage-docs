@@ -3302,7 +3302,14 @@
           "step6": "重構開機檔案並重新啟動: <code>sudo update-initramfs -u -k all &amp;&amp; sudo update-grub &amp;&amp; sudo reboot</code>.",
           "step7": "再匯入池一次：<code>sudo zpool import -f &lt;pool&gt;</code>。恢復後，舊主機的機組ID會重新出現，而池則保留重裝的資訊，因此它不會在開機時匯入，直到這個時間點；從那時開始，它就會定期匯入。然後<code>sudo exportfs -ra</code>，並啟動SysManage代理，如果它沒有運行。代理自己的狀態會隨著恢復而回歸，所以它會重新連接為同一主機；其他主機的備份會在下一個時間窗口中繼續進行。",
           "title": "9. 儲存主機備份自身",
-          "fig": "儲存主機在備份頁面上列在最後，標示為儲存主機，它唯一的操作是「設定自身備份」。"
+          "fig": "儲存主機在備份頁面上列在最後，標示為儲存主機，它唯一的操作是「設定自身備份」。",
+          "pool_title": "如果集區也遺失了",
+          "pool_intro": "這時先從雲端副本還原備份，再執行上面的步驟，但略過第 1 步和第 2 步。從 Deep Archive 解凍需要 12 到 48 小時；「還原」對話方塊會在開始之前顯示需要多久以及費用。如果 SysManage 伺服器也已遺失，<a href=\"../runbooks/recover-from-cloud-copy.html\">從雲端副本復原</a> 會以手動方式完成下面的還原。",
+          "pool1": "在新磁碟上重新安裝作業系統，並安裝 ZFS 工具、restate 2.2 或更新版本以及 SysManage 代理程式，然後核准該代理程式。在第 5 步還原其舊檔案之前，它是一台新主機。",
+          "pool2": "以原本的名稱重新建立集區，讓資料集以雲端副本記錄的名稱還原：<code>sudo zpool create -O compression=lz4 &lt;pool&gt; &lt;disks&gt;</code>。",
+          "pool3": "在「備份」頁面的雲端副本卡片上開啟 <strong>還原</strong>，先以原本的名稱還原儲存路徑處的資料集，並將 <strong>還原到</strong> 設為新主機。還原完成後，為它設定原本的掛載點：<code>sudo zfs set mountpoint=&lt;storage path&gt; &lt;dataset&gt;</code>。其下的資料集隨後會回到原本的位置。",
+          "pool4": "以同樣的方式還原其他每個資料集，各自使用原本的名稱，先從儲存主機自己的存放庫（<code>&lt;fqdn&gt;-&lt;short id&gt;</code>）開始，上面的步驟需要它。然後全部掛載：<code>sudo zfs mount -a</code>。",
+          "pool5": "從上面的第 3 步繼續。當第 7 步讓舊代理程式以原本的主機身分回來後，刪除新代理程式建立的暫時主機。"
         },
         "proxy_note": "在使用 restate-proxy 的目標上，儲存空間本身和備份帳戶的設定方式相同，但透過 Proxy 備份的主機不掛載任何東西，也不會取得匯出：下方的 NFS 伺服器設定只有仍使用 NFS 的主機才需要。<a href=\"backup-proxy.html\">使用 restate-proxy 透過 HTTPS 備份</a>說明了 Proxy 增加的內容：它的套件、它的憑證，以及每台主機的存取授權。"
       },
@@ -18339,7 +18346,8 @@
           "title": "備份警示",
           "body": "搭配<a href=\"alerting.html\">警示引擎</a>，<strong>備份健康狀況</strong>規則會在主機的備份需要關注時，為每部主機發出一則警示：上一次備份失敗或逾期、上一次儲存庫檢查失敗，或其寫入快取超出目標的上限。在儲存主機上，它還涵蓋目標的儲存問題：磁碟機故障、儲存空間嚴重不足，或封存、清理、檢查未按時執行。備份失敗、磁碟機故障或儲存空間嚴重不足屬於嚴重等級；其他情況為警告。警示會在原有警示上直接升級，在一切恢復正常時附帶通知予以解決，並且每天重複，直到有人確認。沒有備份策略的主機永遠不會觸發警示。",
           "params": "規則的參數：<code>statuses</code>（預設為 <code>[\"failed\", \"overdue\"]</code>；加入 <code>\"incomplete\"</code> 可涵蓋略過了無法讀取檔案的備份）、<code>max_age_hours</code>（在這麼多小時內沒有成功備份時也發出警示）、<code>check_failed</code>、<code>write_cache</code> 和 <code>storage</code>（預設皆開啟），以及 <code>renotify_minutes</code>（1440）。",
-          "verification": "排程驗證也會影響同一規則：完整讀取驗證失敗為嚴重，在週期內未通過的主機為警告。在規則參數中將 <code>verification</code> 設為 <code>false</code> 即可同時關閉兩者。"
+          "verification": "排程驗證也會影響同一規則：完整讀取驗證失敗為嚴重，在週期內未通過的主機為警告。在規則參數中將 <code>verification</code> 設為 <code>false</code> 即可同時關閉兩者。",
+          "cloudcopy": "在儲存主機上，同一警示也涵蓋其雲端副本：上一次檢查或上傳失敗（嚴重），或在沒有任何上傳進行時 48 小時內沒有成功上傳（警告）。"
         },
         "requirements": {
           "title": "需求",
@@ -18408,7 +18416,9 @@
           "setup": "<strong>設定它。</strong>在備份頁面，<strong>設置雲端副本</strong>需要指定桶、區域和存取密鑰；其他選項則使用預設值。<strong>桶設定</strong>然後顯示在 AWS 中應使用的命令：<code>aws</code>建立具有物件鎖定、生命週期規則（<code>lifecycle.json</code>）和 IAM 使用者（其策略（<code>iam-policy.json</code>）允許上傳、讀取和解凍，但永遠不能刪除任何內容）的桶。<strong>檢查桶</strong>驗證憑證可以上傳並顯示物件鎖定是否啟用。",
           "status": "<strong>狀態。</strong>雲端複製卡顯示每組資料集儲存了什麼、最後一次成功上傳時間、下一次預期上傳時間、每月費用估算以及最近一次作業。沒有在 48 小時內有任何成功上傳的複製將被標記為 <strong>過期</strong>。",
           "title": "雲端備份：S3 冰川深存檔",
-          "runbook": "<strong>逐步操作。</strong><a href=\"../runbooks/recover-from-cloud-copy.html\">從雲端副本還原</a>逐步說明如何將金鑰匯出到密碼保險庫、驗證一次還原，以及在 SysManage 伺服器也已不存在時，僅憑匯出檔手動還原。"
+          "runbook": "<strong>逐步操作。</strong><a href=\"../runbooks/recover-from-cloud-copy.html\">從雲端副本還原</a>逐步說明如何將金鑰匯出到密碼保險庫、驗證一次還原，以及在 SysManage 伺服器也已不存在時，僅憑匯出檔手動還原。",
+          "moving": "仍在上傳、且在過去六小時內回報過進度的副本不算逾期：大型儲存空間的第一次完整副本可能需要數天。",
+          "others": "<strong>新增資料集之前。</strong> 每次檢查和上傳都會在副本設定中列出儲存主機上的其他資料集，並顯示每個資料集的大小，以及依副本的儲存類別保存一份完整副本每月的大約費用；<strong>新增</strong> 會將它加入副本。還原可以送到另一台主機（<strong>還原到</strong>）：當儲存主機及其集區都遺失時，即重新安裝的機器。"
         }
       },
       "backupops": {
@@ -21344,7 +21354,7 @@
         },
         "description": "根據多個合規性框架評估您的基礎架構：",
         "disa_stig": {
-          "description": "來自紅帽企業版 Linux 8 (RHEL 8) 安全技術實踐指南的國防資訊系統機構規則",
+          "description": "美國國防資訊系統局（DISA）安全技術實施指南中來自 RHEL 8 STIG 的規則，僅在 Red Hat Enterprise Linux 及其重建發行版（Rocky Linux、AlmaLinux、CentOS、Oracle Linux）上檢查。",
           "title": "DISA STIG"
         },
         "title": "支援 Frameworks"

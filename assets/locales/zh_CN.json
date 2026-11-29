@@ -3302,7 +3302,14 @@
           "step6": "重新构建启动文件并重启：<code>sudo update-initramfs -u -k all &amp;&amp; sudo update-grub &amp;&amp; sudo reboot</code>。",
           "step7": "再导入池：<code>sudo zpool import -f &lt;pool&gt;</code>。恢复后，旧主机的主机ID被恢复，而池携带了重新安装的ID，因此它不会在启动时导入，直到这一次；从那时开始，它会导入。然后<code>sudo exportfs -ra</code>，并启动SysManage代理，如果它没有运行。代理自己的状态也随着恢复回来，所以它会以相同的主机重新连接；其他主机的备份将在下一个时间窗口中继续。",
           "title": "9. 存储主机备份自身",
-          "fig": "存储主机在备份页面上列在最后，标示为存储主机，它唯一的操作是“配置自身备份”。"
+          "fig": "存储主机在备份页面上列在最后，标示为存储主机，它唯一的操作是“配置自身备份”。",
+          "pool_title": "如果存储池也丢失了",
+          "pool_intro": "这时先从云副本恢复备份，然后执行上面的步骤，但跳过第 1 步和第 2 步。从 Deep Archive 解冻需要 12 到 48 小时；“恢复”对话框会在开始之前显示需要多长时间以及费用。如果 SysManage 服务器也已丢失，<a href=\"../runbooks/recover-from-cloud-copy.html\">从云副本恢复</a> 会手动完成下面的恢复。",
+          "pool1": "在新磁盘上重新安装操作系统，并安装 ZFS 工具、restate 2.2 或更高版本以及 SysManage 代理，然后批准该代理。在第 5 步恢复其旧文件之前，它是一台新主机。",
+          "pool2": "用原来的名称重新创建存储池，使数据集以云副本记录的名称恢复：<code>sudo zpool create -O compression=lz4 &lt;pool&gt; &lt;disks&gt;</code>。",
+          "pool3": "在“备份”页面的云副本卡片上打开 <strong>恢复</strong>，先以原来的名称恢复存储路径处的数据集，并将 <strong>恢复到</strong> 设为新主机。恢复完成后，为它设置原来的挂载点：<code>sudo zfs set mountpoint=&lt;storage path&gt; &lt;dataset&gt;</code>。其下的数据集随后会回到原来的位置。",
+          "pool4": "用同样的方法恢复其他每个数据集，各自使用原来的名称，先从存储主机自己的存储库（<code>&lt;fqdn&gt;-&lt;short id&gt;</code>）开始，上面的步骤需要它。然后全部挂载：<code>sudo zfs mount -a</code>。",
+          "pool5": "从上面的第 3 步继续。当第 7 步让旧代理作为原来的主机回来后，删除新代理创建的临时主机。"
         },
         "proxy_note": "在使用 restate-proxy 的目标上，存储本身和备份账户的设置方式相同，但通过 restate-proxy 备份的主机不挂载任何内容，也不会获得导出：下面的 NFS 服务器设置只对仍使用 NFS 的主机是必需的。<a href=\"backup-proxy.html\">使用 restate-proxy 通过 HTTPS 备份</a>介绍了 restate-proxy 增加的内容：它的软件包、它的证书以及每台主机的授权。"
       },
@@ -18339,7 +18346,8 @@
           "title": "备份告警",
           "body": "配合<a href=\"alerting.html\">告警引擎</a>，<strong>备份健康状况</strong>规则会在主机的备份需要关注时，为每台主机发出一条告警：上一次备份失败或逾期、上一次仓库检查失败，或其写入缓存超出目标的上限。在存储主机上，它还涵盖目标的存储问题：驱动器故障、存储空间严重不足，或封存、清理、检查未按时运行。备份失败、驱动器故障或存储空间严重不足属于严重级别；其他情况为警告。告警会在原有告警上直接升级，在一切恢复正常时附带通知予以解决，并且每天重复，直到有人确认。没有备份策略的主机永远不会触发告警。",
           "params": "规则的参数：<code>statuses</code>（默认为 <code>[\"failed\", \"overdue\"]</code>；添加 <code>\"incomplete\"</code> 可涵盖跳过了无法读取文件的备份）、<code>max_age_hours</code>（在这么多小时内没有成功备份时也发出告警）、<code>check_failed</code>、<code>write_cache</code> 和 <code>storage</code>（默认均开启），以及 <code>renotify_minutes</code>（1440）。",
-          "verification": "计划验证也会影响同一规则：完整读取验证失败为严重，在周期内未通过的主机为警告。在规则参数中将 <code>verification</code> 设为 <code>false</code> 即可同时关闭两者。"
+          "verification": "计划验证也会影响同一规则：完整读取验证失败为严重，在周期内未通过的主机为警告。在规则参数中将 <code>verification</code> 设为 <code>false</code> 即可同时关闭两者。",
+          "cloudcopy": "在存储主机上，同一警报也涵盖其云副本：上一次检查或上传失败（严重），或在没有任何上传进行时 48 小时内没有成功上传（警告）。"
         },
         "requirements": {
           "title": "要求",
@@ -18408,7 +18416,9 @@
           "setup": "<strong>设置它。</strong>在备份页面上，<strong>设置云复制</strong>需要存储桶、其区域和访问密钥；其他所有内容都有默认值。<strong>存储桶设置</strong>然后显示了应在AWS中应用的内容：<code>aws</code>命令创建具有对象锁的存储桶，其生命周期规则（<code>lifecycle.json</code>）以及一个IAM用户，该用户的政策（<code>iam-policy.json</code>）可以在复制前缀下上传、读取和恢复，但永远不能删除任何内容。<strong>检查存储桶</strong>证明凭证可以上传并显示对象锁是否开启。",
           "status": "<strong>状态。</strong>云复制卡显示每个数据集存储的内容、上次成功上传时间、下一次上传、每月成本估计以及最近的一次作业。没有在过去48小时内进行过成功上传的复制将标记为<strong>逾期</strong>。",
           "title": "云备份：S3 冰川深度归档",
-          "runbook": "<strong>分步操作。</strong><a href=\"../runbooks/recover-from-cloud-copy.html\">从云副本恢复</a>逐步介绍如何将密钥导出到密码库、验证一次恢复，以及在 SysManage 服务器也已不存在时，仅凭导出文件手动恢复。"
+          "runbook": "<strong>分步操作。</strong><a href=\"../runbooks/recover-from-cloud-copy.html\">从云副本恢复</a>逐步介绍如何将密钥导出到密码库、验证一次恢复，以及在 SysManage 服务器也已不存在时，仅凭导出文件手动恢复。",
+          "moving": "仍在上传、且在过去六小时内报告过进度的副本不算逾期：大型存储的第一次完整副本可能需要数天。",
+          "others": "<strong>添加数据集之前。</strong> 每次检查和上传都会在副本设置中列出存储主机上的其他数据集，并显示每个数据集的大小，以及按副本的存储类别保存一份完整副本每月的大致费用；<strong>添加</strong> 会把它加入副本。恢复可以发送到另一台主机（<strong>恢复到</strong>）：当存储主机及其存储池都丢失时，即重新安装的机器。"
         }
       },
       "backupops": {
@@ -21344,7 +21354,7 @@
         },
         "description": "根据多个合规性框架评估您的基础设施：",
         "disa_stig": {
-          "description": "来自RHEL 8 STIG的Linux防御信息系统机构安全技术实施指南规则",
+          "description": "美国国防信息系统局（DISA）安全技术实施指南中来自 RHEL 8 STIG 的规则，仅在 Red Hat Enterprise Linux 及其重建发行版（Rocky Linux、AlmaLinux、CentOS、Oracle Linux）上检查。",
           "title": "DISA STIG"
         },
         "title": "支持的 Frameworks"

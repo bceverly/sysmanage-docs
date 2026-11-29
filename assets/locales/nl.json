@@ -3302,7 +3302,14 @@
           "step6": "Herbouw de opstartbestanden en herstart: <code>sudo update-initramfs -u -k all &amp;&amp; sudo update-grub &amp;&amp; sudo reboot</code>.",
           "step7": "Importeer het pool nogmaals: <code>sudo zpool import -f &lt;pool&gt;</code>. De herstel bracht de oude machine-host-ID terug terwijl de pool de installatie-ID's draagt, dus het wordt niet geïmporteerd bij opstarten tot deze één keer; vanaf dan wel. Dan <code>sudo exportfs -ra</code>, en start de SysManage-agent als deze niet draait. De agent-eigen staat komt terug met het herstel, dus het verbindt zich opnieuw als dezelfde host; de andere hosts' back-ups hervatten in hun volgende venster.",
           "title": "9. De opslaghost maakt een back-up van zichzelf",
-          "fig": "De opslaghost staat als laatste op de pagina Back-ups, als opslaghost, en zijn enige actie is Eigen back-up configureren."
+          "fig": "De opslaghost staat als laatste op de pagina Back-ups, als opslaghost, en zijn enige actie is Eigen back-up configureren.",
+          "pool_title": "Als ook de pool verloren is",
+          "pool_intro": "Dan komen de back-ups eerst terug uit de cloudkopie, en daarna volgen de stappen hierboven, zonder stap 1 en 2. Ontdooien uit Deep Archive duurt 12 tot 48 uur; het venster Herstellen toont hoe lang en wat het kost voordat er iets begint. Is ook de SysManage-server verloren, dan doet <a href=\"../runbooks/recover-from-cloud-copy.html\">Herstellen uit de cloudkopie</a> de herstelacties hieronder met de hand.",
+          "pool1": "Installeer het besturingssysteem opnieuw op een nieuwe schijf en installeer de ZFS-hulpmiddelen, restate 2.2 of later en de SysManage-agent; keur daarna de agent goed. Tot zijn oude bestanden in stap 5 terugkomen, is het een nieuwe host.",
+          "pool2": "Maak de pool opnieuw aan onder zijn oude naam, zodat de datasets terugkomen onder de namen die de cloudkopie heeft vastgelegd: <code>sudo zpool create -O compression=lz4 &lt;pool&gt; &lt;disks&gt;</code>.",
+          "pool3": "Open op de pagina Back-ups <strong>Herstellen</strong> op de kaart Cloudkopie en herstel eerst de dataset op het opslagpad, onder zijn oude naam, met <strong>Herstellen op</strong> ingesteld op de nieuwe host. Als die terug is, geef hem zijn oude koppelpunt: <code>sudo zfs set mountpoint=&lt;storage path&gt; &lt;dataset&gt;</code>. De datasets eronder komen dan terecht waar ze waren.",
+          "pool4": "Herstel elke andere dataset op dezelfde manier, elk onder zijn oude naam, te beginnen met de eigen repository van de opslaghost (<code>&lt;fqdn&gt;-&lt;short id&gt;</code>), die de stappen hierboven nodig hebben. Koppel ze daarna allemaal: <code>sudo zfs mount -a</code>.",
+          "pool5": "Ga verder met stap 3 hierboven. Als stap 7 de oude agent als de oude host heeft teruggebracht, verwijder dan de tijdelijke host die de nieuwe agent heeft aangemaakt."
         },
         "proxy_note": "Op een doel dat restate-proxy gebruikt, worden de opslag zelf en het back-upaccount op dezelfde manier ingericht, maar hosts die via de proxy een back-up maken, koppelen niets en krijgen geen export: de onderstaande NFS-serverinstellingen zijn alleen nodig voor hosts die nog NFS gebruiken. <a href=\"backup-proxy.html\">Back-ups via HTTPS met restate-proxy</a> behandelt wat de proxy toevoegt: zijn pakket, zijn certificaat en een machtiging voor elke host."
       },
@@ -18339,7 +18346,8 @@
           "title": "Back-upwaarschuwingen",
           "body": "Met de <a href=\"alerting.html\">waarschuwingsengine</a> geeft een regel <strong>Gezondheid van back-ups</strong> één waarschuwing per host wanneer de back-ups ervan aandacht nodig hebben: de laatste back-up is mislukt of achterstallig, de laatste controle van de repository is mislukt, of de schrijfcache gaat over het budget van het doel. Op de opslaghost dekt de regel ook de opslagproblemen van het doel: een defect station, opslag die kritiek vol is, of een verzegeling, opschoning of controle die niet op tijd is uitgevoerd. Een mislukte back-up, een defect station of opslag die kritiek vol is, heeft de ernst kritiek; al het andere heeft de ernst waarschuwing. De waarschuwing wordt ter plekke geëscaleerd, met een melding opgelost wanneer alles weer gezond is, en dagelijks herhaald totdat iemand haar bevestigt. Voor een host zonder back-upbeleid wordt nooit gewaarschuwd.",
           "params": "De parameters van de regel: <code>statuses</code> (standaard <code>[\"failed\", \"overdue\"]</code>; voeg <code>\"incomplete\"</code> toe voor back-ups die onleesbare bestanden hebben overgeslagen), <code>max_age_hours</code> (ook waarschuwen wanneer er in dat aantal uren geen geslaagde back-up is geweest), <code>check_failed</code>, <code>write_cache</code> en <code>storage</code> (elk standaard aan), en <code>renotify_minutes</code> (1440).",
-          "verification": "Geplande verificatie voedt dezelfde regel: een mislukte ronde met volledig lezen is kritiek, en een host die er binnen zijn ritme geen heeft gehaald is een waarschuwing. Zet beide uit met <code>verification</code> op <code>false</code> in de parameters van de regel."
+          "verification": "Geplande verificatie voedt dezelfde regel: een mislukte ronde met volledig lezen is kritiek, en een host die er binnen zijn ritme geen heeft gehaald is een waarschuwing. Zet beide uit met <code>verification</code> op <code>false</code> in de parameters van de regel.",
+          "cloudcopy": "Op de opslaghost dekt dezelfde waarschuwing ook de cloudkopie: de laatste controle of upload is mislukt (kritiek), of al 48 uur geen geslaagde upload terwijl er niets wordt geüpload (een waarschuwing)."
         },
         "requirements": {
           "title": "Vereisten",
@@ -18408,7 +18416,9 @@
           "setup": "<strong>Het instellen.</strong> Op de Backups-pagina, <strong>Stel de cloudkopie in</strong> vraagt naar de bucket, zijn regio en een toegangssleutel; alles anders heeft een standaardwaarde. <strong>Bucketinstelling</strong> toont vervolgens wat te doen in AWS: de <code>aws</code>opdrachten die de bucket met Object Lock aanmaken, zijn levenscyclusregels (<code>lifecycle.json</code>) en een IAM-gebruiker wiens beleid (<code>iam-policy.json</code>) uploaden, lezen en ontdooien kan onder het kopieerprefix maar nooit iets verwijdert. <strong>Controleer de bucket</strong> bewijst dat de referenties kunnen uploaden en toont of Object Lock ingeschakeld is.",
           "status": "<strong>Status.</strong> De cloudkopiekaart toont wat er per dataset is opgeslagen, de laatste goede upload, de volgende, een schatting van de maandelijkse kosten en de laatste taak. Een kopie zonder goede upload in 48 uur wordt gemarkeerd als <strong>Verlopen</strong>.",
           "title": "Bewaring in de cloud: S3 Glacier Diep Archief",
-          "runbook": "<strong>Stap voor stap.</strong> <a href=\"../runbooks/recover-from-cloud-copy.html\">Herstellen vanuit de cloudkopie</a> beschrijft het exporteren van de sleutels naar een wachtwoordkluis, het aantonen dat herstellen werkt en het handmatig herstellen met alleen de export wanneer ook de SysManage-server verloren is."
+          "runbook": "<strong>Stap voor stap.</strong> <a href=\"../runbooks/recover-from-cloud-copy.html\">Herstellen vanuit de cloudkopie</a> beschrijft het exporteren van de sleutels naar een wachtwoordkluis, het aantonen dat herstellen werkt en het handmatig herstellen met alleen de export wanneer ook de SysManage-server verloren is.",
+          "moving": "Een kopie die nog wordt geüpload en in de afgelopen zes uur voortgang heeft gemeld, is niet te laat: de eerste volledige kopie van een grote opslag kan dagen duren.",
+          "others": "<strong>Voordat u een dataset toevoegt.</strong> Elke controle en elke upload toont in de instellingen van de kopie de andere datasets van de opslaghost, elk met zijn grootte en ongeveer wat één volledige kopie ervan per maand kost in de opslagklasse van de kopie; <strong>Toevoegen</strong> neemt hem op in de kopie. Een herstel kan naar een andere host gaan (<strong>Herstellen op</strong>): de opnieuw geïnstalleerde machine, wanneer de opslaghost en zijn pool verloren zijn."
         }
       },
       "backupops": {
@@ -21344,7 +21354,7 @@
         },
         "description": "Beoordeel uw infrastructuur aan de hand van meerdere compliance-frameworks:",
         "disa_stig": {
-          "description": "Regels voor de beveiligingstechnische implementatie van het Defense Information Systems Agency (DISA) voor Linux, gebaseerd op Red Hat Enterprise Linux (RHEL) 8 STIG.",
+          "description": "Regels uit de Security Technical Implementation Guide van de Defense Information Systems Agency, uit de RHEL 8-STIG, alleen gecontroleerd op Red Hat Enterprise Linux en de herbouwde varianten ervan (Rocky Linux, AlmaLinux, CentOS, Oracle Linux).",
           "title": "DISA STIG"
         },
         "title": "Ondersteunde raamwerken"
