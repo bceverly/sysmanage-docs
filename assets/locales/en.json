@@ -2732,13 +2732,14 @@
       "packages": {
         "cleanup": {
           "auto": "With automatic updates, each run cleans up after itself by default, inside the same maintenance window, under the same protections (see <a href=\"../professional-plus/automatic-updates.html\">Automatic Updates</a>).",
-          "intro": "Debian and Ubuntu keep every kernel they ever installed until something removes it, and packages installed only as dependencies stay behind when nothing needs them any more. Old kernels fill /boot, and each one still matches every kernel vulnerability fixed since it shipped. On a Linux host's Software tab, the Old kernels and unneeded packages card shows the running kernel, how many kernels are installed and how many of them are old, and removes them safely.",
+          "intro": "Debian and Ubuntu keep every kernel they ever installed until something removes it, and the Fedora and RHEL family and openSUSE keep several side by side. On every platform, packages installed only as dependencies stay behind when nothing needs them anymore. Old kernels fill /boot, and each one still matches every kernel vulnerability fixed since it shipped. On the Software tab of every host with a current agent, the Old kernels and unneeded packages card shows the running kernel, how many kernels are installed and how many of them are old, and removes them safely.",
           "kept": "<strong>Which kernels are always kept.</strong> The running kernel; the newest installed one, which the next boot uses; and the newest kernel that has <em>proven</em> itself -- one the host booted and that stayed up and checked in for 15 minutes. After a reboot into a new kernel, the kernel the host last booted successfully stays until the new one has proven itself, and afterwards as the way back. If Livepatch has been keeping the old kernel safe, nothing takes away the escape hatch before the new kernel has had one clean boot. At least two kernels always remain.",
-          "plan": "<strong>Plan, then remove exactly the plan.</strong> <strong>Plan cleanup</strong> asks the host what would go, with apt's own simulation: the packages <code>apt autoremove</code> would drop and every package of an old kernel, minus everything that belongs to a kept kernel. Nothing is removed. <strong>Remove the packages listed</strong> removes that list and nothing else: the host simulates the removal again first and refuses if apt would take any other package with it, and it never removes a kept kernel even if one is named. Afterwards it checks that every kept kernel still has its image and initramfs in /boot. Removing needs the Remove Package role, and every removal is in the audit log.",
-          "platforms": "Today the cleanup runs on Debian and Ubuntu hosts with a current agent; other hosts say they cannot clean up yet.",
+          "plan": "<strong>Plan, then remove exactly the plan.</strong> <strong>Plan cleanup</strong> asks the host what would go, with its package manager's own dry run or simulation: the unneeded packages it would drop and every package of an old kernel, minus everything that belongs to a kept kernel. Nothing is removed. <strong>Remove the packages listed</strong> removes that list and nothing else: the host plans again first and refuses if the simulation would remove any package that is not in the plan, and it never removes a kept kernel even if one is named. Afterwards it checks that every kept kernel still has its boot files in /boot. Removing needs the Remove Package role, and every removal is in the audit log.",
+          "platforms": "The cleanup needs a current agent. It never removes a package the agent itself relies on: sudo, doas, Python and its modules, OpenSSL, CA certificates, restate, ClamAV, osquery, curl and rsync stay, and the card lists them under <strong>Kept because SysManage needs them</strong>. Hosts without a supported package manager, such as Alpine, say the cleanup does not apply.",
           "title": "Old Kernels and Unneeded Packages",
           "uninstall": "Uninstalling a package no longer runs <code>apt-get remove --autoremove</code>: removing the dependencies left behind is the cleanup's job, where the kernels are protected.",
-          "wait": "Nothing is removed while the running kernel is not yet proven: a host that has just booted waits its 15 minutes first, and the card says so."
+          "wait": "Nothing is removed while the running kernel is not yet proven: a host that has just booted waits its 15 minutes first, and the card says so.",
+          "managers": "<strong>Which package managers.</strong> apt on Debian and Ubuntu, dnf on the Fedora and RHEL family, zypper on openSUSE and SLES, pacman on Arch, pkg on FreeBSD, pkgin on NetBSD, pkg_delete on OpenBSD and Homebrew on macOS. Old kernels are removed only where several sit side by side, with apt, dnf and zypper; with dnf, a kernel's packages, such as <code>kernel-core</code> and its modules, are removed together. Arch keeps one kernel per kernel package, so there the cleanup removes only orphans, and the BSDs, macOS and Windows have no old kernels to remove. On OpenBSD, an unneeded package is one that nothing depends on and that was not installed by hand. Homebrew runs as the user who owns the Homebrew prefix. On Windows the cleanup is the component store: the plan shows <strong>Windows component store: superseded update files</strong>, and the host runs DISM with <code>StartComponentCleanup</code> only when Windows itself recommends a cleanup, never with <code>ResetBase</code>, so installed updates can still be uninstalled."
         }
       }
     },
@@ -5030,7 +5031,8 @@
           "requirements": "<strong>Requirements.</strong> A storage host on ZFS, on Linux or FreeBSD, with a SysManage agent that has the cloud copy. Air-gapped sites have no cloud copy: nothing on such a site may reach out. An S3-compatible store can stand in for AWS under <strong>S3-compatible endpoint</strong>.",
           "runbook": "<strong>Step by step.</strong> <a href=\"../runbooks/recover-from-cloud-copy.html\">Recover From the Cloud Copy</a> walks through exporting the keys into a password vault, proving a restore, and restoring by hand with only the export when the SysManage server is gone too.",
           "moving": "A copy that is still uploading, and has reported progress in the last six hours, is not overdue: a first full of a large store can take days.",
-          "others": "<strong>Before adding a dataset.</strong> Each check and upload lists the storage host's other datasets in the copy's settings, each with its size and about what one full copy of it costs a month in the copy's storage class; <strong>Add</strong> puts it in the copy. A restore can go onto another host (<strong>Restore onto</strong>): the reinstalled machine, when the storage host and its pool are gone."
+          "others": "<strong>Before adding a dataset.</strong> Each check and upload lists the storage host's other datasets in the copy's settings, each with its size and about what one full copy of it costs a month in the copy's storage class; <strong>Add</strong> puts it in the copy. A restore can go onto another host (<strong>Restore onto</strong>): the reinstalled machine, when the storage host and its pool are gone.",
+          "exclude_whole": "<strong>What can be left out.</strong> Whole datasets: a host's repository dataset, the restate dataset, or any of the storage host's other datasets. A directory inside a dataset cannot be left out, because the copy is a ZFS send of the whole dataset. To keep a directory out of the cloud copy, give it a dataset of its own (<code>zfs create</code>) and leave that dataset out."
         }
       },
       "backupops": {
@@ -13909,13 +13911,13 @@
           "008": "Add / remove free-form tags used by Hosts list filters and fleet group dynamic criteria.",
           "009": "Edit Tags",
           "010": "Reboot Host",
-          "011": "Sends the agent a reboot command. On Pro+ Professional tier hosts with running children, triggers safe-reboot orchestration (stop children, reboot, restart children).",
+          "011": "Sends the agent a reboot command after you confirm it. The confirmation warns when the host stops at a disk passphrase prompt as it starts and stays down until someone types it at the console. On Pro+ Professional tier hosts with running children, triggers safe-reboot orchestration (stop children, reboot, restart children).",
           "012": "Reboot Host",
           "013": "Shutdown Host",
           "014": "Sends the agent a poweroff command.",
           "015": "Shutdown Host",
           "016": "Update Agent",
-          "017": "Triggers in-place upgrade of the agent .deb / .rpm / .pkg / .apk on the host.",
+          "017": "Upgrades the agent on the host to the newest release, on every platform; see <a href=\"../deployment/upgrade.html\">Upgrading and Rolling Back</a>.",
           "018": "Update Agent",
           "019": "Deploy SSH Key",
           "020": "Pushes a public key into the agent user's {{c1}}; lets server admins SSH into the host through whatever account the agent runs as.",
@@ -18011,7 +18013,8 @@
       "r314": "Updates that apply themselves: policies on a schedule with reboot handling, kept inside maintenance windows, with separate waiting periods for regular and critical-CVE patches, and rolled out one fleet at a time with health gates; alerts when a new device appears on the network, and phones, tablets and cameras told apart in network discovery (Enterprise).",
       "h_313": "3.13 -- Fleet backup completion",
       "r313": "Backups over HTTPS through restate-proxy, with no NFS mount on the backed-up host; the SysManage server backs itself up, and can be rebuilt on a new machine from that backup alone, with encryption keys held in escrow in Professional; and the agent and server authenticate each other with mutual TLS, the agent pinning its server (Community).",
-      "r315_bsd": "Later patch releases close gaps on the BSDs, macOS and Windows. The OpenBSD and NetBSD packages install every part of the agent, with its rc.d script, sudoers file and dependencies; agents on OpenBSD, NetBSD, macOS and Windows report their version; and the BSDs and Alpine show as privileged when the agent's sudo rules allow it. Each host's backup coverage now comes from what its own restate can reinstall: files and packages, or files and the package list to reinstall by hand. Automatic updates can apply OpenBSD's syspatch and pkg_add, NetBSD's pkgin, Windows Update and the Mac App Store, and a profile with every package manager ticked covers any added later. A newly approved host presents its certificate at once, and the Backups page formats long numbers for the language you chose."
+      "r315_bsd": "Later patch releases close gaps on the BSDs, macOS and Windows. The OpenBSD and NetBSD packages install every part of the agent, with its rc.d script, sudoers file and dependencies; agents on OpenBSD, NetBSD, macOS and Windows report their version; and the BSDs and Alpine show as privileged when the agent's sudo rules allow it. Each host's backup coverage now comes from what its own restate can reinstall: files and packages, or files and the package list to reinstall by hand. Automatic updates can apply OpenBSD's syspatch and pkg_add, NetBSD's pkgin, Windows Update and the Mac App Store, and a profile with every package manager ticked covers any added later. A newly approved host presents its certificate at once, and the Backups page formats long numbers for the language you chose.",
+      "r315_dec": "Server 3.15.0.33 and agent 3.15.0.29 let the agent update itself on every platform it ships for: Windows, macOS, OpenBSD, NetBSD and Arch now update from <strong>Update Agent</strong> like Linux and FreeBSD, a snap through snapd and a Flatpak through its service, every package checked against its published checksum, with a mirror for air-gapped sites that only the host's own configuration can name. Every reboot now asks first, <strong>Reboot Selected</strong> included, and names the hosts that stop at a disk passphrase prompt as they start (LUKS, FileVault, BitLocker with a PIN, GELI, softraid or cgd). A new warning, <strong>Not enough room to update</strong>, appears when a host's agent would refuse an update for want of free space, below the 90% mark. Host vulnerability findings load a page at a time, so a host with thousands of them opens at once (Professional). Fixed: signing in with two-factor authentication no longer ends the session after an hour; Windows 11 24H2 hosts, which have no <code>wmic</code>, report their CPU, memory and disks; OpenBSD hosts reboot from the console and report their agent version; small OpenBSD and NetBSD root file systems no longer block updates that install under <code>/usr/local</code>; and the Arch package runs as built. To upgrade, run the server's migrations as usual. An agent installed with Flatpak runs <code>sysmanage-service-install.sh</code> once more to update itself from then on."
     },
     "version_tag": "Describes SysManage",
     "version_tag_notes": "Release notes",
@@ -18199,8 +18202,8 @@
       "tenants_mixed": "While the tenants are migrated, the running server serves migrated and unmigrated tenants side by side. Migrations are written for exactly this: a release only adds to the schema.",
       "h_agents": "Updating the agents",
       "agents_compat": "The server has no minimum agent version. Each agent reports what it can do, and the server sends a host only the commands its agent supports; a host whose agent lacks a capability is shown as limited, and an older agent that reports nothing is never blocked. Mixed versions are therefore fine. New features need both a new server and a new agent, so upgrade the server first, then the agents at your own pace.",
-      "agents_ui": "<strong>From the console:</strong> <strong>Update Agent</strong> on a host's page, or <strong>Update Agent on Selected</strong> in the Hosts list (needs the Update Agent role). This works for agents on Linux and FreeBSD.",
-      "agents_pkg": "<strong>With the package manager:</strong> Windows and macOS agents answer that self-update is not supported yet, and OpenBSD and NetBSD agents do not update themselves either. Update those with winget, Homebrew or the platform's package tools, or through your own software distribution. See <a href=\"../agent/installation.html\">Agent Installation</a>.",
+      "agents_ui": "<strong>From the console:</strong> <strong>Update Agent</strong> on a host's page, or <strong>Update Agent on Selected</strong> in the Hosts list (needs the Update Agent role). This works on every platform the agent ships for.",
+      "agents_pkg": "<strong>How each platform updates:</strong> Linux through its own package manager (apt, dnf, zypper or apk), FreeBSD through <code>pkg</code>, and a snap through snapd. Windows, macOS, OpenBSD and NetBSD download the newest package from the SysManage agent repository and refuse it unless it matches its published SHA-256: Windows runs the MSI from a one-time SYSTEM scheduled task, macOS runs the <code>.pkg</code> installer, and OpenBSD and NetBSD install it with <code>pkg_add</code> and restart the agent. An Arch host builds the newest AUR release with <code>makepkg</code> as the agent's own account, installs it with <code>pacman -U</code> and restarts the agent.",
       "h_rollback": "Rolling back",
       "rollback_intro": "<code>sysmanage-migrate</code> has no downgrade option, and rolling the schema back is not the way back: a downgrade drops what the upgrade added, data included. Instead, releases follow the expand-contract rule: a release only adds tables and columns, and removing anything waits for a later release. The previous release is designed to keep running against a database that one release has migrated. So to roll back, put the previous package back and leave the database as it is.",
       "rollback_stop": "Stop the server: <code>sudo systemctl stop sysmanage</code>.",
@@ -18214,7 +18217,10 @@
       "h_related": "Related pages",
       "related_migrations": "<a href=\"../architecture/database-migrations.html\">Database Migrations</a> -- the chains, expand-contract and downgrades.",
       "related_maintenance": "<a href=\"../administration/maintenance.html\">Maintenance</a> -- the migration banner and routine upkeep.",
-      "related_checklist": "<a href=\"production-checklist.html\">Production Readiness Checklist</a>"
+      "related_checklist": "<a href=\"production-checklist.html\">Production Readiness Checklist</a>",
+      "agents_flatpak": "<strong>Flatpak:</strong> the sandbox cannot update itself, so the agent's service runs <code>flatpak update</code> before every start, and <strong>Update Agent</strong> makes the agent exit so that systemd starts it again. An agent installed with Flatpak before agent 3.15.0.29 gets this by running <code>sysmanage-service-install.sh</code> again.",
+      "agents_checkout": "An agent running from a source checkout refuses, because a package would not replace the code that is running. Update the checkout instead.",
+      "agents_mirror": "<strong>Air-gapped sites:</strong> point a host at your own copy of the agent repository, with the same <code>&lt;channel&gt;/latest.txt</code> and <code>&lt;channel&gt;/packages/&lt;version&gt;/</code> layout as <code>https://repo.sysmanage.org/agent</code>, by setting <code>repository_url</code> under <code>agent_upgrade</code> in that host's agent configuration file. Only that file can name a mirror. The server never can, so a compromised server cannot make an agent install a package from a place of its choosing."
     },
     "runbooks": {
       "hub": {
@@ -18707,6 +18713,28 @@
         "macos": "<strong>macOS</strong>: CIS Apple macOS 15.0 Sequoia (v1.0.0), its automated Level 1 controls.",
         "bsd": "<strong>FreeBSD, OpenBSD and NetBSD</strong>: CIS and DISA publish no benchmark for the BSDs. SysManage checks its own hardening baseline instead: the CIS and STIG controls that have a BSD form (sshd, account files, remote services, time, logging, firewall, kernel protection, the network stack) and each system's own hardening switches. Its rules are labeled SYSMANAGE, never CIS or STIG.",
         "missing": "A setting the agent could not read is reported as not collected, never as a failure, and a control for another edition is not applicable."
+      }
+    },
+    "host_mgmt": {
+      "safety": {
+        "title": "Rebooting and Updating Safely",
+        "passphrase_title": "Hosts that need a disk passphrase at boot",
+        "passphrase_intro": "Every reboot asks first, from a host's page and from <strong>Reboot Selected</strong> in the Hosts list. The confirmation names any host that stops at a disk passphrase prompt when it starts. Such a host stays down until someone types the passphrase at its console. The agent reports this with the host's reboot status, judged from each platform's own disk encryption:",
+        "linux": "<strong>Linux:</strong> an <code>/etc/crypttab</code> entry with no key file and no TPM2, FIDO2 or PKCS#11 unlock (LUKS or plain dm-crypt). Entries marked <code>noauto</code> are not opened at boot. An entry that Clevis can unlock is still counted: a needless question costs a click, a missed one costs a trip to the console.",
+        "macos": "<strong>macOS:</strong> FileVault turned on.",
+        "windows": "<strong>Windows:</strong> BitLocker on the system drive with a PIN, a startup key or a password. A TPM alone unlocks the drive with nobody present, so it is not counted.",
+        "freebsd": "<strong>FreeBSD:</strong> a GELI provider marked for boot with no key file loaded for it.",
+        "openbsd": "<strong>OpenBSD:</strong> the root file system on a softraid CRYPTO volume.",
+        "netbsd": "<strong>NetBSD:</strong> cgd devices configured at boot.",
+        "older": "A host whose agent does not report this yet (agents older than 3.15.0.29) is not named in the confirmation.",
+        "room_title": "Room for updates",
+        "room": "<strong>Not enough room to update</strong> appears on the host's page, the Updates page and the dashboard when a file system that updates write to has less free space than the agent needs before it starts an update: 512 MB on <code>/var</code>, <code>/usr</code> and <code>/usr/local</code>, and on a root file system that holds them; 128 MB on a root that holds neither, as on the BSDs, where packages install under <code>/usr/local</code>; 256 MB on <code>/boot</code>; and 512 MB on the Windows system drive. The agent refuses such an update before it changes anything, so free some space or grow the disk first. This warning is separate from <strong>Disk nearly full</strong>, which appears at 90% used."
+      }
+    },
+    "agent_trouble": {
+      "wmic": {
+        "title": "A Windows host shows no CPU, memory or disks",
+        "body": "Windows 11 24H2 and later no longer include <code>wmic</code>. Agents before 3.15.0.29 read the hardware through it and reported nothing on those builds; newer agents read it through CIM (<code>Get-CimInstance</code>) when <code>wmic</code> is missing. Update the agent."
       }
     }
   },
@@ -21872,7 +21900,8 @@
           "details": "Detailed CVE information with package names",
           "remediation": "Remediation guidance and fixed versions",
           "risk": "Overall risk score and risk level",
-          "title": "Viewing Scan Results"
+          "title": "Viewing Scan Results",
+          "paging": "However many findings a host has, they load a page at a time: the host's vulnerability page sorts them on the server, by severity with critical first or by CVSS score, package or version, and searches them by CVE ID, package or severity. The Vulnerabilities card on the host's page shows the ten highest-scoring findings of each severity as you open it, with a link to the full list."
         }
       },
       "coverage": {
@@ -27203,7 +27232,8 @@
         "intro_tw_sles": "openSUSE Tumbleweed and SUSE Linux Enterprise Server 15 (x86_64) install from the signed RPM repositories on the mirror. Import the signing key, then add the repository for your distribution:"
       },
       "arch": {
-        "intro": "Arch Linux installs the <code>sysmanage-agent</code> package from the AUR, with any AUR helper:"
+        "intro": "Arch Linux installs the <code>sysmanage-agent</code> package from the AUR, with any AUR helper:",
+        "after": "The package creates the <code>sysmanage-agent</code> account and its directories through systemd's sysusers and tmpfiles, and installs its own service and sudoers file. Edit <code>/etc/sysmanage-agent.yaml</code>, then start the agent with <code>sudo systemctl enable --now sysmanage-agent</code>."
       },
       "alpine": {
         "intro": "Alpine Linux 3.20, 3.21 and 3.22 install a package from the mirror. Set <code>ALPINE</code> to your release (<code>alpine320</code>, <code>alpine321</code> or <code>alpine322</code>), check the download, and install it as root:",
