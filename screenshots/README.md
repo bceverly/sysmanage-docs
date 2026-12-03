@@ -115,14 +115,30 @@ All OSS-tier, so **no license/tier juggling in pass one.**
 ## Adding screenshots later
 
 1. Add an entry to `shotlist.json` (`type: "route"` or `"report"`, viewport, `out`).
+   A Backups page shot names its tab in the route (`/backups?tab=hosts`,
+   `storage`, `restores`, `cloud` or `jobs`; plain `/backups` is the
+   Overview), and lists in `openCards` the cards whose folded details it
+   shows (`readiness`, `approvals`, `fleet-restores`, `recoveries`,
+   `legal-holds`, `cloud-copy`, `tag-policies`, `cloud-backup`,
+   `recent-jobs`). Every `/backups` shot starts with all cards folded.
 2. If it needs new demo data, extend `fixtures.json`.
 3. `make screenshots-capture`. Done -- no code change.
 
-## Pass two (deferred): tiers
+## Tiers
 
-Pro/Enterprise/SaaS screenshots will add a tier loop: inject a license key (kept in
-a gitignored file, see `config.example.env`), restart the backend, capture that
-tier's shots. Not built yet -- pass one is OSS-only by design.
+`make screenshots` captures four tiers in turn, re-provisioning the same VM with a
+self-signed license for each: Community Edition (`oss`), Professional (`pro`),
+Enterprise (`enterprise`) and Multi-Tenant SaaS (`multitenant`).
+
+The Multi-Tenant SaaS tier (`make screenshots-multitenant`) builds with
+`SYSMANAGE_TIER=multitenant_saas`. `provision/provision.sh` then installs OpenBAO
+(checksum-verified release) with persistent storage under `/var/lib/openbao`,
+initializes and unseals it, runs the server's provisioning bootstrap and turns
+multi-tenancy on. `seed_mt.py` makes two backup pools and three tenants through the
+control-plane API (each auto-provisioned into its own database), and
+`seed_mt_tenant.py` adds each tenant's hosts and backup usage inside the VM. Its
+shots live in `shotlist-multitenant.json`; `capture.mjs` appends every
+`shotlist-<name>.json` to `shotlist.json`.
 
 ## Known first-run iteration points
 

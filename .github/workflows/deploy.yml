@@ -16,6 +16,14 @@ name: Deploy to GitHub Pages
 on:
   push:
     branches: [main]
+    # A docs release tag republishes the site, so the Download page is
+    # rebuilt against the server and agent releases current at that moment.
+    tags: ['v*']
+  # And once a day: a server or agent release lands on repo.sysmanage.org
+  # without any docs push, and the mirror keeps only the last five versions,
+  # so a page left alone would point at older and older files.
+  schedule:
+    - cron: '17 6 * * *'
   workflow_dispatch:
 
 permissions:
@@ -61,6 +69,21 @@ jobs:
             ./ _site/
           echo "Staged site size:"
           du -sh _site
+
+      # The Download page: every link checked against the current releases
+      # (scripts/build_downloads.py).  Exit 2 means a package service did not
+      # answer -- the page keeps the contents last committed, which were
+      # checked too, rather than dropping rows that really exist.
+      - name: Build the Download page
+        run: |
+          python3 -m pip install --quiet pyyaml
+          rc=0
+          python3 scripts/build_downloads.py --github --out _site/download/index.html || rc=$?
+          if [ "$rc" = 2 ]; then
+            echo "::warning::A package service did not answer; the Download page keeps its committed contents."
+          elif [ "$rc" != 0 ]; then
+            exit "$rc"
+          fi
 
       # Documentation search (assets/js/search.js) reads one index per
       # language; it is generated here from the staged pages and the locale

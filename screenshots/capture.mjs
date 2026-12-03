@@ -22,7 +22,7 @@
 //    tune `reportName` in shotlist.json (no code change needed).
 
 import { chromium } from 'playwright';
-import { readFileSync, existsSync, mkdirSync, writeFileSync } from 'node:fs';
+import { readFileSync, readdirSync, existsSync, mkdirSync, writeFileSync } from 'node:fs';
 import { fileURLToPath } from 'node:url';
 import { dirname, join } from 'node:path';
 
@@ -69,6 +69,13 @@ const inTier = (s) =>
   && (ONLY.length === 0 ? !s.role : ONLY.includes(s.name));
 
 const shotlist = JSON.parse(readFileSync(join(__dir, 'shotlist.json'), 'utf8'));
+// A tier whose shots are kept in their own file (shotlist-<tier>.json, same
+// shape) is appended here, so one tier's list can change without touching the
+// shared one.  Today: shotlist-multitenant.json.
+for (const extra of readdirSync(__dir).filter((f) => /^shotlist-[a-z0-9-]+\.json$/.test(f)).sort()) {
+  const more = JSON.parse(readFileSync(join(__dir, extra), 'utf8'));
+  shotlist.shots.push(...(more.shots || []));
+}
 
 // Every tier a run can select. A shot tagged with anything else is captured by
 // NO run -- and because it is filtered out before anything is attempted, the run
@@ -76,7 +83,7 @@ const shotlist = JSON.parse(readFileSync(join(__dir, 'shotlist.json'), 'utf8'));
 // two shots were added as "professional" when the tier is spelled "pro", and
 // the only symptom was a screenshot that never appeared. So an unknown tier is
 // a hard error at startup rather than a quiet omission.
-const VALID_TIERS = new Set(['oss', 'pro', 'enterprise']);
+const VALID_TIERS = new Set(['oss', 'pro', 'enterprise', 'multitenant']);
 {
   const bad = (shotlist.shots || [])
     .filter((s) => !VALID_TIERS.has((s.tier || 'oss').toLowerCase()))
@@ -490,6 +497,44 @@ async function assertNotStillLoading(page, shot) {
   }
 }
 
+// The Backups page's cards fold their healthy detail behind "Show details" and
+// remember, in localStorage, whether each was left open
+// (sysmanage.backups.card.<id>).  So every /backups shot starts from the same
+// state: all folded, then the cards named in the shot's `openCards` open (by
+// card id: readiness, approvals, fleet-restores, recoveries, legal-holds,
+// cloud-copy, tag-policies, cloud-backup, recent-jobs).  A change reloads the
+// page so the cards read it.  Without this a shot's image would depend on
+// which shots ran before it.
+const CARD_PREFIX = 'sysmanage.backups.card.';
+
+async function prepareCards(page, shot) {
+  if (!String(shot.route || '').startsWith('/backups')) return;
+  const changed = await page.evaluate(
+    ([prefix, open]) => {
+      const store = globalThis.localStorage;
+      let diff = false;
+      for (const key of Object.keys(store)) {
+        if (key.startsWith(prefix) && !open.includes(key.slice(prefix.length))) {
+          store.removeItem(key);
+          diff = true;
+        }
+      }
+      for (const id of open) {
+        if (store.getItem(prefix + id) !== '1') {
+          store.setItem(prefix + id, '1');
+          diff = true;
+        }
+      }
+      return diff;
+    },
+    [CARD_PREFIX, shot.openCards || []],
+  );
+  if (changed) {
+    await page.reload({ waitUntil: 'domcontentloaded', timeout: 60000 });
+    await page.waitForTimeout(settleFor(shot));
+  }
+}
+
 async function captureRoute(page, shot, vp) {
   await page.setViewportSize(shot.viewport || vp);
   await gotoWithRetry(page, `${TARGET}${shot.route}`, {
@@ -497,6 +542,7 @@ async function captureRoute(page, shot, vp) {
     timeout: 60000,
   });
   await page.waitForTimeout(settleFor(shot));
+  await prepareCards(page, shot);
   // Settings groups content into a left-rail (formerly MUI tabs); switch first.
   if (shot.tab) {
     await selectTab(page, shot.tab, Boolean(shot.tabExact));
@@ -686,6 +732,8 @@ async function selectMuiOption(page, label, option, inDialog = false, exact = fa
 }
 
 // Open a page, then optionally drive one interaction before shooting:
+//  - shot.clickRow: click the first table row containing that text (selects
+//    it, e.g. a tenant on /tenants); runs after `tab`, before the clicks below.
 //  - shot.clickButton: click a button by visible name (opens a dialog, e.g.
 //    "New Metric" / "Upload Key" → the define/upload dialog).
 //  - shot.clickRowAction: click an action IconButton in the FIRST data row of a
@@ -706,6 +754,7 @@ async function captureClick(page, shot, vp) {
     timeout: 60000,
   });
   await page.waitForTimeout(settleFor(shot));
+  await prepareCards(page, shot);
   let detail = shot.route;
   // Select the tab BEFORE clicking anything: a panel on a non-default tab is
   // not in the DOM yet, so a click targeted at it would miss and the shot would
@@ -718,6 +767,18 @@ async function captureClick(page, shot, vp) {
     await selectTab(page, shot.tab, Boolean(shot.tabExact));
     await page.waitForTimeout(1000);
     detail += ` » tab "${shot.tab}"`;
+  }
+  // Select one row of a table by its text -- the Tenant Management list
+  // opens a tenant's detail panel when its row is clicked (the row has no
+  // button to target).
+  if (shot.clickRow) {
+    await clickWithRetry(
+      page,
+      () => page.getByRole('row').filter({ hasText: shot.clickRow }).first(),
+      `clickRow "${shot.clickRow}"`,
+    );
+    await page.waitForTimeout(1000);
+    detail += ` » row "${shot.clickRow}"`;
   }
   if (shot.clickButton) {
     await clickWithRetry(

@@ -41,6 +41,12 @@
                 activePattern: /\/docs\//
             },
             {
+                href: '/download/',
+                text: 'Download',
+                i18n: 'nav.download',
+                activePattern: /\/download\//
+            },
+            {
                 href: '/roadmap/',
                 text: 'Roadmap',
                 i18n: 'nav.roadmap',

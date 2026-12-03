@@ -1,0 +1,357 @@
+# The Download page's source (scripts/build_downloads.py writes download/index.html
+# from it).  Rows follow docs/getting-started/supported-platforms.html.
+#
+# Every link and channel here is CHECKED when the page is built, against the
+# current release: a file that does not answer 200 (or its .sha256) is left out,
+# a repository row shows the version that repository actually holds, and a row
+# with nothing left is dropped (and reported).  So a name here that is wrong or
+# not yet built never reaches the page as a dead link.
+#
+# {v} is the current release version, read from the mirror (the agent's
+# latest.txt, the server's APT index).  Paths are relative to
+# https://repo.sysmanage.org/.
+#
+# Channel kinds (scripts/build_downloads.py):
+#   ppa:    Launchpad PPA <archive>, Ubuntu <series>, per processor
+#   apt:    the mirror's APT repository at <base>, per processor
+#   rpm:    the mirror's RPM repository: <path> must hold the file
+#   copr:   Fedora Copr bceverly/<project>, the chroots listed
+#   obs:    openSUSE Build Service home:bryaneverly, repository <repo>
+#   aur:    the AUR package <package>
+#   snap:   the Snap Store package <package>, channel <channel>
+#   github: hosted on GitHub (Homebrew tap, winget-pkgs); checked only with
+#           --github (the deploy job), shown as listed otherwise
+
+repository: https://repo.sysmanage.org
+
+products:
+  - id: server
+    package: sysmanage
+    version_from: {apt_packages: server/deb/dists/stable/main/binary-amd64/Packages}
+    install_page: ../docs/server/installation.html
+    families:
+      - id: ubuntu
+        name: Ubuntu
+        commands: |
+          sudo add-apt-repository ppa:bceverly/sysmanage
+          sudo apt update
+          sudo apt install sysmanage
+        rows:
+          - &server_ubuntu
+            release: 22.04 LTS
+            channels:
+              - {kind: ppa, name: Launchpad PPA, archive: sysmanage, series: jammy, arches: [amd64, arm64, riscv64]}
+            files:
+              - {label: "all processors", path: "server/deb/pool/main/{v}-1/sysmanage_{v}-1_all.deb"}
+          - <<: *server_ubuntu
+            release: 24.04 LTS
+            channels:
+              - {kind: ppa, name: Launchpad PPA, archive: sysmanage, series: noble, arches: [amd64, arm64, riscv64]}
+              - {kind: snap, name: Snap Store, package: sysmanage, channel: stable}
+          - <<: *server_ubuntu
+            release: 26.04 LTS
+            channels:
+              - {kind: ppa, name: Launchpad PPA, archive: sysmanage, series: resolute, arches: [amd64, arm64, riscv64]}
+      - id: debian
+        name: Debian
+        commands: |
+          sudo install -d -m 0755 /usr/share/keyrings
+          curl -fsSL https://repo.sysmanage.org/server/sysmanage-archive-keyring.gpg \
+            | sudo tee /usr/share/keyrings/sysmanage-archive-keyring.gpg > /dev/null
+          echo "deb [signed-by=/usr/share/keyrings/sysmanage-archive-keyring.gpg] https://repo.sysmanage.org/server/deb stable main" \
+            | sudo tee /etc/apt/sources.list.d/sysmanage-server.list
+          sudo apt update
+          sudo apt install sysmanage
+        rows:
+          - &server_debian
+            release: "12"
+            channels:
+              - {kind: apt, name: repo.sysmanage.org, base: server/deb, arches: [amd64, arm64]}
+            files:
+              - {label: "all processors", path: "server/deb/pool/main/{v}-1/sysmanage_{v}-1_all.deb"}
+          - <<: *server_debian
+            release: "13"
+      - id: rhel
+        name: RHEL, Rocky Linux, AlmaLinux, Oracle Linux, CentOS Stream
+        commands: |
+          sudo dnf install epel-release
+          sudo dnf copr enable bceverly/sysmanage
+          sudo dnf install sysmanage
+        rows:
+          - release: "9"
+            channels:
+              - {kind: copr, name: Fedora Copr, project: sysmanage, chroots: [epel-9-x86_64, epel-9-aarch64]}
+            files:
+              - {label: x86_64, path: "server/rpm/centos/{v}/sysmanage-{v}-1.el9.x86_64.rpm"}
+          - release: "10"
+            channels:
+              - {kind: copr, name: Fedora Copr, project: sysmanage, chroots: [epel-10-x86_64, epel-10-aarch64]}
+      - id: opensuse
+        name: openSUSE
+        commands: |
+          sudo zypper addrepo https://download.opensuse.org/repositories/home:/bryaneverly/openSUSE_Tumbleweed/home:bryaneverly.repo
+          sudo zypper refresh
+          sudo zypper install sysmanage
+        rows:
+          - release: Tumbleweed
+            channels:
+              - {kind: obs, name: openSUSE Build Service, repo: openSUSE_Tumbleweed, package: sysmanage, arches: [x86_64]}
+      - id: sles
+        name: SUSE Linux Enterprise Server
+        commands: ""
+        rows:
+          - release: "15"
+            channels:
+              - {kind: obs, name: openSUSE Build Service, repo: SLE_15_SP6, package: sysmanage, arches: [x86_64]}
+      - id: arch
+        name: Arch Linux
+        commands: |
+          yay -S sysmanage
+        rows:
+          - release: Rolling release
+            channels:
+              - {kind: aur, name: AUR, package: sysmanage}
+      - id: alpine
+        name: Alpine Linux
+        commands: |
+          sha256sum -c sysmanage-VERSION-alpine322.apk.sha256
+          apk add --allow-untrusted ./sysmanage-VERSION-alpine322.apk
+        rows:
+          - release: "3.21"
+            files:
+              - {label: x86_64, path: "server/alpine/{v}/sysmanage-{v}-alpine321.apk"}
+          - release: "3.22"
+            files:
+              - {label: x86_64, path: "server/alpine/{v}/sysmanage-{v}-alpine322.apk"}
+      - id: macos
+        name: macOS
+        commands: |
+          brew install --cask bceverly/tap/sysmanage
+        rows:
+          - release: Current releases
+            channels:
+              - {kind: github, name: Homebrew, raw: "bceverly/homebrew-tap/main/Casks/sysmanage.rb"}
+            files:
+              - {label: "Apple silicon and Intel", path: "server/macos/{v}/sysmanage-{v}-macos.pkg"}
+      - id: windows
+        name: Windows
+        commands: |
+          winget install --id sysmanage.sysmanage --exact
+        rows:
+          - release: Current releases
+            channels:
+              - {kind: github, name: winget, raw: "microsoft/winget-pkgs/master/manifests/s/sysmanage/sysmanage/{v}/sysmanage.sysmanage.yaml"}
+            files:
+              - {label: x64, path: "server/windows/{v}/sysmanage-{v}-windows-x64.msi"}
+              - {label: ARM64, path: "server/windows/{v}/sysmanage-{v}-windows-arm64.msi"}
+      - id: freebsd
+        name: FreeBSD
+        commands: |
+          pkg install -y ./sysmanage-VERSION.pkg
+        rows:
+          - release: "14"
+            files:
+              - {label: amd64, path: "server/freebsd/{v}/sysmanage-{v}.pkg"}
+      - id: openbsd
+        name: OpenBSD
+        commands: |
+          doas pkg_add -D unsigned ./sysmanage-VERSION-openbsd80.tgz
+        rows:
+          - release: "7.9"
+            files:
+              - {label: amd64, path: "server/openbsd/packages/{v}/sysmanage-{v}-openbsd79.tgz"}
+          - release: "8.0"
+            files:
+              - {label: amd64, path: "server/openbsd/packages/{v}/sysmanage-{v}-openbsd80.tgz"}
+      - id: netbsd
+        name: NetBSD
+        commands: |
+          pkg_add ./sysmanage-VERSION-netbsd.tgz
+        rows:
+          - release: "10"
+            files:
+              - {label: x86_64, path: "server/netbsd/{v}/sysmanage-{v}-netbsd.tgz"}
+
+  - id: agent
+    package: sysmanage-agent
+    version_from: {latest_txt: agent/mac/latest.txt}
+    install_page: ../docs/agent/installation.html
+    families:
+      - id: ubuntu
+        name: Ubuntu
+        commands: |
+          sudo add-apt-repository ppa:bceverly/sysmanage-agent
+          sudo apt update
+          sudo apt install sysmanage-agent
+        rows:
+          - &agent_ubuntu
+            release: 22.04 LTS
+            channels:
+              - {kind: ppa, name: Launchpad PPA, archive: sysmanage-agent, series: jammy, arches: [amd64, arm64, riscv64]}
+            files:
+              - {label: amd64, path: "agent/deb/pool/main/{v}-1/sysmanage-agent_{v}_amd64.deb"}
+              - {label: arm64, path: "agent/deb/pool/main/{v}-1/sysmanage-agent_{v}_arm64.deb"}
+          - <<: *agent_ubuntu
+            release: 24.04 LTS
+            channels:
+              - {kind: ppa, name: Launchpad PPA, archive: sysmanage-agent, series: noble, arches: [amd64, arm64, riscv64]}
+          - <<: *agent_ubuntu
+            release: 26.04 LTS
+            channels:
+              - {kind: ppa, name: Launchpad PPA, archive: sysmanage-agent, series: resolute, arches: [amd64, arm64, riscv64]}
+      - id: debian
+        name: Debian
+        commands: |
+          sudo install -d -m 0755 /usr/share/keyrings
+          curl -fsSL https://repo.sysmanage.org/agent/sysmanage-archive-keyring.gpg \
+            | sudo tee /usr/share/keyrings/sysmanage-archive-keyring.gpg > /dev/null
+          echo "deb [signed-by=/usr/share/keyrings/sysmanage-archive-keyring.gpg] https://repo.sysmanage.org/agent/deb stable main" \
+            | sudo tee /etc/apt/sources.list.d/sysmanage-agent.list
+          sudo apt update
+          sudo apt install sysmanage-agent
+        rows:
+          - &agent_debian
+            release: "12"
+            channels:
+              - {kind: apt, name: repo.sysmanage.org, base: agent/deb, arches: [amd64, arm64]}
+            files:
+              - {label: amd64, path: "agent/deb/pool/main/{v}-1/sysmanage-agent_{v}_amd64.deb"}
+              - {label: arm64, path: "agent/deb/pool/main/{v}-1/sysmanage-agent_{v}_arm64.deb"}
+          - <<: *agent_debian
+            release: "13"
+      - id: rhel
+        name: RHEL, Rocky Linux, AlmaLinux, Oracle Linux, CentOS Stream
+        commands: |
+          sudo tee /etc/yum.repos.d/sysmanage-agent.repo <<'EOF'
+          [sysmanage-agent]
+          name=SysManage Agent
+          baseurl=https://repo.sysmanage.org/agent/rpm/el9/$basearch
+          enabled=1
+          gpgcheck=1
+          gpgkey=https://repo.sysmanage.org/agent/rpm/RPM-GPG-KEY-sysmanage
+          EOF
+          sudo dnf install sysmanage-agent
+        rows:
+          - release: "9"
+            channels:
+              - {kind: rpm, name: repo.sysmanage.org, path: "agent/rpm/el9/x86_64/sysmanage-agent-{v}-1.x86_64.rpm", arch: x86_64}
+              - {kind: rpm, name: repo.sysmanage.org, path: "agent/rpm/el9/aarch64/sysmanage-agent-{v}-1.aarch64.rpm", arch: aarch64}
+              - {kind: copr, name: Fedora Copr, project: sysmanage-agent, chroots: [epel-9-x86_64, epel-9-aarch64]}
+            files:
+              - {label: x86_64, path: "agent/rpm/el9/x86_64/sysmanage-agent-{v}-1.x86_64.rpm"}
+              - {label: aarch64, path: "agent/rpm/el9/aarch64/sysmanage-agent-{v}-1.aarch64.rpm"}
+          - release: "10"
+            channels:
+              - {kind: copr, name: Fedora Copr, project: sysmanage-agent, chroots: [epel-10-x86_64, epel-10-aarch64]}
+      - id: fedora
+        name: Fedora, Amazon Linux
+        commands: |
+          sudo dnf copr enable bceverly/sysmanage-agent
+          sudo dnf install sysmanage-agent
+        rows:
+          - release: Fedora 43
+            channels:
+              - {kind: copr, name: Fedora Copr, project: sysmanage-agent, chroots: [fedora-43-x86_64, fedora-43-aarch64]}
+          - release: Amazon Linux 2023
+            channels:
+              - {kind: copr, name: Fedora Copr, project: sysmanage-agent, chroots: [amazonlinux-2023-x86_64, amazonlinux-2023-aarch64]}
+      - id: opensuse
+        name: openSUSE
+        commands: |
+          sudo rpm --import https://repo.sysmanage.org/agent/rpm/RPM-GPG-KEY-sysmanage
+          sudo zypper addrepo https://repo.sysmanage.org/agent/rpm/opensuse-tumbleweed/x86_64 sysmanage-agent
+          sudo zypper refresh
+          sudo zypper install sysmanage-agent
+        rows:
+          - release: Tumbleweed
+            channels:
+              - {kind: rpm, name: repo.sysmanage.org, path: "agent/rpm/opensuse-tumbleweed/x86_64/sysmanage-agent-{v}-0.opensuse-tumbleweed.x86_64.rpm", arch: x86_64}
+            files:
+              - {label: x86_64, path: "agent/rpm/opensuse-tumbleweed/x86_64/sysmanage-agent-{v}-0.opensuse-tumbleweed.x86_64.rpm"}
+      - id: sles
+        name: SUSE Linux Enterprise Server
+        commands: |
+          sudo rpm --import https://repo.sysmanage.org/agent/rpm/RPM-GPG-KEY-sysmanage
+          sudo zypper addrepo https://repo.sysmanage.org/agent/rpm/sles/15/x86_64 sysmanage-agent
+          sudo zypper refresh
+          sudo zypper install sysmanage-agent
+        rows:
+          - release: "15"
+            channels:
+              - {kind: rpm, name: repo.sysmanage.org, path: "agent/rpm/sles/15/x86_64/sysmanage-agent-{v}-0.sles.x86_64.rpm", arch: x86_64}
+            files:
+              - {label: x86_64, path: "agent/rpm/sles/15/x86_64/sysmanage-agent-{v}-0.sles.x86_64.rpm"}
+      - id: arch
+        name: Arch Linux
+        commands: |
+          yay -S sysmanage-agent
+        rows:
+          - release: Rolling release
+            channels:
+              - {kind: aur, name: AUR, package: sysmanage-agent}
+      - id: alpine
+        name: Alpine Linux
+        commands: |
+          sha256sum -c sysmanage-agent-VERSION-alpine322.apk.sha256
+          apk add --allow-untrusted ./sysmanage-agent-VERSION-alpine322.apk
+          rc-update add sysmanage-agent default
+        rows:
+          - release: "3.21"
+            files:
+              - {label: x86_64, path: "agent/alpine/packages/{v}/sysmanage-agent-{v}-alpine321.apk"}
+          - release: "3.22"
+            files:
+              - {label: x86_64, path: "agent/alpine/packages/{v}/sysmanage-agent-{v}-alpine322.apk"}
+      - id: macos
+        name: macOS
+        commands: |
+          brew install bceverly/tap/sysmanage-agent
+        rows:
+          - release: Current releases
+            channels:
+              - {kind: github, name: Homebrew, raw: "bceverly/homebrew-tap/main/Formula/sysmanage-agent.rb"}
+            files:
+              - {label: "Apple silicon and Intel", path: "agent/mac/packages/{v}/sysmanage-agent-{v}-macos.pkg"}
+      - id: windows
+        name: Windows
+        commands: |
+          winget install --id sysmanage.sysmanage-agent --exact
+        rows:
+          - release: Current releases
+            channels:
+              - {kind: github, name: winget, raw: "microsoft/winget-pkgs/master/manifests/s/sysmanage/sysmanage-agent/{v}/sysmanage.sysmanage-agent.yaml"}
+            files:
+              - {label: "x64 (.exe)", path: "agent/windows/packages/{v}/sysmanage-agent-{v}-windows-x64.exe"}
+              - {label: "ARM64 (.exe)", path: "agent/windows/packages/{v}/sysmanage-agent-{v}-windows-arm64.exe"}
+              - {label: "x64 (.msi)", path: "agent/windows/packages/{v}/sysmanage-agent-{v}-windows-x64.msi"}
+              - {label: "ARM64 (.msi)", path: "agent/windows/packages/{v}/sysmanage-agent-{v}-windows-arm64.msi"}
+      - id: freebsd
+        name: FreeBSD
+        commands: |
+          pkg install -y ./sysmanage-agent-VERSION.pkg
+          sysrc sysmanage_agent_enable=YES
+        rows:
+          - release: "14"
+            files:
+              - {label: amd64, path: "agent/freebsd/packages/{v}/sysmanage-agent-{v}.pkg"}
+      - id: openbsd
+        name: OpenBSD
+        commands: |
+          doas pkg_add -D unsigned ./sysmanage-agent-VERSION-openbsd80.tgz
+          doas rcctl enable sysmanage_agent
+        rows:
+          - release: "7.9"
+            files:
+              - {label: amd64, path: "agent/openbsd/packages/{v}/sysmanage-agent-{v}-openbsd79.tgz"}
+          - release: "8.0"
+            files:
+              - {label: amd64, path: "agent/openbsd/packages/{v}/sysmanage-agent-{v}-openbsd80.tgz"}
+      - id: netbsd
+        name: NetBSD
+        commands: |
+          pkg_add ./sysmanage-agent-VERSION.tgz
+          echo 'sysmanage_agent=YES' >> /etc/rc.conf
+        rows:
+          - release: "10"
+            files:
+              - {label: x86_64, path: "agent/netbsd/packages/{v}/sysmanage-agent-{v}.tgz"}

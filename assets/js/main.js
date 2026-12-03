@@ -219,6 +219,15 @@ document.addEventListener('DOMContentLoaded', function() {
                     targetPane.classList.add('active');
                 }
 
+                // A container with data-tab-param keeps the open tab in the
+                // address (download/?tab=agent), so a link can open it.
+                const param = tabContainer.getAttribute('data-tab-param');
+                if (param && window.history && window.history.replaceState) {
+                    const url = new URL(window.location.href);
+                    url.searchParams.set(param, tabId);
+                    window.history.replaceState(null, '', url);
+                }
+
                 // Smooth scroll to the platform section
                 const platformSection = tabContainer.closest('.docs-section');
                 if (platformSection) {
@@ -229,6 +238,20 @@ document.addEventListener('DOMContentLoaded', function() {
                 }
             }
         });
+    });
+
+    // Open the tab the address names (download/?tab=agent).
+    document.querySelectorAll('[data-tab-param]').forEach(container => {
+        const wanted = new URLSearchParams(window.location.search)
+            .get(container.getAttribute('data-tab-param'));
+        if (!wanted) {
+            return;
+        }
+        const button = Array.from(container.querySelectorAll('.tab-button'))
+            .find(btn => btn.getAttribute('data-tab') === wanted);
+        if (button && !button.classList.contains('active')) {
+            button.click();
+        }
     });
 
     // Add click handlers for any other platform navigation elements

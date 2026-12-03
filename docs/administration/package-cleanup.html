@@ -1,0 +1,89 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Old Kernels and Unneeded Packages - SysManage Administration</title>
+    <meta name="description" content="How SysManage removes old kernels and unneeded packages safely: kernels proven by a boot, plan then remove exactly the plan, boot files checked afterwards, on every supported platform.">
+    <link rel="stylesheet" href="/assets/css/style.css">
+    <link rel="icon" type="image/svg+xml" href="/assets/images/favicon.svg">
+</head>
+<body data-auto-header="documentation" data-auto-footer>
+    <!-- Header injected automatically by components.js -->
+
+    <main class="docs-main">
+        <div class="container">
+            <div class="docs-breadcrumb">
+                <a href="../" data-i18n="docs.auto.administration.package-management.001">Documentation</a> > <a href="./" data-i18n="docs.auto.administration.package-management.002">Administration</a> > <span data-i18n="docs.admin.cleanup.title">Old Kernels and Unneeded Packages</span>
+            </div>
+
+            <div class="docs-header">
+                <h1 data-i18n="docs.admin.cleanup.title">Old Kernels and Unneeded Packages</h1>
+                <p data-i18n="docs.admin.cleanup.subtitle">Removing old kernels and leftover dependencies without ever leaving a host unable to boot.</p>
+            </div>
+
+            <div class="docs-content">
+                <section class="docs-section" id="overview">
+                    <h2 data-i18n="docs.admin.cleanup.why.title">Why Clean Up</h2>
+                    <p data-i18n="docs.admin.packages.cleanup.intro">Debian and Ubuntu keep every kernel they ever installed until something removes it, and the Fedora and RHEL family and openSUSE keep several side by side. On every platform, packages installed only as dependencies stay behind when nothing needs them anymore. Old kernels fill /boot, and each one still matches every kernel vulnerability fixed since it shipped. On the Software tab of every host with a current agent, the Old kernels and unneeded packages card shows the running kernel, how many kernels are installed and how many of them are old, and removes them safely.</p>
+                    <figure class="docs-screenshot">
+                        <img src="/assets/images/cleanup-host.png" alt="The Old kernels and unneeded packages card">
+                        <figcaption data-i18n="docs.admin.cleanup.card.fig">A host running its newest kernel with two old ones installed. The running kernel and the last kernel proven by a boot are kept, and the latest plan lists what would go and what it frees.</figcaption>
+                    </figure>
+                    <p data-i18n="docs.admin.cleanup.editions">Cleaning up one host from its Software tab is available in every edition. Cleaning up after automatic updates and cleanup policies for whole fleets need Enterprise.</p>
+                </section>
+
+                <section class="docs-section" id="safety">
+                    <h2 data-i18n="docs.admin.cleanup.safety.title">How a Host Is Kept Bootable</h2>
+                    <p data-i18n="docs.admin.cleanup.safety.proven" data-i18n-html><strong>A kernel is proven only by a boot.</strong> The agent reports every boot, with the kernel it booted and when. A kernel is proven once a boot on it has stayed up and checked in for 15 minutes. A kernel that is merely installed is never treated as known to be good.</p>
+                    <p data-i18n="docs.admin.packages.cleanup.kept" data-i18n-html><strong>Which kernels are always kept.</strong> The running kernel; the newest installed one, which the next boot uses; and the newest kernel that has <em>proven</em> itself -- one the host booted and that stayed up and checked in for 15 minutes. After a reboot into a new kernel, the kernel the host last booted successfully stays until the new one has proven itself, and afterwards as the way back. If Livepatch has been keeping the old kernel safe, nothing takes away the escape hatch before the new kernel has had one clean boot. At least two kernels always remain.</p>
+                    <p data-i18n="docs.admin.cleanup.safety.computed" data-i18n-html><strong>Worked out at the moment of removal.</strong> What is kept is computed from the host's boot history every time something would be removed, never taken from the distribution's own list of kernels it considers safe to remove. Debian writes that list when a kernel is installed, so it is wrong as soon as the host boots an older kernel; that is one reason SysManage never hands kernel removal to a bare <code>apt autoremove</code>.</p>
+                    <p data-i18n="docs.admin.packages.cleanup.wait">Nothing is removed while the running kernel is not yet proven: a host that has just booted waits its 15 minutes first, and the card says so.</p>
+                    <p data-i18n="docs.admin.packages.cleanup.plan" data-i18n-html><strong>Plan, then remove exactly the plan.</strong> <strong>Plan cleanup</strong> asks the host what would go, with its package manager's own dry run or simulation: the unneeded packages it would drop and every package of an old kernel, minus everything that belongs to a kept kernel. Nothing is removed. <strong>Remove the packages listed</strong> removes that list and nothing else: the host plans again first and refuses if the simulation would remove any package that is not in the plan, and it never removes a kept kernel even if one is named. Afterwards it checks that every kept kernel still has its boot files in /boot. Removing needs the Remove Package role, and every removal is in the audit log.</p>
+                    <p data-i18n="docs.admin.cleanup.safety.bootpath" data-i18n-html><strong>The boot files are checked afterwards.</strong> When a removal finishes, the agent checks that every kept kernel still has its kernel image and initial RAM disk. If one is missing, the cleanup ends as <strong>Boot files missing</strong>, which raises a critical alert (see below), and the host must not be rebooted until the kernel is reinstalled.</p>
+                    <p data-i18n="docs.admin.packages.cleanup.uninstall" data-i18n-html>Uninstalling a package no longer runs <code>apt-get remove --autoremove</code>: removing the dependencies left behind is the cleanup's job, where the kernels are protected.</p>
+                </section>
+
+                <section class="docs-section" id="platforms">
+                    <h2 data-i18n="docs.admin.cleanup.platforms.title">On Each Platform</h2>
+                    <p data-i18n="docs.admin.packages.cleanup.managers" data-i18n-html><strong>Which package managers.</strong> apt on Debian and Ubuntu, dnf on the Fedora and RHEL family, zypper on openSUSE and SLES, pacman on Arch, pkg on FreeBSD, pkgin on NetBSD, pkg_delete on OpenBSD and Homebrew on macOS. Old kernels are removed only where several sit side by side, with apt, dnf and zypper; with dnf, a kernel's packages, such as <code>kernel-core</code> and its modules, are removed together. Arch keeps one kernel per kernel package, so there the cleanup removes only orphans, and the BSDs, macOS and Windows have no old kernels to remove. On OpenBSD, an unneeded package is one that nothing depends on and that was not installed by hand. Homebrew runs as the user who owns the Homebrew prefix. On Windows the cleanup is the component store: the plan shows <strong>Windows component store: superseded update files</strong>, and the host runs DISM with <code>StartComponentCleanup</code> only when Windows itself recommends a cleanup, never with <code>ResetBase</code>, so installed updates can still be uninstalled.</p>
+                    <p data-i18n="docs.admin.packages.cleanup.platforms" data-i18n-html>The cleanup needs a current agent. It never removes a package the agent itself relies on: sudo, doas, Python and its modules, OpenSSL, CA certificates, restate, ClamAV, osquery, curl and rsync stay, and the card lists them under <strong>Kept because SysManage needs them</strong>. Hosts without a supported package manager, such as Alpine, say the cleanup does not apply.</p>
+                </section>
+
+                <section class="docs-section" id="automatic-updates">
+                    <h2 data-i18n="docs.admin.cleanup.auto.title">After Automatic Updates</h2>
+                    <p data-i18n="docs.admin.cleanup.auto.body" data-i18n-html>Automatic updates clean up after themselves by default: when a host's run has finished and it is back from any reboot it asked for, its old kernels and unneeded packages are removed inside the same maintenance window, under the same protections. A policy can instead only report what would go, or leave the host alone (see <a href="../professional-plus/automatic-updates.html#cleanup">Automatic Updates</a>).</p>
+                </section>
+
+                <section class="docs-section" id="alerts">
+                    <h2 data-i18n="docs.admin.cleanup.alerts.title">Alerts</h2>
+                    <p data-i18n="docs.admin.cleanup.alerts.body" data-i18n-html>The <strong>/boot filling or boot files missing</strong> alert condition warns when a host's separate /boot passes a threshold (80% by default), and is critical when /boot is too full for the next kernel update or when a cleanup left a kept kernel's boot files missing. There is one alert per host, resolved when there is room again or a later cleanup ends well (see <a href="../professional-plus/alerting.html">Alerting</a>).</p>
+                </section>
+
+                <section class="docs-section" id="policies">
+                    <h2 data-i18n="docs.admin.cleanup.policies.title">Cleanup Policies for a Fleet</h2>
+                    <p data-i18n="docs.admin.cleanup.policies.body" data-i18n-html>A cleanup policy cleans up every host, or the hosts with one tag, on a schedule, whether or not they take automatic updates. It can keep more kernels than the minimum, never fewer, never remove packages you name, clean the package caches, or only report. It can roll out fleet by fleet, starting with a canary, and stops at once if a host's boot files go missing or it stops reporting after its cleanup. Below the policies, the fleet's reclaimable space shows what a cleanup would free on each host. Create one on the Update Profiles settings page; the details are on the <a href="../professional-plus/automatic-updates.html#cleanup-policies">Automatic Updates</a> page.</p>
+                    <figure class="docs-screenshot">
+                        <img src="/assets/images/cleanup-policies.png" alt="The Cleanup policies card">
+                        <figcaption data-i18n="docs.admin.cleanup.policies.fig">A weekly cleanup of the production hosts that keeps three kernels and never removes nginx, a report-only policy for staging, and the space a cleanup would free on each host.</figcaption>
+                    </figure>
+                </section>
+            </div>
+
+            <div class="docs-footer">
+                <div class="docs-navigation">
+                    <h3 data-i18n="docs.auto.administration.package-management.183">Related Documentation</h3>
+                    <div class="nav-links">
+                        <a href="package-management.html" class="nav-link" data-i18n="docs.auto.administration.package-uninstall-troubleshooting.286">← Package Management Guide</a>
+                        <a href="../professional-plus/automatic-updates.html" class="nav-link" data-i18n="docs.admin.cleanup.nav.auto">Automatic Updates →</a>
+                    </div>
+                </div>
+            </div>
+        </div>
+    </main>
+    <!-- Footer injected automatically by components.js -->    <script src="/assets/js/components.js"></script>
+    <script src="/assets/js/i18n.js"></script>
+    <script src="/assets/js/navbar.js"></script>
+    <script src="/assets/js/main.js"></script>
+</body>
+</html>

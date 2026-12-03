@@ -492,6 +492,107 @@ PY
         2>/dev/null || echo "    (server-info unavailable -- check /var/log/sysmanage-start.log)"
 fi
 
+# ---- Multi-tenant SaaS tier (SYSMANAGE_PRO=1 SYSMANAGE_TIER=multitenant_saas) ----
+# The licensed block above already installed the tier's engines (the Enterprise
+# set plus multitenancy_engine) and signed a multitenant_saas license.  Multi-
+# tenancy also needs OpenBAO: each tenant's database credentials are leased
+# from its database secrets engine.  OpenBAO runs the way a developer's server
+# runs it -- `make start` starts it from /opt/sysmanage/openbao.hcl and unseals
+# it from /opt/sysmanage/.vault_credentials -- with its storage OUTSIDE
+# /opt/sysmanage, so a re-provision (which recopies /opt/sysmanage) keeps the
+# tenants' secrets.  A dev-mode OpenBAO would keep them in memory and lose them
+# at the next restart, and a systemd OpenBAO would collide with the one
+# `make start` launches on the same port.
+#
+# Then the product's own one-time bootstrap (scripts/provision_bootstrap.py,
+# as root: token from the init material, Postgres role through peer auth) and
+# multitenancy + self-service provisioning turned on.  The tenants themselves
+# are made by seed_mt.py through the control-plane API, as an operator would.
+if [ "${SYSMANAGE_PRO:-0}" = "1" ] && [ "${SYSMANAGE_TIER:-}" = "multitenant_saas" ]; then
+    SVPY=/opt/sysmanage/.venv/bin/python
+    BAO_VERSION=2.5.4
+    BAO_DATA=/var/lib/openbao
+    BAO_INIT="$BAO_DATA/init.json"
+
+    echo "=== [MT 1/4] OpenBAO $BAO_VERSION (checksum-verified release, as the server package installs it) ==="
+    if ! command -v bao >/dev/null 2>&1; then
+        BAO_URL="https://github.com/openbao/openbao/releases/download/v${BAO_VERSION}"
+        BAO_DEB="openbao_${BAO_VERSION}_linux_amd64.deb"
+        BAO_TMP="$(mktemp -d)"
+        curl -fsSL -o "$BAO_TMP/checksums-linux.txt" "$BAO_URL/checksums-linux.txt"
+        curl -fsSL -o "$BAO_TMP/$BAO_DEB" "$BAO_URL/$BAO_DEB"
+        expected="$(awk -v n="$BAO_DEB" '$2 == n || $2 == "*" n {print $1; exit}' "$BAO_TMP/checksums-linux.txt")"
+        actual="$(sha256sum "$BAO_TMP/$BAO_DEB" | awk '{print $1}')"
+        if [ -z "$expected" ] || [ "$expected" != "$actual" ]; then
+            echo "MT: OpenBAO checksum mismatch (expected '$expected', got '$actual') -- refusing to install"; exit 1
+        fi
+        # Only the binary: the package's own openbao.service would hold port
+        # 8200 against the OpenBAO `make start` runs.
+        dpkg-deb -x "$BAO_TMP/$BAO_DEB" "$BAO_TMP/x"
+        install -m 0755 "$(find "$BAO_TMP/x" -type f -name bao | head -1)" /usr/local/bin/bao
+        rm -rf "$BAO_TMP"
+    fi
+    bao version
+
+    echo "=== [MT 2/4] initialize + unseal (scripts/openbao_init_unseal.py) ==="
+    mkdir -p "$BAO_DATA/data" /etc/sysmanage
+    chmod 700 "$BAO_DATA"
+    cat > /opt/sysmanage/openbao.hcl <<HCL
+storage "file" {
+  path = "$BAO_DATA/data"
+}
+listener "tcp" {
+  address     = "127.0.0.1:8200"
+  tls_disable = true
+}
+api_addr      = "http://127.0.0.1:8200"
+disable_mlock = true
+ui            = false
+HCL
+    cd /opt/sysmanage && make stop >/dev/null 2>&1 || true
+    pkill -f 'bao server' 2>/dev/null || true
+    sleep 2
+    nohup bao server -config=/opt/sysmanage/openbao.hcl > /var/log/openbao-init.log 2>&1 &
+    BAO_PID=$!
+    "$SVPY" /opt/sysmanage/scripts/openbao_init_unseal.py \
+        --addr http://127.0.0.1:8200 --keyfile "$BAO_INIT" \
+        --app-token-file /etc/sysmanage/openbao-token
+    # The credentials start-openbao.sh unseals from on every `make start`.
+    "$SVPY" - "$BAO_INIT" > /opt/sysmanage/.vault_credentials <<'PY'
+import json, sys
+init = json.load(open(sys.argv[1]))
+keys = init.get("unseal_keys") or init.get("keys_base64") or init.get("keys") or []
+print(f"UNSEAL_KEY={keys[0]}")
+print(f"ROOT_TOKEN={init['root_token']}")
+PY
+    chmod 600 /opt/sysmanage/.vault_credentials
+
+    echo "=== [MT 3/4] provisioning bootstrap (scripts/provision_bootstrap.py) ==="
+    BAO_ADDR=http://127.0.0.1:8200 "$SVPY" /opt/sysmanage/scripts/provision_bootstrap.py \
+        --bao-init-file "$BAO_INIT"
+    kill "$BAO_PID" 2>/dev/null || true
+    sleep 2
+
+    echo "=== [MT 4/4] multitenancy on + restart ==="
+    "$SVPY" - <<'PY'
+import yaml
+cfg = yaml.safe_load(open('/etc/sysmanage.yaml'))
+vault = cfg.setdefault('vault', {})
+# token '' so the token file is used (a leftover dev-mode token would win).
+vault.update({'enabled': True, 'url': 'http://127.0.0.1:8200', 'token': '',
+              'token_file': '/etc/sysmanage/openbao-token', 'dev_mode': False,
+              'verify_ssl': False})
+cfg['multitenancy'] = {'enabled': True, 'self_service_provisioning': True}
+yaml.safe_dump(cfg, open('/etc/sysmanage.yaml', 'w'), sort_keys=False)
+PY
+    cd /opt/sysmanage && make stop >/dev/null 2>&1 || true
+    nohup make start > /var/log/sysmanage-start.log 2>&1 &
+    sleep 40
+    curl -fsS http://localhost:8080/api/v1/server-info 2>/dev/null \
+        | "$SVPY" -c "import sys,json; d=json.load(sys.stdin); print('    tier:', d.get('license_tier'), '| multitenancy_engine loaded:', 'multitenancy_engine' in (d.get('loaded_engines') or []))" \
+        2>/dev/null || echo "    (server-info unavailable -- check /var/log/sysmanage-start.log)"
+fi
+
 echo
 echo "=== provision complete ==="
 echo "Backend:  http://localhost:8080   Web UI: http://localhost:3000"

@@ -150,6 +150,10 @@ help:
 	@echo "  screenshots-facts-capture - Re-capture only the query-pack shots (leaves the other Pro images alone)"
 	@echo "  screenshots-ent-capture- Capture Enterprise-tier shots from the shotlist"
 	@echo "  screenshots-ent-roles  - Capture Enterprise role-gated shots (federation/air-gap role flips)"
+	@echo "  screenshots-multitenant- Multi-Tenant SaaS tier only: build, seed tenants, capture (shotlist-multitenant.json)"
+	@echo "  screenshots-mt-build   - Provision the Multi-Tenant SaaS VM (OpenBAO, bootstrap, multitenancy on)"
+	@echo "  screenshots-mt-seed    - Seed pools + tenants (control-plane REST), then each tenant's hosts + usage (in-VM)"
+	@echo "  screenshots-mt-capture - Capture the multitenant-tier shots"
 	@echo ""
 	@echo "$(GREEN)Internationalization (docs i18n):$(RESET)"
 	@echo "  i18n-validate          - Verify every data-i18n key in the HTML exists in every locale"
@@ -406,7 +410,7 @@ screenshot:
 # ---- Automated documentation screenshots (screenshots/ pipeline) ------------
 # Reproducible screenshots: provision a VM, seed demo data (REST + WS), drive the
 # UI with Playwright, write PNGs into assets/images/. See screenshots/README.md.
-.PHONY: screenshots screenshots-community screenshots-assettag-seed screenshots-timesync-seed screenshots-hardware-seed screenshots-enterprise screenshots-seed screenshots-capture screenshots-vm-up screenshots-vm-down screenshots-pro-build screenshots-pro-seed screenshots-pro-capture screenshots-ent-build screenshots-ent-seed screenshots-ent-capture screenshots-ent-roles screenshots-fleet-seed screenshots-cfg-seed screenshots-facts-seed screenshots-facts-capture screenshots-advisor-seed screenshots-advisor-capture screenshots-discovery-seed screenshots-discovery-capture screenshots-autoupdates-seed screenshots-autoupdates-capture screenshots-malware-seed screenshots-malware-capture screenshots-hardware-capture screenshots-backups-seed screenshots-backups-capture screenshots-backups-alt screenshots-backups-pro-seed screenshots-backups-ent-seed screenshots-backups-pro-capture screenshots-backups-proxy screenshots-backups-proxy-pro screenshots-airgap-seed
+.PHONY: screenshots screenshots-community screenshots-assettag-seed screenshots-timesync-seed screenshots-hardware-seed screenshots-enterprise screenshots-seed screenshots-capture screenshots-vm-up screenshots-vm-down screenshots-pro-build screenshots-pro-seed screenshots-pro-capture screenshots-ent-build screenshots-ent-seed screenshots-ent-capture screenshots-ent-roles screenshots-fleet-seed screenshots-cfg-seed screenshots-facts-seed screenshots-facts-capture screenshots-advisor-seed screenshots-advisor-capture screenshots-discovery-seed screenshots-discovery-capture screenshots-autoupdates-seed screenshots-cleanup-seed screenshots-autoupdates-capture screenshots-malware-seed screenshots-malware-capture screenshots-hardware-capture screenshots-backups-seed screenshots-backups-capture screenshots-backups-alt screenshots-backups-pro-seed screenshots-backups-ent-seed screenshots-backups-pro-capture screenshots-backups-proxy screenshots-backups-proxy-pro screenshots-airgap-seed screenshots-multitenant screenshots-mt-build screenshots-mt-seed screenshots-mt-capture
 
 SHOTS_DIR := screenshots
 # Run a seed inside the screenshot VM and STOP the run if it fails (see
@@ -451,24 +455,25 @@ FRESH ?= 0
 # debugging (teardown only runs on full success). For quick single-tier iteration
 # use screenshots-community / screenshots-pro-* / screenshots-ent-*.
 #
-# (Multi-Tenant SaaS is the planned 4th tier; it still needs saas shots in
-# shotlist.json + a VM build that stands up OpenBAO + a provisioned tenant. Add a
-# [4/4] block here once those exist.)
+# [4/4] is the Multi-Tenant SaaS tier (screenshots-multitenant): the same VM
+# re-provisioned with OpenBAO and multi-tenancy on, three tenants made through
+# the control plane, and the shots in screenshots/shotlist-multitenant.json.
 screenshots:
-	@echo "$(BLUE)=== All-tier screenshots: Community Edition -> Professional -> Enterprise ===$(RESET)"
+	@echo "$(BLUE)=== All-tier screenshots: Community Edition -> Professional -> Enterprise -> Multi-Tenant SaaS ===$(RESET)"
 	@echo "$(YELLOW)Destroying any existing VM for a clean start...$(RESET)"
 	@$(MAKE) screenshots-vm-down 2>/dev/null || true
-	@echo "$(BLUE)--- [1/3] Community Edition ---$(RESET)"
+	@echo "$(BLUE)--- [1/4] Community Edition ---$(RESET)"
 	@$(MAKE) screenshots-vm-up
 	@$(MAKE) screenshots-seed
 	@$(MAKE) screenshots-assettag-seed
 	@$(MAKE) screenshots-timesync-seed
 	@$(MAKE) screenshots-hardware-seed
 	@$(MAKE) screenshots-backups-seed
+	@$(MAKE) screenshots-cleanup-seed
 	@$(MAKE) screenshots-capture
 	@$(MAKE) screenshots-backups-alt
 	@$(MAKE) screenshots-backups-proxy
-	@echo "$(BLUE)--- [2/3] Professional ---$(RESET)"
+	@echo "$(BLUE)--- [2/4] Professional ---$(RESET)"
 	@$(MAKE) screenshots-pro-build
 	@$(MAKE) screenshots-seed
 	@$(MAKE) screenshots-assettag-seed
@@ -480,7 +485,7 @@ screenshots:
 	@$(MAKE) screenshots-facts-seed
 	@$(MAKE) screenshots-pro-capture
 	@$(MAKE) screenshots-backups-proxy-pro
-	@echo "$(BLUE)--- [3/3] Enterprise ---$(RESET)"
+	@echo "$(BLUE)--- [3/4] Enterprise ---$(RESET)"
 	@$(MAKE) screenshots-ent-build
 	@$(MAKE) screenshots-seed
 	@$(MAKE) screenshots-assettag-seed
@@ -497,10 +502,15 @@ screenshots:
 	@$(MAKE) screenshots-advisor-seed
 	@$(MAKE) screenshots-discovery-seed
 	@$(MAKE) screenshots-autoupdates-seed
+	@$(MAKE) screenshots-cleanup-seed
 	@$(MAKE) screenshots-malware-seed
 	@$(MAKE) screenshots-airgap-seed
 	@$(MAKE) screenshots-ent-capture
 	@$(MAKE) screenshots-ent-roles
+	@echo "$(BLUE)--- [4/4] Multi-Tenant SaaS ---$(RESET)"
+	@$(MAKE) screenshots-mt-build
+	@$(MAKE) screenshots-mt-seed
+	@$(MAKE) screenshots-mt-capture
 	@echo "$(BLUE)All tiers captured -- destroying the VM...$(RESET)"
 	@$(MAKE) screenshots-vm-down
 	@echo "$(GREEN)✓ All-tier screenshots refreshed in assets/images/; VM destroyed.$(RESET)"
@@ -534,6 +544,7 @@ screenshots-enterprise:
 	@$(MAKE) screenshots-advisor-seed
 	@$(MAKE) screenshots-discovery-seed
 	@$(MAKE) screenshots-autoupdates-seed
+	@$(MAKE) screenshots-cleanup-seed
 	@$(MAKE) screenshots-malware-seed
 	@$(MAKE) screenshots-airgap-seed
 	@$(MAKE) screenshots-ent-capture
@@ -546,6 +557,66 @@ screenshots-enterprise:
 		echo "$(BLUE)VM left running (FRESH=0). Re-run for quick iteration, or 'make screenshots-vm-down' to remove it.$(RESET)"; \
 	fi
 
+# Multi-Tenant SaaS tier only -- the [4/4] stage of `screenshots` as one
+# resumable target.  Provisions the VM with SYSMANAGE_TIER=multitenant_saas (the
+# Enterprise engines + multitenancy_engine and a matching self-signed license),
+# then provision.sh's multi-tenant block installs OpenBAO with persistent
+# storage, runs the product's provisioning bootstrap and turns multi-tenancy
+# on.  Tenants are made by screenshots-mt-seed.  FRESH works as elsewhere.
+screenshots-multitenant:
+	@if [ "$(FRESH)" = "1" ]; then \
+		echo "$(YELLOW)FRESH=1: destroying any existing VM for a clean run...$(RESET)"; \
+		$(MAKE) screenshots-vm-down; \
+	fi
+	@$(MAKE) screenshots-mt-build
+	@$(MAKE) screenshots-mt-seed
+	@$(MAKE) screenshots-mt-capture
+	@echo "$(GREEN)✓ Multi-Tenant SaaS screenshots refreshed in assets/images/$(RESET)"
+	@if [ "$(FRESH)" = "1" ]; then \
+		echo "$(YELLOW)FRESH=1: tearing down the VM...$(RESET)"; \
+		$(MAKE) screenshots-vm-down; \
+	else \
+		echo "$(BLUE)VM left running (FRESH=0). Re-run for quick iteration, or 'make screenshots-vm-down' to remove it.$(RESET)"; \
+	fi
+
+screenshots-mt-build: screenshots-check-vm-config
+	@command -v vagrant >/dev/null 2>&1 || { echo "$(RED)Vagrant not installed (see screenshots/README.md).$(RESET)"; exit 1; }
+	@[ -d ../sysmanage-professional-plus ] || { echo "$(RED)../sysmanage-professional-plus not found.$(RESET)"; exit 1; }
+	@echo "$(BLUE)Provisioning a Multi-Tenant SaaS VM (Enterprise engines + multitenancy_engine, OpenBAO, multi-tenancy on)...$(RESET)"
+	@cd $(SHOTS_DIR) && vagrant rsync 2>/dev/null || true
+	@cd $(SHOTS_DIR) && SYSMANAGE_PRO=1 SYSMANAGE_TIER=multitenant_saas SCREENSHOT_ADMIN_PW="$(SCREENSHOT_ADMIN_PW)" vagrant up --provision
+
+# Two steps: seed_mt.py makes the pools and tenants through the control-plane
+# API (each tenant auto-provisioned: its own database, OpenBAO role, backup
+# pool and key vault), then seed_mt_tenant.py runs inside the VM and writes
+# each tenant's demo hosts and metered backup usage into that tenant's own
+# database.  Both are idempotent; either failing stops the run.
+screenshots-mt-seed:
+	@cd $(SHOTS_DIR) && API="$(SCREENSHOT_TARGET_API)"; \
+		if [ -z "$$API" ]; then \
+			VMIP=$$(vagrant ssh -c 'hostname -I' 2>/dev/null | awk '{print $$1}' | tr -d '\r'); \
+			[ -n "$$VMIP" ] || { echo "$(RED)Screenshot VM not running. Run 'make screenshots-mt-build' first.$(RESET)"; exit 1; }; \
+			API="http://$$VMIP:8080"; \
+		fi; \
+		echo "$(BLUE)Seeding tenants -> $$API$(RESET)"; \
+		SCREENSHOT_TARGET="$$API" SCREENSHOT_ADMIN="$(SCREENSHOT_ADMIN)" SCREENSHOT_ADMIN_PW="$(SCREENSHOT_ADMIN_PW)" \
+			$(PYTHON) seed_mt.py || exit 1; \
+		echo "$(BLUE)Seeding each tenant's own database (in-VM)...$(RESET)"; \
+		$(VM_SEED) "tenant databases (seed_mt_tenant.py)" $@ "$(VM_PY)" seed_mt_tenant.py
+
+screenshots-mt-capture: install-browsers
+	@echo "$(BLUE)Capturing Multi-Tenant SaaS screenshots -> assets/images/$(RESET)"
+	@cd $(SHOTS_DIR) && WEB="$(SCREENSHOT_TARGET_WEB)"; \
+		if [ -z "$$WEB" ]; then \
+			VMIP=$$(vagrant ssh -c 'hostname -I' 2>/dev/null | awk '{print $$1}' | tr -d '\r'); \
+			[ -n "$$VMIP" ] || { echo "$(RED)Screenshot VM not running. Run 'make screenshots-mt-build' first.$(RESET)"; exit 1; }; \
+			WEB="http://$$VMIP:3000"; \
+		fi; \
+		echo "  web target: $$WEB"; \
+		SCREENSHOT_TIER=multitenant SCREENSHOT_TARGET="$$WEB" SCREENSHOT_USER="$(SCREENSHOT_USER)" SCREENSHOT_PW="$(SCREENSHOT_PW)" \
+		SCREENSHOT_TRACE="$(SCREENSHOT_TRACE)" \
+			$(NODE) capture.mjs
+
 screenshots-community:
 	@if [ "$(FRESH)" = "1" ]; then \
 		echo "$(YELLOW)FRESH=1: destroying any existing VM for a clean run...$(RESET)"; \
@@ -557,6 +628,7 @@ screenshots-community:
 	@$(MAKE) screenshots-timesync-seed
 	@$(MAKE) screenshots-hardware-seed
 	@$(MAKE) screenshots-backups-seed
+	@$(MAKE) screenshots-cleanup-seed
 	@$(MAKE) screenshots-capture
 	@$(MAKE) screenshots-backups-alt
 	@$(MAKE) screenshots-backups-proxy
@@ -827,13 +899,16 @@ screenshots-backups-pro-seed:
 
 # The Enterprise backup operations (27.3): three targets, nas copying
 # off-site to Offsite, ubuntu-web-01's readable off-site copy, rhel-db-01
-# moving to nas-2 and debian-app-01 moved with its old repository kept.
+# moving to nas-2 and debian-app-01 moved with its old repository kept; then
+# the recoveries (seed_backups_recovery.py): fleet restores, a clone and
+# restore drills of ubuntu-ws-07 with debian-app-01 as the KVM host.
 # Enterprise pass, after screenshots-backups-pro-seed.
 screenshots-backups-ent-seed:
 	@cd $(SHOTS_DIR) && VMIP=$$(vagrant ssh -c 'hostname -I' 2>/dev/null | awk '{print $$1}' | tr -d '\r'); \
 		[ -n "$$VMIP" ] || { echo "$(RED)Screenshot VM not running. Run 'make screenshots-ent-build' first.$(RESET)"; exit 1; }; \
 		echo "$(BLUE)Seeding Enterprise backup operations (in-VM ORM)...$(RESET)"; \
-		$(VM_SEED) "Enterprise backups seed" $@ "$(VM_PY)" seed_backups_ent.py
+		$(VM_SEED) "Enterprise backups seed" $@ "$(VM_PY)" seed_backups_ent.py && \
+		$(VM_SEED) "Enterprise recoveries seed" $@ "$(VM_PY)" seed_backups_recovery.py
 
 screenshots-facts-seed:
 	@cd $(SHOTS_DIR) && VMIP=$$(vagrant ssh -c 'hostname -I' 2>/dev/null | awk '{print $$1}' | tr -d '\r'); \
@@ -873,6 +948,17 @@ screenshots-autoupdates-seed:
 		[ -n "$$VMIP" ] || { echo "$(RED)Screenshot VM not running. Run 'make screenshots-ent-build' first.$(RESET)"; exit 1; }; \
 		echo "$(BLUE)Seeding automatic updates (in-VM ORM)...$(RESET)"; \
 		$(VM_SEED) "automatic updates seed" $@ "$(VM_PY)" seed_autoupdates.py
+
+# Old kernels and unneeded packages (package & kernel hygiene): ubuntu-web-01
+# running 7.0.0-44 with three older kernels and a plan that keeps the running
+# and last proven ones, plans on rhel-db-01 and debian-app-01 for the fleet's
+# reclaimable space, and two cleanup policies (shown on Enterprise).  Every
+# pass, after screenshots-seed.
+screenshots-cleanup-seed:
+	@cd $(SHOTS_DIR) && VMIP=$$(vagrant ssh -c 'hostname -I' 2>/dev/null | awk '{print $$1}' | tr -d '\r'); \
+		[ -n "$$VMIP" ] || { echo "$(RED)Screenshot VM not running. Run 'make screenshots' first.$(RESET)"; exit 1; }; \
+		echo "$(BLUE)Seeding old kernels and cleanup plans (in-VM ORM)...$(RESET)"; \
+		$(VM_SEED) "cleanup seed" $@ "$(VM_PY)" seed_cleanup.py
 
 screenshots-discovery-seed:
 	@cd $(SHOTS_DIR) && VMIP=$$(vagrant ssh -c 'hostname -I' 2>/dev/null | awk '{print $$1}' | tr -d '\r'); \
@@ -1016,7 +1102,9 @@ screenshots-ent-roles: install-browsers
 		sleep 45; \
 		SCREENSHOT_TIER=enterprise SCREENSHOT_ONLY=ent-airgap-repositories,ent-airgap-import \
 			SCREENSHOT_TARGET="$$WEB" SCREENSHOT_USER="$(SCREENSHOT_USER)" SCREENSHOT_PW="$(SCREENSHOT_PW)" $(NODE) capture.mjs || true; \
-		echo "$(GREEN)Role-gated re-capture done. (Box left as air_gap_role=repository / federation_role=none.)$(RESET)"
+		echo "$(BLUE)Back to air_gap_role=standard, federation_role=none$(RESET)"; \
+		cat set_roles.py | vagrant ssh -c "cd /opt/sysmanage && sudo env PYTHONPATH=/opt/sysmanage AIR_GAP_ROLE=standard FEDERATION_ROLE=none /opt/sysmanage/.venv/bin/python - 2>&1" 2>/dev/null | sed 's/^/  /'; \
+		echo "$(GREEN)Role-gated re-capture done. (Box back to air_gap_role=standard: the Multi-Tenant stage reuses this VM's database, and a repository server refuses multi-tenancy at startup.)$(RESET)"
 
 # Clean generated files and dependencies
 clean:
@@ -1254,7 +1342,7 @@ lint-file-length:
 # .js seeders (real-screenshot.js etc.) are covered by eslint below, not here.
 LINT_PY := add_test_user.py scripts/ screenshots/seed.py screenshots/seed_pro.py \
 	screenshots/seed_ent.py screenshots/seed_ent_config.py \
-	screenshots/seed_fleet.py screenshots/seed_assettags.py screenshots/seed_timesync.py screenshots/seed_hardware.py screenshots/seed_backups.py screenshots/seed_cloud_backup.py screenshots/seed_backups_pro.py screenshots/seed_backups_ent.py screenshots/seed_advisor.py screenshots/seed_discovery.py screenshots/seed_malware.py screenshots/seed_airgap.py screenshots/set_roles.py \
+	screenshots/seed_fleet.py screenshots/seed_assettags.py screenshots/seed_timesync.py screenshots/seed_hardware.py screenshots/seed_backups.py screenshots/seed_cloud_backup.py screenshots/seed_backups_pro.py screenshots/seed_backups_ent.py screenshots/seed_advisor.py screenshots/seed_discovery.py screenshots/seed_malware.py screenshots/seed_airgap.py screenshots/seed_mt.py screenshots/seed_mt_tenant.py screenshots/set_roles.py \
 	screenshots/pro_keygen.py screenshots/fixture_agent.py screenshots/gen_seed_sql.py \
 	assets/locales/
 
@@ -1356,7 +1444,7 @@ lint-css-fix: ensure-css-lint-tools
 	@./node_modules/.bin/stylelint "assets/css/**/*.css" --fix
 	@echo "[OK] CSS auto-fix completed"
 
-lint: lint-file-length lint-license-headers lint-python lint-security lint-js lint-css matrix-check check-install-docs i18n-validate i18n-strict i18n-verify i18n-markup i18n-code i18n-html-sync translate-check no-phases docs-version
+lint: lint-file-length lint-license-headers lint-python lint-security lint-js lint-css matrix-check downloads-check check-install-docs i18n-validate i18n-strict i18n-verify i18n-markup i18n-code i18n-html-sync translate-check no-phases docs-version
 	@echo "[OK] docs lint (python + security + js + i18n) passed"
 
 # The docs home names the release it describes; it said 3.12 long after 3.15
@@ -1412,6 +1500,18 @@ matrix: $(VENV_ACTIVATE)
 matrix-check: $(VENV_ACTIVATE)
 	@$(PYTHON) scripts/build_matrix.py --check
 .PHONY: matrix matrix-check
+
+# The Download page (download/index.html) from data/downloads.yaml: every link
+# checked against the current server and agent releases before it goes on the
+# page.  The deploy job runs it on every push to main, every tag and once a
+# day, so the published page follows new releases; `downloads-check` is the
+# offline half that make lint runs.
+downloads: $(VENV_ACTIVATE)
+	@$(PYTHON) scripts/build_downloads.py
+
+downloads-check: $(VENV_ACTIVATE)
+	@$(PYTHON) scripts/build_downloads.py --check
+.PHONY: downloads downloads-check
 
 # Installation instructions that cannot work or are unsafe (curl | bash,
 # trusted=yes, gpgcheck=0, images that do not exist, wrong ports) fail lint.

@@ -66,6 +66,7 @@ from sqlalchemy.orm import sessionmaker
 
 from backend.config import settings_service
 from backend.persistence import db
+from backend.services import backup_proxy
 from backend.persistence.models import (
     BackupLegalHold,
     BackupMove,
@@ -183,6 +184,18 @@ def _names(session, policy):
         .order_by(BackupSnapshot.name)
         .all()
     ]
+
+
+def _grants_sent(session):
+    """Record each target's grants as already sent to its storage host.
+    Left empty, the server's backup tick re-sends them and bumps every
+    policy, off-site copy and move on the target to a version the fixture
+    hosts never acknowledge, so the copy stops being readable and the
+    restore dialog drops "Restore from" (backups-ent-restore-offsite,
+    2026-12-03)."""
+    session.flush()
+    for target in session.query(BackupTarget).all():
+        target.proxy_clients = json.dumps(backup_proxy.target_clients(session, target))
 
 
 def _offsite_copy(session, web, offsite):
@@ -346,6 +359,7 @@ def main() -> None:
         _policy(session, hosts["debian-app-01"]).rpo_hours = 24  # Recovery point missed
         _approvals(session, hosts)
         _holds(session, hosts)
+        _grants_sent(session)
         session.commit()
         print(f"  + targets nas (default, off-site copy to {OFFSITE}), {OFFSITE} (DC2), {NAS2}; "
               f"ubuntu-web-01's off-site copy holds {copied} snapshots; rhel-db-01 moving "
