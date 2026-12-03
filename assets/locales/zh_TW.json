@@ -3440,7 +3440,7 @@
         "defender_what": "當<strong>為備份做準備</strong>在執行 Microsoft Defender 的 Windows 主機上安裝或升級 restate 時，代理程式會為已安裝的 <code>restate.exe</code> 新增 Defender 處理程序排除項目，路徑為 restate 安裝程式記錄的路徑，例如 <code>C:\\Program Files\\restate\\restate.exe</code>；如果旁邊還安裝了 <code>restate-proxy.exe</code>，也會為它新增。代理程式會先讀取 Defender 的排除清單，因此再次執行不會新增重複項目。執行後，主機詳細資料頁面上的「備份」卡片會顯示該排除項目的狀態。",
         "defender_scope": "這只是處理程序排除項目：不會新增任何資料夾、檔案或副檔名排除項目。restate 讀取的檔案在其他任何程式開啟時，以及在 Defender 的排程掃描和隨選掃描中，仍會被掃描；只有 restate 本身開啟的檔案才會略過即時掃描。",
         "defender_why": "原因在於速度。開啟即時保護時，Defender 會掃描 restate 開啟的每個檔案。在一台測試筆電上，20 秒內 Defender 的掃描處理程序用了 19.1 秒 CPU 時間，而 restate 只用了 1.4 秒；一次備份估算每分鐘只能走訪約 3,700 個路徑。新增排除項目後，每分鐘可走訪約 90,000 個。",
-        "defender_blocked": "如果竄改防護、群組原則或 Intune 原則阻止了此變更，準備作業仍會成功，主機的「備份」卡片會顯示排除項目已遭封鎖，系統管理員可以改為透過原則新增。其他防毒產品絕不會被變更：由廠商主控台管理的端點防護產品（例如 CrowdStrike 或 SentinelOne）會顯示需要在該主控台中新增排除項目，其他產品則顯示為不支援。",
+        "defender_blocked": "當竄改防護、群組原則或 Intune 原則阻止變更時，「為備份做準備」仍會成功，主機的備份卡片會顯示排除項目遭到封鎖，系統管理員可以改為透過原則新增。其他防毒產品永遠不會被變更。對於在廠商主控台中設定排除項目的 CrowdStrike Falcon、SentinelOne、Sophos、Trellix / McAfee 和 Symantec，備份卡片會說明要排除的檔案(已安裝的 restate)以及新增位置，Windows、Linux 和 macOS 主機皆是如此。其他任何產品都顯示為不支援。",
         "defender_undo": "若要移除排除項目，請在以系統管理員身分執行的 PowerShell 中執行 <code>Remove-MpPreference -ExclusionProcess \"C:\\Program Files\\restate\\restate.exe\"</code>，並用 <code>(Get-MpPreference).ExclusionProcess</code> 檢查。再次執行<strong>為備份做準備</strong>會重新新增它。"
       },
       "cloud_photos": {
@@ -14329,7 +14329,7 @@
             "airgap_collector_engine": "{{c1}} -- 離線成品與 CVE 收集（公開網路端）",
             "airgap_repository_engine": "{{c1}} -- 隔離網絡的軟體包伺服器（私側）",
             "automation_engine": "{{c1}} -- 儲存腳本庫，預定執行，審核工作流程",
-            "av_management_engine": "{{c1}} -- 集中式ClamAV部署，命名策略，商業防病毒檢測（Microsoft Defender，Defender for Endpoint）",
+            "av_management_engine": "{{c1}} -- 集中部署 ClamAV、具名原則、商業防毒偵測 (Microsoft Defender, CrowdStrike Falcon, SentinelOne, Sophos, Trellix / McAfee, Symantec)",
             "child_host_handlers_engine": "{{c1}} -- 子機動作處理器（宣言式部署計劃）",
             "config_management_engine": "{{c1}} -- 目標狀態配置管理和配置漂移：Puppet / Salt / Chef 適配器，設定檔儲存和分配，排程強制執行，基準捕獲，恢復至基準",
             "content_lifecycle_engine": "{{c1}} -- 內容視圖和生命週期環境，配有推廣門檻",
@@ -21509,8 +21509,10 @@
       },
       "breadcrumb": "AV 管理引擎",
       "commercial": {
-        "description": "代理的 open-source 商業防病毒集合 (commercial_antivirus_collection.py) 能偵測到 Windows 的 Microsoft Defender 和 macOS 的 Defender for Endpoint，並將每個主機的狀態寫入 commercial_antivirus_status 資料表；一次惡意軟體掃描會要求其中任何一個進行掃描。其他商業產品尚未被偵測到。Professional+ 增加了一個主機群總結端點，可概括哪些產品安裝在多少主機上，並顯示實時保護已關閉的主機。",
-        "title": "商業 AV 機隊報告"
+        "description": "代理程式的開放原始碼模組 <code>commercial_antivirus_collection.py</code> 會偵測主機上執行的每個商業端點安全產品 -- Microsoft Defender(在 macOS 和 Linux 上為 Defender for Endpoint)、CrowdStrike Falcon、SentinelOne、Sophos、Trellix / McAfee 和 Symantec -- 並為每個產品在 <code>commercial_antivirus_status</code> 資料表中寫入一列，保護該主機的產品排在最前。在 CrowdStrike 旁以被動模式執行 Defender 的主機會同時顯示兩者。Professional+ 增加了一個<strong>機群彙總</strong>端點，統計哪些產品安裝在多少台主機上，以及哪些主機的保護產品關閉了即時保護。",
+        "title": "商業 AV 機隊報告",
+        "detection": "偵測依據主機上的證據：先看產品的安裝資料夾，再看產品本身的狀態工具以及其服務是否在執行。在 Linux 上，代理程式透過只允許這些確切引數的 sudo 規則執行各廠商的唯讀狀態命令 (<code>falconctl</code>, <code>sentinelctl</code>, <code>sophosctl</code>, <code>mfetpcli</code>, <code>sav</code>)；在 Windows 上，它讀取產品的服務、檔案版本以及 Symantec 在登錄中的狀態。macOS 上的 Trellix 不會被偵測，因為 Trellix 沒有為其發布本機狀態工具。",
+        "scans": "SysManage 執行惡意軟體掃描時，也會請 Microsoft Defender 和 Sophos 進行掃描：Sophos 在 Linux 上使用 <code>avscanner</code>，舊版 Sophos Anti-Virus for Linux 使用 <code>savscan</code>，在 Windows 上使用 <code>sophosinterceptxcli.exe</code>。Sophos 會對發現的內容套用其本身的清除原則。CrowdStrike Falcon 沒有本機掃描命令，而 SentinelOne、Trellix 和 Symantec 只把掃描結果寫入各自的記錄檔和主控台，因此對這四個產品 SysManage 只回報狀態，主機頁面上也會如此說明。"
       },
       "deploy_plan": {
         "description": "每個操作都會產生一個聲明性部署計畫，代理逐步執行該計畫（安裝套件 → 寫入設定 → 執行命令 → 啟動服務）。該計畫與開源規劃器線相容，因此同一個代理處理程式執行兩者：",
@@ -21526,7 +21528,7 @@
       },
       "meta_description": "涵蓋整個主機群的集中式防毒部署、政策管理、掃描排程與商業 AV 偵測。",
       "opensource": {
-        "commercial": "專業版：全機群商業性視訊監測報告（微軟防護、端點防護）",
+        "commercial": "Professional+: 全機群商業防毒偵測報告 (Microsoft Defender, CrowdStrike Falcon, SentinelOne, Sophos, Trellix / McAfee, Symantec)",
         "deploy": "社區版：每主機安裝/啟用/禁用/移除（透過 {{c1}}）",
         "policies": "專業版+：可重複使用的命名策略，更新頻率可設定，一次性應用到多個主機",
         "scheduling": "預定掃描在惡意軟體頁面（計劃和排除）設置，透過代理執行掃描，並將發現傳回伺服器。部署計劃不再在主機自己的 Cron 或任務排程器上設置掃描，而是取代它之前設置的掃描。",
@@ -24720,7 +24722,7 @@
         "signatures": "<strong>ClamAV 病毒碼</strong> -- ClamAV 本身的已知惡意軟體資料庫。載入它需要約 1 GB 記憶體，因此在 ClamAV 常駐程式執行時會透過常駐程式執行，否則僅在主機至少有 2 GB 可用記憶體時執行。",
         "title": "四次檢查/掃描",
         "rootkit": "<strong>根基套件檢查</strong> -- chkrootkit 和 rkhunter，依主機安裝的其中一種（它們可以在 Linux 和 BSD 系統上作為主機的防病毒軟體選擇）。它們會檢查整個系統，而非掃描路徑，並透過代理的 sudo 規則以 root 權限執行。",
-        "vendor": "<strong>主機防病毒</strong> -- 微軟防護在Windows上，或Endpoint防護在macOS和Linux上，被要求掃描相同的路徑。它只在此處報告；威脅的處理仍依其自身設定。",
+        "vendor": "<strong>主機防毒軟體</strong> -- 請 Windows 上的 Microsoft Defender，或 macOS 和 Linux 上的 Defender for Endpoint，以及安裝了 Sophos 的任何主機上的 Sophos，掃描相同的路徑。這裡只回報結果；它如何處理威脅仍由其本身的設定決定。CrowdStrike Falcon、SentinelOne、Trellix 和 Symantec 會顯示在主機頁面上，但從不被要求掃描：它們都沒有代理程式能讀取結果的本機掃描。",
         "read_access": "<strong>讀取每個檔案。</strong> 在 Linux 和 BSD 上，代理程式以非特權使用者執行，因此規則來源和 ClamAV 透過代理程式套件安裝的一個屬於 root 的小型輔助程式（<code>sysmanage-malware-scan</code>）進行掃描。它會讀取掃描路徑中的每個檔案，包括家目錄和 <code>/root</code>，而且只能掃描：無法刪除、移動或隔離任何內容。沒有它的代理程式（從原始碼簽出執行的代理程式）無法掃描其自身使用者無法讀取的檔案。"
       },
       "limits": {

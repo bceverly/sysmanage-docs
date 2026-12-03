@@ -39,7 +39,7 @@
                     <ul>
                         <li data-i18n="pro_plus.av_management_engine.opensource.deploy" data-i18n-html>Community Edition: per-host install / enable / disable / remove via <code>backend/services/av_plan_builder.py</code></li>
                         <li data-i18n="pro_plus.av_management_engine.opensource.policies">Professional+: reusable named policies with update cadence, applied to many hosts in one call</li>
-                        <li data-i18n="pro_plus.av_management_engine.opensource.commercial">Professional+: fleet-wide commercial-AV detection report (Microsoft Defender, Defender for Endpoint)</li>
+                        <li data-i18n="pro_plus.av_management_engine.opensource.commercial">Professional+: fleet-wide commercial-AV detection report (Microsoft Defender, CrowdStrike Falcon, SentinelOne, Sophos, Trellix / McAfee, Symantec)</li>
                         <li data-i18n="pro_plus.av_management_engine.opensource.scheduling" data-i18n-html>Scheduled scans are set up on the Malware page (Schedules and exclusions) and run through the agent, so their findings reach the server. A deploy plan no longer puts a scan on the host's own cron or Task Scheduler, and replaces one it put there before.</li>
                     </ul>
                 </section>
@@ -104,7 +104,9 @@ POST /api/v1/av/policies/production-tier/apply
 
                 <section class="docs-section">
                     <h2 data-i18n="pro_plus.av_management_engine.commercial.title">Commercial AV Fleet Report</h2>
-                    <p data-i18n="pro_plus.av_management_engine.commercial.description" data-i18n-html>The agent's open-source <code>commercial_antivirus_collection.py</code> detects Microsoft Defender on Windows and Defender for Endpoint on macOS, and writes per-host status to the <code>commercial_antivirus_status</code> table; a malware scan also asks either one to scan. Other commercial products are not detected yet. Professional+ adds a <strong>fleet aggregation</strong> endpoint that summarizes which products are installed on how many hosts and surfaces hosts with realtime protection disabled.</p>
+                    <p data-i18n="pro_plus.av_management_engine.commercial.description" data-i18n-html>The agent's open-source <code>commercial_antivirus_collection.py</code> detects every commercial endpoint product a host runs -- Microsoft Defender (Defender for Endpoint on macOS and Linux), CrowdStrike Falcon, SentinelOne, Sophos, Trellix / McAfee and Symantec -- and writes one row per product to the <code>commercial_antivirus_status</code> table, the product protecting the host first. A host running Defender in passive mode beside CrowdStrike shows both. Professional+ adds a <strong>fleet aggregation</strong> endpoint that counts which products are installed on how many hosts and the hosts whose protecting product has real-time protection off.</p>
+                    <p data-i18n="pro_plus.av_management_engine.commercial.detection" data-i18n-html>Detection uses evidence on the host: the product's install folder first, then its own status tool and whether its services run. On Linux the agent runs each vendor's read-only status command (<code>falconctl</code>, <code>sentinelctl</code>, <code>sophosctl</code>, <code>mfetpcli</code>, <code>sav</code>) through sudo rules that allow those exact arguments only; on Windows it reads the products' services, file versions and Symantec's registry state. Trellix on macOS is not detected, because Trellix publishes no local status tool for it.</p>
+                    <p data-i18n="pro_plus.av_management_engine.commercial.scans" data-i18n-html>When SysManage runs a malware scan, Microsoft Defender and Sophos are asked to scan too: Sophos with <code>avscanner</code> on Linux, <code>savscan</code> for the older Sophos Anti-Virus for Linux and <code>sophosinterceptxcli.exe</code> on Windows. Sophos applies its own clean-up policy to what it finds. CrowdStrike Falcon has no local scan command, and SentinelOne, Trellix and Symantec write scan results only to their own logs and consoles, so SysManage reports status only for those four, and the host's page says so.</p>
                     <div class="code-block">
                         <pre><code>GET /api/v1/av/commercial/fleet-report
 
@@ -113,10 +115,33 @@ POST /api/v1/av/policies/production-tier/apply
   "hosts_with_commercial_av": 65,
   "by_product": {
     "Microsoft Defender": 54,
-    "Microsoft Defender for Endpoint": 11
+    "CrowdStrike Falcon": 23,
+    "Sophos Protection for Linux": 9
   },
   "realtime_protection_off_count": 3,
-  "entries": [...]
+  "entries": [
+    {
+      "host_id": "..uuid..",
+      "fqdn": "web01.example.com",
+      "product_name": "CrowdStrike Falcon",
+      "vendor": "crowdstrike",
+      "position": 0,
+      "mode": "normal",
+      "on_demand_scan": false,
+      ...
+    },
+    {
+      "host_id": "..uuid..",
+      "fqdn": "web01.example.com",
+      "product_name": "Microsoft Defender",
+      "vendor": "defender",
+      "position": 1,
+      "mode": "passive",
+      "on_demand_scan": true,
+      ...
+    },
+    ...
+  ]
 }</code></pre>
                     </div>
                 </section>

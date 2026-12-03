@@ -3440,7 +3440,7 @@
         "defender_what": "当<strong>为备份做准备</strong>在运行 Microsoft Defender 的 Windows 主机上安装或升级 restate 时，代理会为已安装的 <code>restate.exe</code> 添加 Defender 进程排除项，路径为 restate 安装程序记录的路径，例如 <code>C:\\Program Files\\restate\\restate.exe</code>；如果旁边还安装了 <code>restate-proxy.exe</code>，也会为它添加。代理会先读取 Defender 的排除列表，因此再次执行不会添加重复项。执行后，主机详情页上的“备份”卡片会显示该排除项的状态。",
         "defender_scope": "这只是进程排除项：不会添加任何文件夹、文件或扩展名排除项。restate 读取的文件在其他任何程序打开时，以及在 Defender 的计划扫描和按需扫描中，仍会被扫描；只有 restate 自身打开的文件才会跳过实时扫描。",
         "defender_why": "原因在于速度。开启实时保护时，Defender 会扫描 restate 打开的每个文件。在一台测试笔记本电脑上，20 秒内 Defender 的扫描进程占用了 19.1 秒 CPU 时间，而 restate 只占用 1.4 秒；一次备份估算每分钟只能遍历约 3,700 个路径。添加排除项后，每分钟可遍历约 90,000 个。",
-        "defender_blocked": "如果篡改防护、组策略或 Intune 策略阻止了此更改，准备操作仍会成功，主机的“备份”卡片会显示排除项已被阻止，管理员可以改为通过策略添加。其他防病毒产品永远不会被更改：由供应商控制台管理的终端防护产品（例如 CrowdStrike 或 SentinelOne）会显示需要在该控制台中添加排除项，其他产品则显示为不支持。",
+        "defender_blocked": "当防篡改保护、组策略或 Intune 策略阻止更改时，“为备份做准备”仍会成功，主机的备份卡片会显示排除项被阻止，管理员可以改为通过策略添加。其他防病毒产品永远不会被更改。对于在供应商控制台中设置排除项的 CrowdStrike Falcon、SentinelOne、Sophos、Trellix / McAfee 和 Symantec，备份卡片会说明要排除的文件(已安装的 restate)以及添加位置，Windows、Linux 和 macOS 主机均是如此。其他任何产品都显示为不受支持。",
         "defender_undo": "要移除排除项，请在以管理员身份运行的 PowerShell 中执行 <code>Remove-MpPreference -ExclusionProcess \"C:\\Program Files\\restate\\restate.exe\"</code>，并用 <code>(Get-MpPreference).ExclusionProcess</code> 检查。再次执行<strong>为备份做准备</strong>会重新添加它。"
       },
       "cloud_photos": {
@@ -14329,7 +14329,7 @@
             "airgap_collector_engine": "{{c1}} -- 离线艺术品和 CVE 收集（公共侧）",
             "airgap_repository_engine": "{{c1}} -- 隔离网络的软件包服务器（私侧）",
             "automation_engine": "{{c1}} -- 保存脚本库，计划执行，审批工作流程",
-            "av_management_engine": "{{c1}} -- 集中式ClamAV部署，命名策略，商业防病毒检测（微软防御、端点防御）",
+            "av_management_engine": "{{c1}} -- 集中部署 ClamAV、命名策略、商业防病毒检测 (Microsoft Defender, CrowdStrike Falcon, SentinelOne, Sophos, Trellix / McAfee, Symantec)",
             "child_host_handlers_engine": "{{c1}} -- 子主机操作处理程序（声明式部署计划）",
             "config_management_engine": "{{c1}} -- 期望状态配置管理和漂移：Puppet / Salt / Chef适配器，配置文件存储和分配，计划执行，基线捕获，恢复到基线",
             "content_lifecycle_engine": "{{c1}} -- 内容视图和生命周期环境与受控推广",
@@ -21509,8 +21509,10 @@
       },
       "breadcrumb": "AV 管理引擎",
       "commercial": {
-        "description": "代理的 open-source 商业防病毒集合。py 检测到 Windows 的 Microsoft Defender 和 macOS 的 Defender for Endpoint，并将每个主机的状态写入 commercial_antivirus_status 表；恶意软件扫描也要求其中任何一个进行扫描。其他商业产品尚未被检测到。Professional+ 添加了一个主机群聚端点，该端点总结了哪些产品安装在多少主机上，并显示实时保护已禁用的主机。",
-        "title": "商业 AV 集群报告"
+        "description": "代理的开源模块 <code>commercial_antivirus_collection.py</code> 会检测主机上运行的每个商业终端安全产品 -- Microsoft Defender(在 macOS 和 Linux 上为 Defender for Endpoint)、CrowdStrike Falcon、SentinelOne、Sophos、Trellix / McAfee 和 Symantec -- 并为每个产品在 <code>commercial_antivirus_status</code> 表中写入一行，保护该主机的产品排在最前。在 CrowdStrike 旁以被动模式运行 Defender 的主机会同时显示两者。Professional+ 增加了一个<strong>机群汇总</strong>端点，统计哪些产品安装在多少台主机上，以及哪些主机的保护产品关闭了实时保护。",
+        "title": "商业 AV 集群报告",
+        "detection": "检测依据主机上的证据：先看产品的安装文件夹，再看产品自身的状态工具以及其服务是否在运行。在 Linux 上，代理通过只允许这些确切参数的 sudo 规则运行各供应商的只读状态命令 (<code>falconctl</code>, <code>sentinelctl</code>, <code>sophosctl</code>, <code>mfetpcli</code>, <code>sav</code>)；在 Windows 上，它读取产品的服务、文件版本以及 Symantec 在注册表中的状态。macOS 上的 Trellix 不会被检测，因为 Trellix 没有为其发布本地状态工具。",
+        "scans": "SysManage 运行恶意软件扫描时，也会让 Microsoft Defender 和 Sophos 进行扫描：Sophos 在 Linux 上使用 <code>avscanner</code>，旧版 Sophos Anti-Virus for Linux 使用 <code>savscan</code>，在 Windows 上使用 <code>sophosinterceptxcli.exe</code>。Sophos 会对发现的内容应用其自身的清理策略。CrowdStrike Falcon 没有本地扫描命令，而 SentinelOne、Trellix 和 Symantec 只把扫描结果写入各自的日志和控制台，因此对这四个产品 SysManage 只报告状态，主机页面上也会这样说明。"
       },
       "deploy_plan": {
         "description": "每个操作都会产生一个声明性部署计划，代理逐步执行该计划（安装包 → 写入配置 → 运行命令 → 启动服务）。该计划与开源规划器线兼容，因此同一个代理处理程序运行两者：",
@@ -21526,7 +21528,7 @@
       },
       "meta_description": "覆盖整个主机群的集中式防病毒部署、策略管理、扫描计划和商业 AV 检测。",
       "opensource": {
-        "commercial": "专业版：主机群商业音视频检测报告（微软防病毒、端点防御）",
+        "commercial": "Professional+: 全机群商业防病毒检测报告 (Microsoft Defender, CrowdStrike Falcon, SentinelOne, Sophos, Trellix / McAfee, Symantec)",
         "deploy": "社区版：每主机安装/启用/禁用/移除（通过{{c1}}）",
         "policies": "专业+：可重用命名策略，更新周期后应用到多个主机一次性调用",
         "scheduling": "计划扫描在恶意软件页面（计划和排除）上设置，通过代理程序运行，因此其发现结果到达服务器。部署计划不再在主机自己的 crontab 或任务计划器上添加扫描，而是替换了它之前添加的扫描。",
@@ -24720,7 +24722,7 @@
         "signatures": "<strong>ClamAV 签名</strong> -- ClamAV 自带的已知恶意软件数据库。加载它需要大约 1 GB 内存，因此在 ClamAV 守护进程运行时通过守护进程执行，否则仅在主机至少有 2 GB 可用内存时运行。",
         "title": "四次检查/每次扫描",
         "rootkit": "<strong>根基检查</strong> -- chkrootkit 和 rkhunter，无论主机是Linux还是BSD，都可以作为主机的防病毒软件选择。它们检查整个系统，而不是扫描路径，并通过代理的sudo规则以root权限运行。",
-        "vendor": "<strong>主机抗病毒</strong> -- 在Windows上运行Microsoft Defender，或在macOS和Linux上运行Defender for Endpoint，被要求扫描相同的路径。它仅在此处报告；威胁的处理仍取决于其自身设置。",
+        "vendor": "<strong>主机防病毒软件</strong> -- 请 Windows 上的 Microsoft Defender，或 macOS 和 Linux 上的 Defender for Endpoint，以及安装了 Sophos 的任何主机上的 Sophos，扫描相同的路径。这里只报告结果；它如何处理威胁仍由其自身设置决定。CrowdStrike Falcon、SentinelOne、Trellix 和 Symantec 会显示在主机页面上，但从不被要求扫描：它们都没有代理能够读取结果的本地扫描。",
         "read_access": "<strong>读取每个文件。</strong> 在 Linux 和 BSD 上，代理以非特权用户运行，因此规则源和 ClamAV 通过代理软件包安装的一个归 root 所有的小型辅助程序（<code>sysmanage-malware-scan</code>）进行扫描。它会读取扫描路径中的每个文件，包括主目录和 <code>/root</code>，而且只能扫描：不能删除、移动或隔离任何内容。没有它的代理（从源代码检出运行的代理）无法扫描其自身用户无法读取的文件。"
       },
       "limits": {
