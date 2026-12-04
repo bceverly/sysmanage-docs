@@ -113,6 +113,8 @@ class Checker:  # pylint: disable=too-few-public-methods
     def __init__(self, fetch: Fetcher, repo: str, version: str, github: bool) -> None:
         self.fetch, self.repo, self.version, self.github = fetch, repo, version, github
         self.notes: List[str] = []
+        # (archive, series, arch) -> (version, publication link), from _ppa
+        self.ppa_pubs: Dict[Tuple[str, str, str], Tuple[str, str]] = {}
 
     def url(self, path: str) -> str:
         return f"{self.repo}/{path.format(v=self.version)}"
@@ -132,7 +134,8 @@ class Checker:  # pylint: disable=too-few-public-methods
         if not current and not older:
             self.notes.append(f"{chan['name']} {json.dumps(chan)}: nothing published")
             return None
-        return {"name": chan["name"], "current": current, "older": older, "listed": False}
+        return {"name": chan["name"], "current": current, "older": older, "listed": False,
+                "url": chan.get("page", "").format(**chan) or None}  # fmt: skip
 
     def _ppa(self, chan: dict) -> Dict[str, str]:
         query = urllib.parse.urlencode({
@@ -144,7 +147,32 @@ class Checker:  # pylint: disable=too-few-public-methods
             series, arch = entry["distro_arch_series_link"].rsplit("/", 2)[-2:]
             if series == chan["series"] and arch in chan["arches"]:
                 found[arch] = base_version(entry["binary_package_version"])
+                self.ppa_pubs[(chan["archive"], series, arch)] = (found[arch], entry["self_link"])
         return found
+
+    def ppa_files(self, chan: dict) -> List[dict]:
+        """Launchpad's own .deb for each processor in the channel's ``files``
+        (the ones the mirror does not carry, such as riscv64), with the
+        SHA-256 Launchpad publishes for it.  An older build is linked and
+        marked older: Launchpad's riscv64 builders often lag a release."""
+        out = []
+        for arch in chan.get("files", []):
+            pub = self.ppa_pubs.get((chan["archive"], chan["series"], arch))
+            if pub is None:
+                self.notes.append(f"Launchpad {chan['archive']} {chan['series']} {arch}: no .deb")
+                continue
+            version, link = pub
+            # binaryFileUrls with include_meta exists only on the devel API.
+            body = self.fetch.get(link.replace("/1.0/", "/devel/", 1)
+                                  + "?ws.op=binaryFileUrls&include_meta=true")  # fmt: skip
+            debs = [f for f in json.loads(body or b"[]") if f.get("url", "").endswith(".deb")]
+            if not debs:
+                self.notes.append(f"Launchpad {chan['archive']} {chan['series']} {arch}: no file")
+                continue
+            out.append({"label": arch, "url": debs[0]["url"], "sha": None,
+                        "sha256": debs[0].get("sha256"),
+                        "older": version if version != self.version else None})  # fmt: skip
+        return out
 
     def _apt(self, chan: dict) -> Dict[str, str]:
         found = {}
@@ -242,8 +270,13 @@ def prose(text: str) -> str:
 
 
 def render_channel(chan: dict) -> str:
-    parts = [f'<span class="dl-channel">{esc(chan["name"])}</span>']
-    if chan["current"] and chan["current"] != ["any"]:
+    name = esc(chan["name"])
+    if chan.get("url"):  # a package page to build from (the AUR)
+        name = f'<a href="{esc(chan["url"])}">{name}</a>'
+    parts = [f'<span class="dl-channel">{name}</span>']
+    if chan["current"] == ["any"]:
+        parts.append(prose("all processors"))
+    elif chan["current"]:
         parts.append(esc(", ".join(chan["current"])))
     for arch, ver in sorted(chan["older"].items()):
         label = "" if arch == "any" else f"{esc(arch)}: "
@@ -256,8 +289,14 @@ def render_files(files: List[dict]) -> str:
     out = []
     for item in files:
         line = f'<a class="dl-file" href="{esc(item["url"])}">{prose(item["label"])}</a>'
+        if item.get("older"):
+            line += (f' <span class="dl-older"><span data-i18n="download.older">'
+                     f'older version</span> {esc(item["older"])}</span>')  # fmt: skip
         if item["sha"]:
             line += f' <a class="dl-sum" href="{esc(item["sha"])}">SHA-256</a>'
+        elif item.get("sha256"):  # published as a value, not a file (Launchpad)
+            line += (f' <details class="dl-sum"><summary>SHA-256</summary>'
+                     f'<code>{esc(item["sha256"])}</code></details>')  # fmt: skip
         out.append(f"<li>{line}</li>")
     return f'<ul class="dl-files">{"".join(out)}</ul>' if out else ""
 
@@ -291,6 +330,9 @@ def build_product(fetch: Fetcher, repo: str, product: dict, github: bool) -> Tup
         for row in family["rows"]:
             channels = [c for c in (check.channel(ch) for ch in row.get("channels", [])) if c]
             files = check.files(row.get("files", []))
+            for chan in row.get("channels", []):
+                if chan["kind"] == "ppa" and chan.get("files"):
+                    files += check.ppa_files(chan)
             if channels or files:
                 rows.append((row, channels, files))
             else:
