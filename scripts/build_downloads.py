@@ -88,7 +88,7 @@ class Fetcher:
         last = "no answer"
         for _attempt in range(3):
             try:
-                with urllib.request.urlopen(request, timeout=TIMEOUT) as response:  # nosec B310 - https only, fixed hosts
+                with urllib.request.urlopen(request, timeout=TIMEOUT) as response:  # nosec B310  # https only, fixed hosts
                     return response.read()
             except urllib.error.HTTPError as error:
                 if error.code in (403, 404, 410):

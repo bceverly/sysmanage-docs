@@ -2647,7 +2647,15 @@
         "page_tabs": "Open <strong>Backups</strong> in the Fleet menu. The page has six tabs: <strong>Overview</strong>, <strong>Hosts</strong> (every host's backup status, with the actions for each host), <strong>Storage</strong> (the backup targets, this SysManage server's own backup and the off-site cloud copy), <strong>Restores</strong>, <strong>Cloud data</strong> (iCloud Photos) and <strong>Jobs</strong>. The tab is part of the page's address, such as <code>/backups?tab=storage</code>, so a link can open it.",
         "page_overview": "<strong>Overview</strong> opens first and lists only what needs a look, grouped by tab, each group with a button to its tab: hosts whose backups failed, are overdue or never ran, storage warnings, restores waiting for you, iCloud accounts waiting for a sign-in, and failed jobs. When nothing does, it says so. A tab with something to look at shows how many things on its label.",
         "page_cards": "Each card shows a one-line summary and what needs a look; the rest of it, such as hosts that are fine or finished jobs, is under <strong>Show details</strong>. The page remembers, for you, which cards you left open.",
-        "fig_overview": "The Overview tab: the failed and not-equipped hosts, the storage check's warnings and an iCloud account waiting for a code, each group with a button to its tab."
+        "fig_overview": "The Overview tab: the failed and not-equipped hosts, the storage check's warnings and an iCloud account waiting for a code, each group with a button to its tab.",
+        "h_cloud_only": "Cloud-only files and macOS protected files",
+        "cloud_only_p1": "A file that OneDrive, iCloud Drive or another cloud provider keeps only in the cloud is a placeholder on the host, without its contents. Reading it would download it, so a backup skips it instead: nothing is downloaded, and the file stays with the cloud provider. To back up such a file with the host, set it to be kept on the device in the provider's app.",
+        "cloud_only_p2": "On macOS with Full Disk Access granted, the paths that System Integrity Protection guards are skipped as well, because macOS refuses them even to root. Without Full Disk Access, macOS refuses far more, and those files are still counted as files that could not be read.",
+        "cloud_only_p3": "Neither kind counts as a file that could not be read, so neither makes a backup <strong>Incomplete</strong>. The run shows how many were skipped, as <strong>Cloud-only files skipped</strong> and <strong>Protected files skipped</strong>. This needs restate 4.1.0.5 or later on the host; an older restate counts these files as unreadable.",
+        "h_versions": "restate versions and updates",
+        "versions_p1": "Each host's agent reports which restate and restate-proxy it has on every heartbeat, and when you press <strong>Request Host Data</strong>. The <strong>Hosts</strong> tab shows them on each host's row, as <strong>restate</strong> and <strong>restate-proxy</strong> with their versions, even before the host has a policy. A proxy target's <strong>Details</strong> show which restate-proxy serves it and on which storage host.",
+        "versions_p2": "When a host's restate version changes, SysManage sends it its backup jobs again by itself, so after an upgrade there is nothing to reconfigure.",
+        "versions_p3": "Newer restate releases appear on the <strong>Updates</strong> screen like any other update. On Ubuntu, Fedora and macOS they come through restate's PPA, COPR and Homebrew formula. Where restate was installed from its release instead (Windows, FreeBSD, OpenBSD, NetBSD, Red Hat Enterprise Linux and its rebuilds, openSUSE, Alpine and Debian), restate and restate-proxy are listed with the source <strong>restate-release</strong> when a newer release exists, and applying one runs the same upgrade as <strong>Repair or upgrade restate</strong>."
       },
       "cloud_photos": {
         "accounts_p1": "Press <strong>Add iCloud account</strong> and enter the Apple ID and a name to show. There are two password fields: <strong>Apple ID password</strong>, which Photos and iCloud Drive need, and <strong>App-specific password (for Contacts and Calendars)</strong>. Enter at least one; an account can be used for Contacts and Calendars only. <strong>Edit</strong> changes either one later. Both passwords go straight to OpenBAO under your organization's own path. They are never stored in the database, never written to a log and never shown again. The storage host receives a password for one job at a time, at the moment the tool asks for it, and passes it on without putting it in a command line, an environment variable or a file. Every hand-over is in the audit log.",
@@ -19818,6 +19826,10 @@
         "kernel_hygiene": {
           "title": "/boot Filling or Boot Files Missing",
           "description": "Alert when a host's separate /boot passes a threshold (default 80%), or when a package cleanup left a kept kernel's boot files missing. A /boot too full for a kernel update, which the agent then refuses, and missing boot files are critical. One alert per host, resolved when there is room again or a later cleanup ends well."
+        },
+        "unfixed_cve": {
+          "title": "Vulnerability with No Vendor Fix",
+          "description": "Alert when a host has a vulnerability in an installed package that its vendor has not fixed yet, with the vendor's page for each one, where mitigations are published. See <a href=\"#unfixed-cve\">below</a>."
         }
       },
       "configuring_channels": {
@@ -19935,6 +19947,15 @@
           "desc": "Set conditions that trigger alerts",
           "title": "Define Rules"
         }
+      },
+      "unfixed_cve": {
+        "title": "Vulnerabilities with no vendor fix",
+        "intro": "Updating cannot fix a vulnerability the vendor has not fixed, so it never shows up as an update to apply. The <strong>Vulnerability with no vendor fix</strong> condition tells you about these instead, so you can decide whether to mitigate, isolate or accept them.",
+        "fires": "<strong>When it fires.</strong> A host's latest vulnerability scan has a finding in an installed package with no fixed version. <strong>Minimum severity</strong> (Low by default) leaves out the less severe ones; a CVE with no severity at all is never reported.",
+        "once": "<strong>Once each.</strong> Each CVE and package pair is reported once per host for each rule, in one email per host. The first alert lists everything already there; after that, only what is new.",
+        "contents": "<strong>What the email says.</strong> For each one: the CVE, its severity, the package and the installed version, a description, up to three references, and the vendor's page for the host's operating system: Ubuntu's CVE page, Debian's security tracker, Red Hat's CVE page for Red Hat Enterprise Linux and its rebuilds, and the NVD otherwise. The vendor's page is where mitigations are published, when there are any.",
+        "long": "<strong>Long lists.</strong> After 50 entries the rest are counted, and the email points at the host's <strong>Vulnerabilities</strong> tab for all of them.",
+        "edition": "This condition needs Professional+ and the vulnerability engine. See <a href=\"vulnerability-scanning.html\">Vulnerability Scanning</a> for how findings are matched."
       }
     },
     "audit": {
@@ -22091,10 +22112,31 @@
           "api_key": "Optional NVD API key for higher rate limits",
           "manual": "Manual refresh option for immediate updates",
           "schedule": "Configurable refresh interval (1-168 hours)",
-          "sources": "Enable/disable specific data sources"
+          "sources": "Enable/disable specific data sources",
+          "automatic": "<strong>Automatic</strong>, the default: how often follows your threat model, as described below",
+          "by_hand": "Or an interval you pick, from every hour to once a week",
+          "refresh_now": "<strong>Refresh now</strong> for an immediate update. While a refresh is running, the page shows it, and Refresh now waits for it to finish instead of starting a second one"
         },
         "settings": "Configure CVE refresh settings in Settings &gt; CVE Database Refresh.",
-        "title": "CVE Database Refresh"
+        "title": "CVE Database Refresh",
+        "automatic": {
+          "title": "The automatic interval",
+          "description": "The CVE database is shared by the whole server, so the automatic interval follows the most demanding threat model of any tenant. See <a href=\"threat-model-posture.html\">Threat Model and Posture</a>.",
+          "col_every": "Refreshes",
+          "col_when": "When the threat model says",
+          "every_4": "Every 4 hours",
+          "when_4": "Targeted attackers are expected, or systems are reachable from the internet and the installation handles regulated data or accepts little risk",
+          "every_12": "Every 12 hours",
+          "when_12": "Systems are reachable from the internet, or the installation handles regulated data",
+          "every_24": "Every 24 hours",
+          "when_24": "Anything else, an air-gapped installation, or no threat model yet",
+          "why": "The settings page shows the interval Automatic has chosen and why. A refresh takes about 20 minutes, so even every 4 hours leaves the server idle most of the time.",
+          "by_hand": "Picking an interval switches Automatic off; choose <strong>Automatic</strong> again to go back. On upgrade, an installation whose interval was not the old default of 24 hours keeps the interval it had, and one still at 24 hours becomes Automatic."
+        },
+        "rescan": {
+          "title": "Hosts are rescanned when the data changes",
+          "description": "When a refresh brings new CVE data, every host whose last scan is older than that refresh is scanned again on the scanner's next hourly pass. A newly published vulnerability shows up on its hosts without waiting for their regular scan."
+        }
       },
       "demo": {
         "score_label": "Risk Score"
@@ -22233,7 +22275,9 @@
           "how": "The OS build against the fixed build Microsoft publishes for that exact Windows product. Applications are not assessed",
           "os": "Windows and Windows Server",
           "source": "Microsoft Security Response Center"
-        }
+        },
+        "ubuntu_notices": "Canonical's archive of Ubuntu security data can trail its security notices by a day or more, so a fix that apt already offers may not be in it yet. Each Ubuntu refresh therefore also reads the <strong>Ubuntu Security Notices</strong> published in the last 14 days and records each notice's fixed version for every Ubuntu release it names. A notice only ever raises a fixed version, never lowers one. Once the archive catches up, the two agree.",
+        "ubuntu_unfixed": "Ubuntu hosts' findings also include the CVEs Canonical has not fixed yet in packages that are installed. They are matched by source package, so only a package actually built from the affected source counts: Ubuntu 26.04's Rust coreutils, for example, does not match the CVEs of GNU coreutils. To be told about these, use the <a href=\"alerting.html#unfixed-cve\">Vulnerability with no vendor fix</a> alert. The first CVE refresh after upgrading SysManage reads Canonical's whole archive again, so it takes longer than usual."
       }
     },
     "federation": {
@@ -23262,6 +23306,14 @@
         "description": "An administrator can waive an open item. A waiver needs a reason, and granting, re-affirming and revoking one are each written to the tamper-evident audit log. The item keeps evaluating underneath, so the waiver never hides what is actually true.",
         "stale": "A waiver covers the risk as it stood when it was granted. It <strong>lapses</strong> -- and the item shows as open again, marked <em>Waiver lapsed</em> -- when the risk rises, when the check itself changes, or when the threat-model answers it was based on change. Re-affirming it, after a fresh look, restores it.",
         "title": "Waivers"
+      },
+      "reminder": {
+        "title": "A reminder on every page until there is a threat model",
+        "description": "Until a threat model is saved, every page shows a warning bar under the menu bar. It cannot be closed: saving the questionnaire is the only way to clear it, and it goes away as soon as you move to another page after saving, or within a minute.",
+        "admin": "<strong>Administrators</strong> see <strong>Describe your installation</strong>, which opens the Posture tab with the questionnaire already started.",
+        "others": "<strong>Everyone else</strong> is asked to have an administrator answer the questionnaire, since only an administrator can save it.",
+        "why": "Without a threat model the posture checks are not assessed, and settings that follow the threat model, such as <a href=\"vulnerability-scanning.html\">how often the CVE database refreshes</a>, keep their defaults.",
+        "hidden": "The bar is not shown when nobody is signed in, when the Advisor is not licensed, or when SysManage cannot tell whether a threat model exists."
       }
     },
     "host_metrics": {
