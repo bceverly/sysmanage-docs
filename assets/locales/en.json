@@ -2512,7 +2512,8 @@
           "pool4": "Restore every other dataset the same way, each under its old name, starting with the storage host's own repository (<code>&lt;fqdn&gt;-&lt;short id&gt;</code>), which the steps above need. Then mount them all: <code>sudo zfs mount -a</code>.",
           "pool5": "Carry on with step 3 above. When step 7 has brought the old agent back as the old host, delete the temporary host the new agent made."
         },
-        "proxy_note": "On a target that uses restate-proxy, the storage itself and the backup account are set up the same way, but hosts that back up through the proxy mount nothing and get no export: the NFS server settings below are needed only for hosts that still use NFS. <a href=\"backup-proxy.html\">Backups over HTTPS with restate-proxy</a> covers what the proxy adds: its package, its certificate and a grant for each host."
+        "proxy_note": "On a target that uses restate-proxy, the storage itself and the backup account are set up the same way, but hosts that back up through the proxy mount nothing and get no export: the NFS server settings below are needed only for hosts that still use NFS. <a href=\"backup-proxy.html\">Backups over HTTPS with restate-proxy</a> covers what the proxy adds: its package, its certificate and a grant for each host.",
+        "freebsd_p3": "It also allows a plain <code>zfs create</code> of a host repository's own dataset, for a repository reached only through restate-proxy and so exported to no one. That rule ships with the agent package, so a packaged agent that does not run as root can prepare such a repository with no extra step."
       },
       "fleet_backups": {
         "crumb_admin": "Administration",
@@ -5113,7 +5114,8 @@
           "title": "Scheduled verification",
           "body": "<strong>Read the whole repository back every (days)</strong> in a host's backup policy runs restate's <code>check --read-all</code> on that cadence: a test restore that writes nothing. It runs on the backed-up host, which receives the policy's keys for that one job when the repository is encrypted, so the storage host still never holds a key. It never starts while a capture of the host is queued or running, it waits for the host's maintenance window like a capture, a failed pass is retried a day later, and one refused because the storage host was pruning or checking the repository is retried after 30 minutes.",
           "cost": "Each pass reads every pack of the repository through the host's mount, so it costs the repository's full size in network traffic: choose weeks rather than days (30 is a good start; 0 turns it off). The host's Backup card shows the last passed verification, and the Backups page marks a host whose last pass failed or that has not passed one within its cadence. Setting the cadence needs Professional+; without the engine nothing new is scheduled, and an old pass ages into \"not verified\".",
-          "fig": "A host's Backup card with its last passed full-read verification. The host has its own policy while a tag policy also covers it, so the card offers Use the tag policy."
+          "fig": "A host's Backup card with its last passed full-read verification. The host has its own policy while a tag policy also covers it, so the card offers Use the tag policy.",
+          "default": "With Professional+, verification is on by default: a new backup policy is verified every 30 days unless you change it. Upgrading sets the same 30 days on every existing policy that never had a cadence; a policy someone turned off stays off, and one with a cadence of its own keeps it. The SysManage server's own backup is never verified this way, because it is encrypted to your break-glass escrow key, which the server does not hold. Without the engine, nothing is verified."
         },
         "reporting": {
           "title": "Reports, compliance and forecasting",
@@ -5210,7 +5212,8 @@
           "rto": "<strong>Recovery time (RTO):</strong> how long getting the latest snapshot back would take, from the best speed the host has shown: a real restore of 100 MB or more, else a full-read verification, else how fast its backups read, which the card labels an estimate.",
           "states": "Each host is <strong>Never backed up</strong>, <strong>Recovery point missed</strong>, <strong>Unproven</strong> or <strong>Ready</strong>. Under federation, each site's counts appear with its backup status on the controller's page for that site.",
           "title": "Restore readiness",
-          "fig": "Restore readiness, worst first: a host whose last good backup is older than its recovery point objective, hosts without recent proof, and a ready host with its expected recovery time."
+          "fig": "Restore readiness, worst first: a host whose last good backup is older than its recovery point objective, hosts without recent proof, and a ready host with its expected recovery time.",
+          "new_policy": "Scheduled verification is on by default, every 30 days, so a host whose policy is new shows <strong>Unproven</strong> until its first full-read verification passes."
         },
         "requirements": {
           "license": "An Enterprise license that includes the <code>backup_ops_engine</code> module.",
@@ -5357,6 +5360,7 @@
           "title": "Quotas and usage metering",
           "intro": "Each tenant on a pool has a <strong>quota</strong>, a <strong>minimum snapshots kept</strong>, <strong>Alert at (%)</strong> (90 unless you change it) and <strong>Grace period (days)</strong> (7 unless you change it).",
           "metering": "Usage is measured from each repository's own usage report, which the storage agent makes with <code>restate du</code> after every prune, and summed over the tenant's targets on your pools. A daily peak is kept for billing. <strong>Download usage (CSV)</strong> gives, for each tenant, its quota, what it uses now, and its peak and average over the last 31 days.",
+          "left": "A repository left on the pool keeps counting. When a host's backup policy is deleted, the host moves to another target, or encryption starts a new repository, the old repository stays where it is and counts at its last measured size until the tenant's storage agent no longer finds its directory.",
           "figure": "A tenant on the dedicated pool: its directory, quota and metered usage, and the choice to record before it can be deleted."
         },
         "usage": {
@@ -5366,21 +5370,25 @@
           "blocked": "<strong>After the grace period</strong>, new backups of the hosts on the pool are blocked, and never quietly: an error in the log, an audit entry, an email and a critical <strong>Backup health</strong> alert.",
           "back": "<strong>Back under the quota</strong>, the block ends at the scheduler's next pass.",
           "never": "Restores, browsing snapshots, the break-glass key export, the tenant's export and the snapshots already taken are never blocked, by a quota or by a lapsed license.",
-          "minimum": "A prune never goes below the minimum snapshots the tenant's plan guarantees, and the tenant cannot set <strong>Snapshots to keep</strong> below it."
+          "minimum": "A prune never goes below the minimum snapshots the tenant's plan guarantees, and the tenant cannot set <strong>Snapshots to keep</strong> below it.",
+          "prune": "Lowering <strong>Snapshots to keep</strong> prunes as soon as the storage agent has the new setting, without waiting for a backup. While new backups are blocked, the scheduler also prunes once every backup interval, so a tenant can free space and get back under its quota on its own."
         },
         "keys": {
           "title": "Encryption keys",
           "intro": "On a pool, each host's backups are encrypted with a key of its own before its first backup, with the Professional+ <code>backup_engine</code> module. A key reference that names another tenant is refused.",
           "mount": "Each tenant's backup keys are kept in an OpenBAO mount of its own, <code>sysmanage-backup-&lt;tenant id&gt;</code>, with a policy of its own. Only that tenant's token holds the policy, so the server's own token cannot read the keys and no tenant's token can read another tenant's. SysManage makes the mount, the policy and the token when the tenant is provisioned or first needs a key, and moves keys made earlier into the mount on its own, a few at a time; until a tenant's move has finished, its older keys are still read where they were.",
-          "bootstrap": "To let the server make these mounts, run the provisioning bootstrap once more with the OpenBAO root token: <code>make provision-bootstrap</code>. It adds the rights to the server's provisioning policy and the token role that the tenants' tokens come from. Until then, new keys are kept in the shared mount under the tenant's own path, as before.",
-          "wait": "While OpenBAO cannot make a host's key, for example because it is down, the host's first backup waits and is tried again on every pass: a first backup written unencrypted could never be encrypted afterwards. Without a license, the backup goes ahead."
+          "bootstrap": "To let the server make these mounts and tokens, run the provisioning bootstrap once after upgrading: <code>sudo sysmanage-provision-bootstrap</code> on a packaged server, or <code>make provision-bootstrap</code> from a checkout. It adds the rights to the server's provisioning policy and the <code>sysmanage-tenant-backup</code> token role that each tenant's token is minted from. That token has least privilege: it can read only its own tenant's key mount, and SysManage reads a tenant's backup keys with it, on the provider's pools and on the tenant's own storage alike. Until the bootstrap has run, new keys are kept in the shared mount under the tenant's own path, as before.",
+          "wait": "While OpenBAO cannot make a host's key, for example because it is down, the host's first backup waits and is tried again on every pass: a first backup written unencrypted could never be encrypted afterwards. Without a license, the backup goes ahead.",
+          "current": "A backup starts only after the host has accepted its current job files, encryption key included, and the storage agent has prepared the new encrypted repository. Until then <strong>Back up now</strong> waits, and the backup starts on its own once both are ready."
         },
         "removal": {
           "title": "Removing a tenant",
           "intro": "A tenant on a pool cannot be deleted until you have recorded what happens to its backups. Under <strong>Before this tenant is deleted</strong>, choose <strong>The tenant takes its backups</strong> or <strong>Delete the backups</strong>, and confirm by typing the tenant's slug. Both choices are audited.",
           "export": "When the tenant takes its backups, the tenant makes a break-glass key export from its Backups page and you hand over the tenant's directory, for example with <code>zfs send</code> of its dataset. Or the tenant first moves its hosts to its own storage with a move with history.",
           "destroy": "After the tenant is deleted, destroy its directory or dataset yourself, for example with <code>zfs destroy -r tank/backups/&lt;slug&gt;</code>. SysManage does not create or delete a tenant's storage on its own; making the directory and the storage agent, and destroying them afterwards, are manual steps by design, and the steps on this page are the whole procedure.",
-          "keys": "Deleting the tenant revokes its key token. Its key mount is removed only when the recorded decision was <strong>Delete the backups</strong>; when the tenant takes its backups, the mount stays for the handover until you remove it."
+          "destroy_linux": "On Linux, a plain directory cannot simply be removed: its directories are append-only and its finished backups immutable. As root, clear both flags and then remove it: <code>chattr -R -i -a /srv/backups/&lt;slug&gt;</code>, then <code>rm -rf /srv/backups/&lt;slug&gt;</code>. Clearing only the immutable flag with <code>chattr -R -i</code> is not enough.",
+          "keys": "Deleting the tenant revokes its key token. Its key mount is removed only when the recorded decision was <strong>Delete the backups</strong>; when the tenant takes its backups, the mount stays for the handover until you remove it.",
+          "byo": "A tenant that uses bring-your-own storage cannot be deleted until its backup keys have been exported with the break-glass key export and you confirm that export in the delete dialog. Without those keys, nothing on the tenant's own storage could ever be restored."
         },
         "byo": {
           "title": "Bring-your-own storage",
@@ -22229,6 +22237,12 @@
           "risk": "Overall risk score and risk level",
           "title": "Viewing Scan Results",
           "paging": "However many findings a host has, they load a page at a time: the host's vulnerability page sorts them on the server, by severity with critical first or by CVSS score, package or version, and searches them by CVE ID, package or severity. The Vulnerabilities card on the host's page shows the ten highest-scoring findings of each severity as you open it, with a link to the full list."
+        },
+        "nofix": {
+          "title": "Findings with no fix yet",
+          "column": "The <strong>No fix yet</strong> column, on the Vulnerabilities page, on a host's vulnerability detail and on the host card, counts the host's findings for which the vendor has not released a fixed version yet, one per vulnerability. It is red when any of them is critical and orange when the worst is high, and its tooltip breaks the count down by severity.",
+          "grade": "The risk level still counts every finding, those with no fix included, because a critical vulnerability with no fix weighs more than a low one with no fix. Findings are only ever about software actually installed on the host, at the version installed. A security erratum not yet applied on OpenBSD always has a fix, <code>syspatch</code>, so it is never counted as no fix yet.",
+          "dedupe": "When one vulnerability affects several packages built from the same source, such as one kernel CVE across nine kernel packages, it counts once in the severity totals."
         }
       },
       "coverage": {
@@ -23622,7 +23636,8 @@
         "once": "<strong>Each host once</strong> -- a host in several fleets is patched with the first one that contains it, and hosts in no fleet go last, as the remaining hosts.",
         "windows": "<strong>Windows and waiting periods still apply</strong> -- each host applies only inside its own maintenance windows and only updates past their waiting period, so a fleet is done when every host that could apply did; the rollout lists the rest with the reason.",
         "fleets_caption": "A policy that rolls out fleet by fleet: the build host first as the canary with a day to soak, then the desktops, each fleet a tag; any failed run halts the rollout.",
-        "screenshot_caption": "A rollout halted at its canary fleet: the build host's run failed, so the desktops and the remaining hosts were not patched until someone resumes or cancels it."
+        "screenshot_caption": "A rollout halted at its canary fleet: the build host's run failed, so the desktops and the remaining hosts were not patched until someone resumes or cancels it.",
+        "soaking": "<strong>Soaking</strong> -- a fleet whose hosts have all finished shows Soaking, with the time its soak ends, while it waits out its soak time."
       },
       "watching": {
         "title": "Alerts, Report and Dashboard",
