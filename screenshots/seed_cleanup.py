@@ -21,6 +21,12 @@ WHAT IT HAS TO SHOW, AND WHY
     needs it, with the space it frees.
   * rhel-db-01 and debian-app-01 have plans too, so the fleet report lists
     three hosts with the most reclaimable space first.
+  * debian-app-01 has a NEWER kernel installed than the one it runs
+    (6.12.57 installed, 6.12.48 running, booted nine days ago), so it needs
+    a reboot and says why ("Kernel ... is installed; ... is running", the
+    agent's own words), and its card keeps three kernels: the running one,
+    the newest installed one (the next boot) and the last one that booted
+    and stayed up -- the old 6.12.38 goes.
   * Enterprise: two cleanup policies -- weekly removal on the production tag,
     keeping three kernels and never removing the nginx packages, and a
     report-only one on the staging tag.  Their next run is days away, so
@@ -56,9 +62,11 @@ def _clear(session):
     session.flush()
 
 
-def _kernels(session, host, running, installed, booted_days_ago):
+# pylint: disable-next=too-many-arguments,too-many-positional-arguments
+def _kernels(session, host, running, installed, booted_days_ago, previous=None):
     """The host's kernels and its boot history: this boot on ``running`` and
-    earlier boots on the next kernel down, each proven."""
+    an earlier boot on ``previous`` (by default the next kernel down), each
+    proven."""
     details = host.os_details
     if isinstance(details, str):
         try:
@@ -71,7 +79,7 @@ def _kernels(session, host, running, installed, booted_days_ago):
     host.boot_time = NOW - timedelta(days=booted_days_ago)
     earlier = sorted(installed, reverse=True)
     boots = [(running, host.boot_time)]
-    previous = next((k for k in earlier if k != running), None)
+    previous = previous or next((k for k in earlier if k != running), None)
     if previous:
         boots.append((previous, host.boot_time - timedelta(days=12)))
     for release, at in boots:
@@ -127,13 +135,21 @@ def _rhel(session, host):
 
 
 def _debian(session, host):
-    kernels = ["6.12.57+deb13-amd64", "6.12.48+deb13-amd64"]
-    _kernels(session, host, kernels[0], kernels, booted_days_ago=9)
-    _plan(session, host, kernels[0],
-          [{"release": kernels[0], "reason": "running"},
-           {"release": kernels[1], "reason": "last_proven"}],
-          [], ["libgdbm-compat4t64"], [(f"linux-image-{k}", k) for k in kernels],
-          reclaim_mb=3, cache_mb=94)  # fmt: skip
+    kernels = ["6.12.57+deb13-amd64", "6.12.48+deb13-amd64", "6.12.41+deb13-amd64",
+               "6.12.38+deb13-amd64"]  # fmt: skip
+    running = kernels[1]
+    _kernels(session, host, running, kernels, booted_days_ago=9, previous=kernels[2])
+    # The agent's reboot reason (update_manager._kernel_reason).
+    host.reboot_required = True
+    host.reboot_required_reason = f"Kernel {kernels[0]} is installed; {running} is running"
+    host.reboot_required_updated_at = NOW - timedelta(hours=2)
+    old = [(f"linux-image-{kernels[3]}", kernels[3])]
+    _plan(session, host, running,
+          [{"release": running, "reason": "running"},
+           {"release": kernels[0], "reason": "newest"},
+           {"release": kernels[2], "reason": "last_proven"}],
+          old, ["libgdbm-compat4t64"], [(f"linux-image-{k}", k) for k in kernels[:3]],
+          reclaim_mb=97, cache_mb=94)  # fmt: skip
 
 
 def _policies(session):

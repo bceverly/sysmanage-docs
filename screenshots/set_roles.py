@@ -10,16 +10,22 @@ real content when the server's role matches -- the route mounting happens at
 backend startup, so the server must be restarted after changing a role. Used by
 `make screenshots-ent-roles` to flip roles between capture passes.
 
+Switching to coordinator also stamps the enrolled demo sites' last sync as
+two minutes ago: real sites sync every few minutes, but the seeded stamp
+(seed_ent.py) ages through the long Enterprise capture before this pass, and
+the site pages would read "Stale".
+
 Env (only the ones provided are changed):
     AIR_GAP_ROLE    standard | collector | repository
     FEDERATION_ROLE none | coordinator | site
 """
 import os
+from datetime import datetime, timedelta, timezone
 
 from sqlalchemy.orm import sessionmaker
 
 from backend.persistence import db
-from backend.persistence.models import ServerConfiguration
+from backend.persistence.models import FederationSite, ServerConfiguration
 
 
 def main():
@@ -35,6 +41,11 @@ def main():
             cfg.air_gap_role = ag
         if fr:
             cfg.federation_role = fr
+        if fr == "coordinator":
+            synced = datetime.now(timezone.utc).replace(tzinfo=None) - timedelta(minutes=2)
+            for site in session.query(FederationSite).filter(
+                    FederationSite.status == "enrolled"):
+                site.last_sync_at = synced
         session.commit()
         print(f"  server roles: air_gap_role={cfg.air_gap_role} "
               f"federation_role={cfg.federation_role}")

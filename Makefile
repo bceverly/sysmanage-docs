@@ -138,7 +138,7 @@ help:
 	@echo "  screenshots-backups-proxy      - Seed the backup target on restate-proxy, capture its shots, seed NFS back (OSS VM)"
 	@echo "  screenshots-backups-proxy-pro  - Same on the Pro VM: the Bandwidth through restate-proxy dialog, then the Pro+ backup seed back"
 	@echo "  screenshots-airgap-seed        - Seed an air-gap disc set: a 3-disc run, disc 1 imported, disc 2 in the import drive (in-VM, Enterprise)"
-	@echo "  screenshots-backups-pro-seed   - Seed the Professional+ backup features: encryption, escrow, signing, GFS, verification, drift, tag policies"
+	@echo "  screenshots-backups-pro-seed   - Seed the Professional+ backup features: encryption, escrow, signing, GFS, verification, drift, tag policies, cloud copy"
 	@echo "  screenshots-backups-ent-seed   - Seed the Enterprise backup operations: targets, an off-site copy, moves"
 	@echo "  screenshots-backups-pro-capture- Re-capture only the Professional+ backup shots (Pro VM, after screenshots-backups-pro-seed)"
 	@echo "  screenshots-ent-seed   - Seed Enterprise engine demo data (in-VM ORM)"
@@ -889,26 +889,31 @@ screenshots-backups-proxy-pro:
 # The Professional+ backup features (24.6 / 24.7): encryption with a rotated
 # key, the break-glass escrow (a saved key, an export that is now stale),
 # snapshot signing, grandfather-father-son retention, scheduled verification,
-# the drift timeline and tag policies.  Pro and Enterprise passes, after
+# the drift timeline and tag policies; then the off-site cloud copy to S3
+# (seed_cloud_copy.py).  Pro and Enterprise passes, after
 # screenshots-backups-seed (it builds on that seed's policies and snapshots).
 screenshots-backups-pro-seed:
 	@cd $(SHOTS_DIR) && VMIP=$$(vagrant ssh -c 'hostname -I' 2>/dev/null | awk '{print $$1}' | tr -d '\r'); \
 		[ -n "$$VMIP" ] || { echo "$(RED)Screenshot VM not running. Run 'make screenshots-pro-build' first.$(RESET)"; exit 1; }; \
 		echo "$(BLUE)Seeding Professional+ backups (in-VM ORM)...$(RESET)"; \
-		$(VM_SEED) "Pro+ backups seed" $@ "$(VM_PY)" seed_backups_pro.py
+		$(VM_SEED) "Pro+ backups seed" $@ "$(VM_PY)" seed_backups_pro.py && \
+		$(VM_SEED) "cloud copy seed" $@ "$(VM_PY)" seed_cloud_copy.py
 
 # The Enterprise backup operations (27.3): three targets, nas copying
 # off-site to Offsite, ubuntu-web-01's readable off-site copy, rhel-db-01
 # moving to nas-2 and debian-app-01 moved with its old repository kept; then
 # the recoveries (seed_backups_recovery.py): fleet restores, a clone and
-# restore drills of ubuntu-ws-07 with debian-app-01 as the KVM host.
-# Enterprise pass, after screenshots-backups-pro-seed.
+# restore drills of ubuntu-ws-07 with debian-app-01 as the KVM host; and
+# the federation controller's backup status per site and its backup tag
+# policies (seed_federation_backups.py, shot in screenshots-ent-roles).
+# Enterprise pass, after screenshots-ent-seed and screenshots-backups-pro-seed.
 screenshots-backups-ent-seed:
 	@cd $(SHOTS_DIR) && VMIP=$$(vagrant ssh -c 'hostname -I' 2>/dev/null | awk '{print $$1}' | tr -d '\r'); \
 		[ -n "$$VMIP" ] || { echo "$(RED)Screenshot VM not running. Run 'make screenshots-ent-build' first.$(RESET)"; exit 1; }; \
 		echo "$(BLUE)Seeding Enterprise backup operations (in-VM ORM)...$(RESET)"; \
 		$(VM_SEED) "Enterprise backups seed" $@ "$(VM_PY)" seed_backups_ent.py && \
-		$(VM_SEED) "Enterprise recoveries seed" $@ "$(VM_PY)" seed_backups_recovery.py
+		$(VM_SEED) "Enterprise recoveries seed" $@ "$(VM_PY)" seed_backups_recovery.py && \
+		$(VM_SEED) "federation backups seed" $@ "$(VM_PY)" seed_federation_backups.py
 
 screenshots-facts-seed:
 	@cd $(SHOTS_DIR) && VMIP=$$(vagrant ssh -c 'hostname -I' 2>/dev/null | awk '{print $$1}' | tr -d '\r'); \
@@ -1047,13 +1052,13 @@ screenshots-hardware-capture:
 # The lapsed-license and Enable iCloud backup shots: screenshots-backups-alt.
 screenshots-backups-capture:
 	@$(MAKE) screenshots-capture \
-		SCREENSHOT_ONLY=backups-hosts,backups-target,backups-policy,backups-restore,backups-restore-in-place,backups-cloud,backups-cloud-code
+		SCREENSHOT_ONLY=backups-hosts,backups-target,backups-policy,backups-restore,backups-restore-in-place,backups-cloud,backups-cloud-code,backups-cloud-services,backups-cloud-kind-dialog
 
 # Re-capture ONLY the Professional+ backup shots, against a Pro VM seeded
 # through screenshots-backups-pro-seed.
 screenshots-backups-pro-capture:
 	@$(MAKE) screenshots-pro-capture \
-		SCREENSHOT_ONLY=pro-backups-escrow-banner,pro-backups-encryption,pro-backups-signing,pro-backups-card,pro-backups-card-tag,pro-backups-use-tag,pro-backups-tag-policies,pro-backups-retention,pro-backups-drift,pro-backups-package-restore
+		SCREENSHOT_ONLY=pro-backups-escrow-banner,pro-backups-encryption,pro-backups-signing,pro-backups-card,pro-backups-card-tag,pro-backups-use-tag,pro-backups-tag-policies,pro-backups-retention,pro-backups-drift,pro-backups-package-restore,pro-backups-cloud-copy,pro-backups-cloud-copy-settings
 
 # Re-capture ONLY the Malware Detection shots (21.3), against an Enterprise VM
 # that is built and seeded (through screenshots-malware-seed).
@@ -1093,7 +1098,7 @@ screenshots-ent-roles: install-browsers
 		echo "$(BLUE)  restarting backend to re-mount role routes...$(RESET)"; \
 		vagrant ssh -c "cd /opt/sysmanage && sudo make stop >/dev/null 2>&1; sudo bash -c 'cd /opt/sysmanage && setsid make start >/var/log/sysmanage-start.log 2>&1 </dev/null &'" 2>/dev/null; \
 		sleep 45; \
-		SCREENSHOT_TIER=enterprise SCREENSHOT_ONLY=ent-sites,ent-sites-map,ent-sites-tiles,ent-airgap-collections,ent-airgap-new-run,ent-airgap-disc-picker,ent-federation-hosts \
+		SCREENSHOT_TIER=enterprise SCREENSHOT_ONLY=ent-sites,ent-sites-map,ent-sites-tiles,ent-airgap-collections,ent-airgap-new-run,ent-airgap-disc-picker,ent-federation-hosts,ent-federation-site-backups,ent-federation-backup-policies \
 			SCREENSHOT_TARGET="$$WEB" SCREENSHOT_USER="$(SCREENSHOT_USER)" SCREENSHOT_PW="$(SCREENSHOT_PW)" $(NODE) capture.mjs || true; \
 		echo "$(BLUE)Pass B: air_gap_role=repository, federation_role=none$(RESET)"; \
 		cat set_roles.py | vagrant ssh -c "cd /opt/sysmanage && sudo env PYTHONPATH=/opt/sysmanage AIR_GAP_ROLE=repository FEDERATION_ROLE=none /opt/sysmanage/.venv/bin/python - 2>&1" 2>/dev/null | sed 's/^/  /'; \
@@ -1342,7 +1347,7 @@ lint-file-length:
 # .js seeders (real-screenshot.js etc.) are covered by eslint below, not here.
 LINT_PY := add_test_user.py scripts/ screenshots/seed.py screenshots/seed_pro.py \
 	screenshots/seed_ent.py screenshots/seed_ent_config.py \
-	screenshots/seed_fleet.py screenshots/seed_assettags.py screenshots/seed_timesync.py screenshots/seed_hardware.py screenshots/seed_backups.py screenshots/seed_cloud_backup.py screenshots/seed_backups_pro.py screenshots/seed_backups_ent.py screenshots/seed_advisor.py screenshots/seed_discovery.py screenshots/seed_malware.py screenshots/seed_airgap.py screenshots/seed_mt.py screenshots/seed_mt_tenant.py screenshots/set_roles.py \
+	screenshots/seed_fleet.py screenshots/seed_assettags.py screenshots/seed_timesync.py screenshots/seed_hardware.py screenshots/seed_backups.py screenshots/seed_cloud_backup.py screenshots/seed_cloud_copy.py screenshots/seed_federation_backups.py screenshots/seed_backups_pro.py screenshots/seed_backups_ent.py screenshots/seed_advisor.py screenshots/seed_discovery.py screenshots/seed_malware.py screenshots/seed_airgap.py screenshots/seed_mt.py screenshots/seed_mt_tenant.py screenshots/set_roles.py \
 	screenshots/pro_keygen.py screenshots/fixture_agent.py screenshots/gen_seed_sql.py \
 	assets/locales/
 

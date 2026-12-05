@@ -21,6 +21,16 @@ WHAT IT HAS TO SHOW
                       button the code-dialog shot presses;
       - Priya Patel   Needs sign-in: Apple's sign-in ran out;
       - Morgan Diaz   Failed: Advanced Data Protection without web access.
+  * iCloud Drive, Contacts, Calendars and Notes (cloud_backup_kind rows)
+    turned on per account, each with its own schedule and status, so the
+    page's per-service tables (one row per account) show each kind on, off
+    and in trouble: Drive up to date, running, and warning that its sign-in
+    ends within five days;
+    Contacts and Calendars with the address books and calendars they found;
+    Notes from iCloud with locked notes left out, from a Mac
+    (macos-studio-01), and refused for Advanced Data Protection.  The storage
+    host advertises the Drive / CardDAV-CalDAV / Notes tools and Enable
+    records their pinned versions; the Mac advertises the Notes export.
 
 The storage host is inactive in the VM, so the cloud tick starts nothing; the
 running and waiting jobs report "now", so its stuck-job reaper (3 hours
@@ -44,6 +54,7 @@ from backend.persistence.models import (
     BackupTarget,
     CloudBackupAccount,
     CloudBackupEnable,
+    CloudBackupKind,
     CloudBackupRun,
     Host,
 )
@@ -52,6 +63,17 @@ AUTHOR = "admin@sysmanage.org"
 NOW = datetime.now(timezone.utc).replace(tzinfo=None)
 GB = 1_000_000_000
 ICLOUDPD = "1.32.3"  # the agent's pinned version (cloud_backup/tool.py)
+# What Enable installs beside it (the agent's kind_tools.py pins).
+TOOLS = {
+    "rclone": {"version": "1.76.0", "method": "binary"},
+    "vdirsyncer": {"version": "0.21.0", "method": "venv"},
+    "pyicloud": {"version": "2026.11.2", "method": "venv"},
+}
+# The capability groups and commands the agents advertise for the kinds
+# (sysmanage-agent core/capabilities.py).
+STORAGE_GROUPS = ("cloud_drive", "cloud_dav", "cloud_notes_icloud")
+STORAGE_COMMANDS = ("cloud_drive_run", "cloud_dav_run", "cloud_notes_run")
+MAC = "macos-studio-01.corp.northstar.io"
 ALT = os.environ.get("SEED_BACKUPS_ALT", "").strip().lower() in ("1", "true", "yes")
 
 # (name, Apple ID, state, days since sign-in, last good hours ago, photos,
@@ -66,7 +88,7 @@ ACCOUNTS = (
 
 
 def _clear(session):
-    for model in (CloudBackupRun, CloudBackupAccount, CloudBackupEnable):
+    for model in (CloudBackupRun, CloudBackupKind, CloudBackupAccount, CloudBackupEnable):
         session.query(model).delete()
     session.flush()
 
@@ -74,7 +96,7 @@ def _clear(session):
 def _enable(session, target, storage):
     session.add(CloudBackupEnable(
         id=uuid.uuid4(), target_id=target.id, host_id=storage.id, status="ok",
-        tool_version=ICLOUDPD, install_method="pip",
+        tool_version=ICLOUDPD, install_method="pip", tools=json.dumps(TOOLS),
         cloud_root=f"{target.storage_path}/cloud-photos",
         requested_by=AUTHOR, requested_at=NOW - timedelta(days=21, minutes=4),
         finished_at=NOW - timedelta(days=21),
@@ -119,7 +141,95 @@ def _history(session, account, storage, state, last_good):
              code_requested=NOW - timedelta(minutes=1))  # fmt: skip
 
 
-def _accounts(session, target, storage):
+# Apple ID -> {kind: (state, days since sign-in / password, last good hours
+# ago, items, GB, details, from the Mac, run)}.  ``run`` is the kind's job
+# now or its last one: (status, reason) -- "running" is a download going on.
+KINDS = {
+    "alex.rivera@example.com": {
+        "drive": ("ok", 8, 6, 2_314, 41.2, None, False, None),
+        "contacts": ("ok", 25, 5, 612, 0.02, {"collections": ["Contacts"]}, False, None),
+        "calendars": ("ok", 25, 5, 4_871, 0.09,
+                      {"collections": ["Home", "Work", "Family"]}, False, None),
+        "notes": ("ok", 20, 7, 384, 1.6, {"locked": 2}, False, None),
+    },
+    "sam.chen@example.com": {
+        "drive": ("ok", 12, 30, 1_106, 18.9, None, False, ("running", None)),
+        "contacts": ("ok", 25, 4, 238, 0.01, {"collections": ["Contacts"]}, False, None),
+        "notes": ("ok", 14, 9, 157, 0.4, None, True, None),
+    },
+    "jordan.lee@example.com": {
+        "contacts": ("ok", 25, 3, 95, 0.004, {"collections": ["Contacts"]}, False, None),
+    },
+    "priya.patel@example.com": {
+        # Signed in 27 days ago: inside the five days before the 30-day
+        # sign-in ends, so the line warns and reads Needs sign-in.
+        "drive": ("ok", 27, 20, 3_942, 66.0, None, False, None),
+        "calendars": ("ok", 25, 6, 2_210, 0.05, {"collections": ["Home", "School"]}, False, None),
+    },
+    "morgan.diaz@example.com": {
+        "contacts": ("ok", 25, 2, 418, 0.02, {"collections": ["Contacts"]}, False, None),
+        "notes": ("failed", None, None, None, None, None, False,
+                  ("failed", "advanced_data_protection")),
+    },
+}
+DAV_ACCOUNTS = {apple_id for apple_id, kinds in KINDS.items()
+                if "contacts" in kinds or "calendars" in kinds}  # fmt: skip
+
+
+def _kind_run(session, account, storage, kind, status, reason, mac_host):
+    started = NOW - timedelta(minutes=12 if status == "running" else 150)
+    host = mac_host if mac_host is not None else storage
+    session.add(CloudBackupRun(
+        id=uuid.uuid4(), target_id=account.target_id, account_id=account.id,
+        host_id=host.id, kind=kind, action="export" if mac_host is not None else "download",
+        status=status, queued_at=started - timedelta(seconds=15), started_at=started,
+        finished_at=None if status == "running" else started + timedelta(minutes=1),
+        requested_by="system",
+        progress=json.dumps({"downloaded": 88, "at": NOW.isoformat()}) if status == "running" else None,
+        result=json.dumps({"reason": reason}) if reason else None,
+        exit_code=None if status == "running" else 1,
+    ))  # fmt: skip
+
+
+def _kinds(session, account, storage, mac):
+    """The account's iCloud Drive, Contacts, Calendars and Notes."""
+    for kind, (state, signed, good, items, stored, details, on_mac, run) \
+            in KINDS.get(account.apple_id, {}).items():  # fmt: skip
+        mac_host = mac if on_mac else None
+        session.add(CloudBackupKind(
+            id=uuid.uuid4(), account_id=account.id, kind=kind, enabled=True,
+            interval_hours=24 if kind != "notes" else 12,
+            window_start_hour=2 if kind == "drive" else None, state=state,
+            session_created_at=NOW - timedelta(days=signed) if signed is not None else None,
+            secret_ref=(f"secret/data/sysmanage/cloud-backup/{account.id}/drive"
+                        if kind == "drive" else None),
+            export_host_id=mac_host.id if mac_host is not None else None,
+            last_good_at=NOW - timedelta(hours=good) if good is not None else None,
+            items_local=items, bytes_local=int(stored * GB) if stored else None,
+            details=json.dumps(details) if details else None,
+            created_by=AUTHOR, created_at=NOW - timedelta(days=26),
+            updated_at=NOW - timedelta(hours=1),
+        ))  # fmt: skip
+        if run is not None:
+            _kind_run(session, account, storage, kind, run[0], run[1], mac_host)
+
+
+def _advertise(host, groups, commands):
+    """Add the kinds' groups and commands to the host's capability report."""
+    report = json.loads(host.agent_capabilities) if host.agent_capabilities else None
+    if not isinstance(report, dict):
+        print(f"  note: {host.fqdn} has no capability report; left as it is")
+        return
+    for key, values in (("capabilities", groups), ("commands", commands)):
+        found = report.setdefault(key, [])
+        found.extend(v for v in values if v not in found)
+    for key in ("not_applicable", "unavailable"):
+        for group in groups:
+            (report.get(key) or {}).pop(group, None)
+    host.agent_capabilities = json.dumps(report)
+
+
+def _accounts(session, target, storage, mac):
     for index, (name, apple_id, state, signed_in, last_good, photos, stored) \
             in enumerate(ACCOUNTS):  # fmt: skip
         account_id = uuid.uuid4()
@@ -136,12 +246,16 @@ def _accounts(session, target, storage):
             last_good_at=NOW - timedelta(hours=last_good) if last_good is not None else None,
             last_full_at=NOW - timedelta(days=4) if last_good is not None else None,
             photos_local=photos, bytes_local=int(stored * GB) if stored else None,
+            app_password_ref=(f"secret/data/sysmanage/cloud-backup/{account_id}/app"
+                              if apple_id in DAV_ACCOUNTS else None),
+            app_password_set_at=NOW - timedelta(days=25) if apple_id in DAV_ACCOUNTS else None,
             created_by=AUTHOR, created_at=NOW - timedelta(days=30 - index),
             updated_at=NOW - timedelta(hours=1),
         )  # fmt: skip
         session.add(account)
         session.flush()
         _history(session, account, storage, state, last_good)
+        _kinds(session, account, storage, mac)
 
 
 def main() -> None:
@@ -159,11 +273,16 @@ def main() -> None:
             print("  iCloud backup left NOT enabled (alternate state)")
             return
         _enable(session, target, storage)
-        _accounts(session, target, storage)
+        mac = session.query(Host).filter(Host.fqdn == MAC).first()
+        _advertise(storage, STORAGE_GROUPS, STORAGE_COMMANDS)
+        if mac is not None:
+            _advertise(mac, ("cloud_notes",), ("cloud_notes_export",))
+        _accounts(session, target, storage, mac)
         session.commit()
         print(f"  + iCloud backup enabled on {storage.fqdn} (icloudpd {ICLOUDPD}), "
               f"{len(ACCOUNTS)} accounts: up to date, running, waiting for a code, "
-              f"needs sign-in, failed")
+              f"needs sign-in, failed; Drive, Contacts, Calendars and Notes on "
+              f"{sum(len(k) for k in KINDS.values())} lines")
     finally:
         session.close()
 

@@ -21,6 +21,9 @@ WHAT IT HAS TO SHOW, AND WHY
     nightly snapshots, and nas-2's storage host reports ``clone_vm``.
     debian-app-01 becomes the KVM hypervisor host (a privileged agent that
     reported KVM), so both dialogs offer it.
+  * ubuntu-ws-07's inventory (CPU, memory, its disk and wired NIC) and a
+    good capture for each snapshot, so its Backup card is up to date and the
+    Rebuild over PXE dialog has a sheet to match a discovered machine against.
   * Restore drills for ubuntu-ws-07: weekly on debian-app-01's isolated drill
     network, with a service, a port and a file check.
   * Recoveries: ubuntu-ws-07's drill from yesterday PASSED (every check),
@@ -50,9 +53,12 @@ from backend.persistence.models import (
     BackupFleetRestoreTarget,
     BackupPolicy,
     BackupRecovery,
+    BackupRun,
     BackupSnapshot,
     BackupTarget,
     Host,
+    NetworkInterface,
+    StorageDevice,
 )
 
 AUTHOR = "admin@sysmanage.org"
@@ -90,6 +96,7 @@ def _clear(session, source):
     session.query(BackupRecovery).delete()
     session.query(BackupDrillPolicy).delete()
     if source is not None:
+        session.query(BackupRun).filter(BackupRun.host_id == source.id).delete()
         session.query(BackupSnapshot).filter(BackupSnapshot.host_id == source.id).delete()
         session.query(BackupPolicy).filter(BackupPolicy.host_id == source.id).delete()
     session.flush()
@@ -101,6 +108,42 @@ def _hypervisor(host):
     host.last_access = NOW  # awake at capture (provision.sh's long heartbeat timeout)
     host.is_agent_privileged = True
     host.virtualization_types = json.dumps(["kvm"])
+
+
+def _inventory(session, source):
+    """What the agent of a Precision 3660 workstation reports, so the
+    Rebuild over PXE dialog has a sheet to match a machine against."""
+    source.machine_architecture = "x86_64"
+    source.platform_release = source.platform_release or "Ubuntu 24.04.3 LTS"
+    source.cpu_model = "13th Gen Intel(R) Core(TM) i7-13700"
+    source.cpu_cores, source.cpu_threads = 16, 24
+    source.memory_total_mb = 65_536
+    session.query(StorageDevice).filter(StorageDevice.host_id == source.id).delete()
+    session.query(NetworkInterface).filter(NetworkInterface.host_id == source.id).delete()
+    session.add(StorageDevice(
+        id=uuid.uuid4(), host_id=source.id, device_name="/dev/nvme0n1p2", device_type="disk",
+        mount_point="/", filesystem="ext4", total_size_bytes=1_000_204_886_016,
+        used_size_bytes=212_000_000_000, available_size_bytes=788_204_886_016,
+        last_updated=NOW,
+    ))  # fmt: skip
+    session.add(NetworkInterface(
+        id=uuid.uuid4(), host_id=source.id, interface_name="enp0s31f6",
+        interface_type="ethernet", mac_address="9c:7b:ef:3a:51:0d",
+        ipv4_address="10.20.3.47", netmask="255.255.255.0", mtu=1500, speed_mbps=1000,
+        is_up=True, last_updated=NOW,
+    ))  # fmt: skip
+
+
+def _capture(session, policy, source, name, at):
+    """The nightly capture that made the snapshot, so the host's Backup card
+    reads up to date."""
+    finished = at + timedelta(minutes=9)
+    session.add(BackupRun(
+        id=uuid.uuid4(), policy_id=policy.id, host_id=source.id, action="capture",
+        status="ok", exit_code=0, queued_at=at - timedelta(seconds=20), started_at=at,
+        finished_at=finished, snapshot=name, restate_version=RESTATE, requested_by="system",
+        parameters=json.dumps({"policy_id": str(policy.id), "action": "capture"}),
+    ))  # fmt: skip
 
 
 def _source_policy(session, source, nas2):
@@ -131,6 +174,7 @@ def _source_policy(session, source, nas2):
             unique_bytes=int(0.2 * GB), files=48_200 + day, signed=False,
             seen_at=at + timedelta(minutes=9), gone_at=None,
         ))  # fmt: skip
+        _capture(session, policy, source, names[-1], at)
     session.flush()
     return policy, names
 
@@ -232,7 +276,7 @@ def main() -> None:
             session.commit()
             return
         _hypervisor(hosts[HYPERVISOR])
-        hosts[SOURCE].machine_architecture = "x86_64"
+        _inventory(session, hosts[SOURCE])
         policy, snaps = _source_policy(session, hosts[SOURCE], nas2)
         _drills_and_clone(session, hosts[SOURCE], hosts[HYPERVISOR], policy, snaps)
         _fleet(session, hosts)
