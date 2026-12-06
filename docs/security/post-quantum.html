@@ -1,0 +1,129 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Post-Quantum Cryptography - SysManage Security</title>
+    <meta name="description" data-i18n="security_pq.meta_description" data-i18n-attr="content" content="A planning guide for moving a SysManage installation to post-quantum cryptography: which hosts are exposed, how to upgrade them, how to require post-quantum key exchange, and what comes next for backups and signatures.">
+    <link rel="stylesheet" href="/assets/css/style.css">
+    <link rel="icon" type="image/svg+xml" href="/assets/images/favicon.svg">
+</head>
+<body data-auto-header="documentation" data-auto-footer>
+    <!-- Header injected automatically by components.js -->
+
+    <main class="docs-main">
+        <div class="container">
+            <div class="docs-breadcrumb">
+                <a href="../" data-i18n="docs.auto.security.authentication.001">Documentation</a> > <a href="./" data-i18n="docs.auto.security.authentication.002">Security</a> > <span data-i18n="security_pq.crumb" data-i18n-html>Post-Quantum Cryptography</span>
+            </div>
+
+            <div class="docs-header">
+                <h1 data-i18n="security_pq.title" data-i18n-html>Planning the Move to Post-Quantum Cryptography</h1>
+                <p data-i18n="security_pq.lead" data-i18n-html>What post-quantum cryptography protects, which parts of a SysManage installation are ready today, and a step-by-step plan for moving a fleet to post-quantum key exchange.</p>
+            </div>
+
+            <div class="docs-content">
+                <div class="info-box">
+                    <p data-i18n="security_pq.availability" data-i18n-html><strong>Availability:</strong> the Key exchange column, the warning banner and the Refuse classical connections setting arrive in SysManage 3.16. Everything marked <em>planned</em> on this page is not available yet.</p>
+                </div>
+
+                <section class="docs-section">
+                    <h2 data-i18n="security_pq.why.title" data-i18n-html>Why Now</h2>
+                    <p data-i18n="security_pq.why.p1" data-i18n-html>The NSA's CNSA 2.0 guidance asks operators of critical systems to move to post-quantum cryptography: ML-KEM for key exchange, ML-DSA for signatures, AES-256 for encryption and SHA-384 for hashing. The algorithms almost every product uses today to agree on keys, RSA and elliptic curves such as X25519, are the ones a large quantum computer would break.</p>
+                    <p data-i18n="security_pq.why.p2" data-i18n-html><strong>Harvest now, decrypt later.</strong> An attacker does not need a quantum computer today. Traffic and backups recorded now can be stored and decrypted once one exists. Anything that must stay secret for years, such as credentials, configuration and backup contents, has to be protected against that now.</p>
+                    <p data-i18n="security_pq.why.p3" data-i18n-html>Signatures are different: a signature cannot be broken after the fact, because forging one is only useful while the signed thing is being checked. So key exchange and backups come first, and signatures follow.</p>
+                </section>
+
+                <section class="docs-section">
+                    <h2 data-i18n="security_pq.hybrid.title" data-i18n-html>What Hybrid Key Exchange Protects</h2>
+                    <p data-i18n="security_pq.hybrid.p1" data-i18n-html>TLS 1.3 can combine a classical and a post-quantum key exchange in one step. The hybrid group <code>X25519MLKEM768</code> joins X25519 with ML-KEM-768, and the connection stays secure as long as either of the two holds.</p>
+                    <p data-i18n="security_pq.hybrid.p2" data-i18n-html>Between two peers that both support it, an attacker cannot strip it away: the groups the client offers are part of the handshake transcript that the server signs, so tampering breaks the handshake. The exposure is the genuinely old peer that only speaks classical key exchange. Nobody needs to attack it; its traffic is simply recordable. That is why the plan below first finds those peers, then upgrades them, then refuses them.</p>
+                </section>
+
+                <section class="docs-section">
+                    <h2 data-i18n="security_pq.move.title" data-i18n-html>How SysManage Handles the Move</h2>
+                    <ul>
+                        <li data-i18n="security_pq.move.column" data-i18n-html><strong>See which hosts are exposed.</strong> The Hosts list has a <em>Key exchange</em> column: <em>Post-quantum</em>, <em>Classical</em>, or <em>Unknown</em> for an agent too old to report. nginx tells each agent which key exchange its connection negotiated, and the agent reports it to the server.</li>
+                        <li data-i18n="security_pq.move.banner" data-i18n-html><strong>A warning until the fleet is ready.</strong> While any approved host seen in the last 7 days is classical or not reporting, every page shows a banner with the count and a link to those hosts. Classical agents can still connect meanwhile, so you can push them the agent upgrade.</li>
+                        <li data-i18n="security_pq.move.ready" data-i18n-html><strong>When every host is post-quantum</strong>, the banner says so and links to the <em>Refuse classical connections</em> setting on <strong>Settings -&gt; Configuration</strong>.</li>
+                        <li data-i18n="security_pq.move.refuse" data-i18n-html><strong>Refuse classical connections.</strong> With the setting on, nginx refuses classical agent connections on port 443: no new port and no firewall change. Current agents check first, and refuse to send anything over a classical connection.</li>
+                        <li data-i18n="security_pq.move.guards" data-i18n-html><strong>Guard rails.</strong> Turning the setting on is refused from a browser whose own connection is classical, and refused until at least one host has connected with post-quantum key exchange, which proves your server's nginx can. If some hosts are not ready, you are warned and shown the hosts that will be left out, because once refused they look merely down. Turning the setting off readmits them.</li>
+                        <li data-i18n="security_pq.move.zero" data-i18n-html><strong>Zero manual steps.</strong> The move is an ordinary package upgrade on the server and on every agent. The server package updates nginx's TLS settings itself, through a file it owns: nobody edits the nginx configuration by hand.</li>
+                        <li data-i18n="security_pq.move.defaults" data-i18n-html><strong>Defaults.</strong> Upgraded installations, and for now fresh installations too, allow classical connections and show the banner. Fresh installations will refuse classical connections by default once the agent on every supported operating system is post-quantum capable.</li>
+                    </ul>
+                </section>
+
+                <section class="docs-section">
+                    <h2 data-i18n="security_pq.platforms.title" data-i18n-html>Platform Readiness</h2>
+                    <p data-i18n="security_pq.platforms.intro" data-i18n-html>Whether a connection can be post-quantum depends on the TLS library at each end: nginx's on the server, and the agent's Python on each host. Measured on real systems:</p>
+                    <table class="config-table">
+                        <thead><tr><th data-i18n="security_pq.platforms.th_what" data-i18n-html>Where</th><th data-i18n="security_pq.platforms.th_detail" data-i18n-html>Details</th></tr></thead>
+                        <tbody>
+                            <tr><td data-i18n="security_pq.platforms.server_label" data-i18n-html>Servers capable today</td><td data-i18n="security_pq.platforms.server_detail" data-i18n-html>nginx linked with OpenSSL 3.5 or later (for example Ubuntu 26.04, Debian 13, RHEL 10, Alpine 3.22 and later, openSUSE Leap 16, Homebrew on macOS), or with LibreSSL 4.3 or later (OpenBSD 7.9 supports it, OpenBSD 8.0 prefers it).</td></tr>
+                            <tr><td data-i18n="security_pq.platforms.agent_label" data-i18n-html>Agents capable today</td><td data-i18n="security_pq.platforms.agent_detail" data-i18n-html>macOS and Windows, where the agent's bundled Python carries OpenSSL 3.5, and OpenBSD 8.0.</td></tr>
+                            <tr><td data-i18n="security_pq.platforms.notyet_label" data-i18n-html>Not yet capable</td><td data-i18n="security_pq.platforms.notyet_detail" data-i18n-html>Servers and agents on systems with OpenSSL 3.0 to 3.4: Ubuntu 22.04 and 24.04, Debian 12, SLES and openSUSE Leap 15, older Alpine releases, FreeBSD 14 and NetBSD 10. The RHEL 9 family ships OpenSSL 3.2.</td></tr>
+                            <tr><td data-i18n="security_pq.platforms.planned_label" data-i18n-html>Planned</td><td data-i18n="security_pq.platforms.planned_detail" data-i18n-html>SysManage carries its own current TLS stack for agents on every Linux distribution and the BSDs, and its own nginx only on server operating systems whose OpenSSL is older than 3.5. Everywhere else the operating system's nginx is used, and the distribution keeps patching it.</td></tr>
+                        </tbody>
+                    </table>
+                    <p data-i18n="security_pq.platforms.check" data-i18n-html>To check a server, run <code>nginx -V</code> and look at the library it was built with. OpenSSL 3.5 or later, or LibreSSL 4.3 or later, can offer post-quantum key exchange; an older library cannot. Once the agents are upgraded, the Key exchange column is the answer for each host.</p>
+                    <div class="code-block">
+                        <pre><code>nginx -V 2&gt;&amp;1 | grep -i -E 'openssl|libressl'</code></pre>
+                    </div>
+                </section>
+
+                <section class="docs-section">
+                    <h2 data-i18n="security_pq.backups.title" data-i18n-html>Backups</h2>
+                    <p data-i18n="security_pq.backups.p1" data-i18n-html>Backups are the longest-lived secrets most installations keep, so they matter most for harvest now, decrypt later. Today a restate repository seals its chunk key with RSA-3072, and the chunks themselves are encrypted with AES-256. AES-256 stays strong against quantum computers; the RSA-3072 wrapping of the key does not.</p>
+                    <p data-i18n="security_pq.backups.p2" data-i18n-html>The off-site copy already adds a symmetric AES-256-GCM layer of its own, which is quantum-safe. See <a href="../professional-plus/fleet-backups-pro.html">Fleet Backups (Professional+)</a>.</p>
+                    <p data-i18n="security_pq.backups.planned" data-i18n-html><strong>Planned:</strong> hybrid ML-KEM + X25519 key wrapping for new repositories, and a re-key path for existing ones, including off-site and Deep Archive copies. Re-encrypting an archived copy means retrieving it, which costs retrieval and early-deletion fees.</p>
+                </section>
+
+                <section class="docs-section">
+                    <h2 data-i18n="security_pq.sig.title" data-i18n-html>Signatures</h2>
+                    <p data-i18n="security_pq.sig.p1" data-i18n-html><strong>Planned:</strong> ML-DSA signatures alongside Ed25519 for engine and plugin bundles, the agent identity statement and signed commands.</p>
+                    <p data-i18n="security_pq.sig.p2" data-i18n-html>Not controlled by SysManage: operating system package repository keys, Windows Authenticode, Apple notarization, public TLS certificates (public certificate authorities do not issue ML-DSA certificates yet) and browsers. These move when their owners move them.</p>
+                </section>
+
+                <section class="docs-section">
+                    <h2 data-i18n="security_pq.fips.title" data-i18n-html>FIPS Installations</h2>
+                    <div class="warning-box">
+                        <p data-i18n="security_pq.fips.p1" data-i18n-html>A FIPS installation keeps the operating system's validated TLS modules, and so stays on classical key exchange until validated modules include ML-KEM. Choosing FIPS mode today means giving up post-quantum key exchange for now.</p>
+                    </div>
+                </section>
+
+                <section class="docs-section">
+                    <h2 data-i18n="security_pq.browsers.title" data-i18n-html>Browsers and Middleboxes</h2>
+                    <p data-i18n="security_pq.browsers.p1" data-i18n-html>Current Chrome, Firefox and Edge negotiate <code>X25519MLKEM768</code>. Very old browsers, and some TLS-inspecting middleboxes such as proxies and firewalls that open TLS traffic, fail on the larger post-quantum handshake. If agents behind such a device stay <em>Classical</em> or cannot connect, exempt the SysManage server from inspection or upgrade the device.</p>
+                </section>
+
+                <section class="docs-section">
+                    <h2 data-i18n="security_pq.checklist.title" data-i18n-html>Step-by-Step Checklist</h2>
+                    <ol>
+                        <li data-i18n="security_pq.checklist.inventory" data-i18n-html><strong>Take inventory.</strong> Upgrade the server and open the Hosts list. The Key exchange column shows which hosts are Post-quantum, Classical or Unknown.</li>
+                        <li data-i18n="security_pq.checklist.server" data-i18n-html><strong>Upgrade the server's operating system or nginx where needed.</strong> If <code>nginx -V</code> shows OpenSSL older than 3.5 or LibreSSL older than 4.3, the server cannot offer post-quantum key exchange at all. Move it to an operating system release that ships a current library.</li>
+                        <li data-i18n="security_pq.checklist.agents" data-i18n-html><strong>Upgrade the agents.</strong> A host showing Unknown runs an agent too old to report. A host that stays Classical after the upgrade has a TLS library that is too old: upgrade its operating system release, or plan for SysManage's own TLS stack where it is planned for that system.</li>
+                        <li data-i18n="security_pq.checklist.banner" data-i18n-html><strong>Watch the banner.</strong> It counts the approved hosts seen in the last 7 days that are still classical or not reporting, so a host that has been down longer does not hold it back.</li>
+                        <li data-i18n="security_pq.checklist.refuse" data-i18n-html><strong>Turn on Refuse classical connections</strong> on <strong>Settings -&gt; Configuration</strong> once the banner says every host is post-quantum, from a browser that itself connects with post-quantum key exchange. Review any hosts left out before you confirm.</li>
+                        <li data-i18n="security_pq.checklist.backups" data-i18n-html><strong>Plan backup re-keying.</strong> List the repositories, and the off-site and Deep Archive copies, that will need the re-key path when it arrives, and budget for the retrieval and early-deletion fees of archived copies.</li>
+                    </ol>
+                </section>
+
+                <section class="next-steps">
+                    <h2 data-i18n="security_pq.next.title" data-i18n-html>Related Pages</h2>
+                    <ul>
+                        <li data-i18n="security_pq.next.tls" data-i18n-html><a href="mtls.html">Agent Certificates and TLS</a>: how agent traffic is encrypted and how an agent pins its server.</li>
+                        <li data-i18n="security_pq.next.identity" data-i18n-html><a href="agent-identity.html">Agent Identity</a>: how a host proves who it is.</li>
+                        <li data-i18n="security_pq.next.backups" data-i18n-html><a href="../administration/fleet-backups.html">Fleet Backups</a>: how backups are taken, stored and restored.</li>
+                    </ul>
+                </section>
+            </div>
+        </div>
+    </main>
+
+    <!-- Footer injected automatically by components.js -->
+    <script src="/assets/js/components.js"></script>
+    <script src="/assets/js/i18n.js"></script>
+    <script src="/assets/js/main.js"></script>
+    <script src="/assets/js/navbar.js"></script>
+</body>
+</html>
