@@ -19,9 +19,18 @@ on:
     # No tag trigger: the github-pages environment only lets main deploy
     # (a tag run is rejected by its protection rules), and a release tag is
     # pushed with its main commit, which already rebuilds the site.
-  # And once a day: a server or agent release lands on repo.sysmanage.org
-  # without any docs push, and the mirror keeps only the last five versions,
-  # so a page left alone would point at older and older files.
+  # After every release: the server and agent release pipelines publish to
+  # repo.sysmanage.org and then fire the R2 prune (prune-r2.yml), which keeps
+  # only the last five versions.  Rebuilding when the prune finishes means the
+  # Download page names the new release, and no file the prune just removed,
+  # within minutes -- a daily rebuild alone left it a day behind, and with
+  # several releases a day every server link 404ed (found 2026-12-07: the
+  # page named 3.15.0.41 while the mirror held .44-.48).  workflow_run stays
+  # inside this repository, so it needs no token, and runs on main.
+  workflow_run:
+    workflows: ["Prune package repo on R2"]
+    types: [completed]
+  # And once a day: a backstop for a release whose prune dispatch was missed.
   schedule:
     - cron: '17 6 * * *'
   workflow_dispatch:
