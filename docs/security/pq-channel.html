@@ -1,0 +1,172 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>The Post-Quantum Agent Channel - SysManage Security</title>
+    <meta name="description" data-i18n="security_pqc.meta_description" data-i18n-attr="content" content="How SysManage keeps its own agent connections confidential and authenticated with post-quantum cryptography, even against an attacker who can forge classical TLS certificates.">
+    <link rel="stylesheet" href="/assets/css/style.css">
+    <link rel="icon" type="image/svg+xml" href="/assets/images/favicon.svg">
+</head>
+<body data-auto-header="documentation" data-auto-footer>
+    <!-- Header injected automatically by components.js -->
+
+    <main class="docs-main">
+        <div class="container">
+            <div class="docs-breadcrumb">
+                <a href="../" data-i18n="docs.auto.security.authentication.001">Documentation</a> > <a href="./" data-i18n="docs.auto.security.authentication.002">Security</a> > <span data-i18n="security_pqc.crumb" data-i18n-html>The Post-Quantum Agent Channel</span>
+            </div>
+
+            <div class="docs-header">
+                <h1 data-i18n="security_pqc.title" data-i18n-html>The Post-Quantum Agent Channel</h1>
+                <p data-i18n="security_pqc.lead" data-i18n-html>How SysManage keeps its own connection to every agent confidential and authenticated with post-quantum cryptography, even against an attacker who can forge classical TLS certificates, and exactly what that does and does not cover.</p>
+            </div>
+
+            <div class="docs-content">
+                <div class="info-box">
+                    <p data-i18n="security_pqc.availability" data-i18n-html><strong>Availability:</strong> SysManage 3.16 releases after 3.16.0.0, in every edition. The server and the agent both need that release; older agents keep connecting exactly as before.</p>
+                </div>
+
+                <section class="docs-section">
+                    <h2 data-i18n="security_pqc.why.title" data-i18n-html>Why It Exists</h2>
+                    <p data-i18n="security_pqc.why.p1" data-i18n-html>Every SysManage agent runs with administrator rights: as root on Linux, macOS and the BSDs, and as SYSTEM on Windows. Its connection to the server carries the commands it runs, the credentials it uses and the inventory of every host. That connection is the most valuable traffic on your network, and the tool on the other end of it can do anything to every machine.</p>
+                    <p data-i18n="security_pqc.why.p2" data-i18n-html>TLS already protects that connection with hybrid post-quantum key exchange (see <a href="post-quantum.html">Planning the Move to Post-Quantum Cryptography</a>), so traffic recorded today stays secret. But TLS also has to prove that the agent is talking to the real server, and that part is still classical: the server's certificate and the certificate authority the agent trusts are RSA or elliptic-curve keys. Anyone able to forge them could sit between the agent and the server, read every command and send their own. That could be a large quantum computer, a stolen or wrongly issued certificate, or a TLS-inspecting proxy that holds a trusted certificate.</p>
+                    <p data-i18n="security_pqc.why.p3" data-i18n-html>Nobody announces the day classical cryptography falls. Post-quantum certificates for TLS do not exist yet in nginx, in browsers or at public certificate authorities, so SysManage does not wait for them. Inside the TLS connection, the agent and the SysManage server run a second key exchange of their own that is post-quantum and authenticated with an ML-DSA signature, and they encrypt every message with the keys it produces.</p>
+                </section>
+
+                <section class="docs-section">
+                    <h2 data-i18n="security_pqc.protects.title" data-i18n-html>What It Protects</h2>
+                    <ul>
+                        <li data-i18n="security_pqc.protects.confidential" data-i18n-html><strong>Confidentiality, end to end.</strong> Every message after the handshake (commands, results, inventory, credentials) is encrypted with AES-256-GCM between the agent process and the SysManage server process. nginx, load balancers and TLS-inspecting proxies pass it along as ciphertext.</li>
+                        <li data-i18n="security_pqc.protects.server" data-i18n-html><strong>The server's identity.</strong> The agent accepts the channel only from the holder of the server's ML-DSA-87 key. A middleman with a forged classical certificate can complete TLS, but not this handshake.</li>
+                        <li data-i18n="security_pqc.protects.integrity" data-i18n-html><strong>Every message, in order.</strong> Each message carries an authentication tag and an implicit sequence number. A message that is altered, replayed, reordered or injected fails authentication, and the agent closes the connection without acting on it.</li>
+                        <li data-i18n="security_pqc.protects.hybrid" data-i18n-html><strong>Hybrid.</strong> The keys come from ML-KEM-768 and X25519 together, so the channel stays secret as long as either of the two holds.</li>
+                        <li data-i18n="security_pqc.protects.forward" data-i18n-html><strong>Forward secrecy.</strong> Both sides use fresh key pairs for every connection. Recording a connection and stealing the server's ML-DSA key later still does not decrypt it.</li>
+                    </ul>
+                </section>
+
+                <section class="docs-section">
+                    <h2 data-i18n="security_pqc.limits.title" data-i18n-html>What It Does Not Protect Yet</h2>
+                    <ul>
+                        <li data-i18n="security_pqc.limits.agent" data-i18n-html><strong>The agent's identity.</strong> The server still recognizes the agent by its connection token, which travels inside TLS. Someone who broke classical TLS could read that token and connect to the server as the agent, to report false inventory. They still could not read or send anything on the agent's real connection, and could not get a command run on the host. Post-quantum signatures from each agent are planned together with signed commands.</li>
+                        <li data-i18n="security_pqc.limits.polling" data-i18n-html><strong>HTTP polling.</strong> Where a network refuses WebSocket connections, agents can fall back to HTTP polling, which does not carry the channel yet. An agent that has used the channel does not fall back (see Downgrade Protection).</li>
+                        <li data-i18n="security_pqc.limits.rest" data-i18n-html><strong>Other agent requests.</strong> Registration, certificate requests and downloads are ordinary HTTPS requests, protected by TLS alone.</li>
+                        <li data-i18n="security_pqc.limits.browser" data-i18n-html><strong>The web interface.</strong> Browsers cannot take part in the channel; they rely on TLS, whose key exchange is post-quantum but whose authentication is not.</li>
+                        <li data-i18n="security_pqc.limits.first" data-i18n-html><strong>First contact, unless you configure the key.</strong> See Which Key the Agent Trusts.</li>
+                    </ul>
+                </section>
+
+                <section class="docs-section">
+                    <h2 data-i18n="security_pqc.handshake.title" data-i18n-html>How the Handshake Works</h2>
+                    <ol>
+                        <li data-i18n="security_pqc.handshake.offer" data-i18n-html><strong>The offer.</strong> When the agent fetches its connection token from <code>/api/agent/auth</code>, the response says whether the server offers the channel, so a new agent never waits on an old server.</li>
+                        <li data-i18n="security_pqc.handshake.client_hello" data-i18n-html><strong>Client hello.</strong> The agent opens the WebSocket and sends a fresh X25519 public key and 32 random bytes.</li>
+                        <li data-i18n="security_pqc.handshake.server_hello" data-i18n-html><strong>Server hello.</strong> The server answers with fresh X25519 and ML-KEM-768 public keys, 32 random bytes and its long-term ML-DSA-87 public key, all signed with that ML-DSA-87 key over a SHA-384 hash of both hellos. Because the signature covers the agent's random bytes, a hello recorded from another connection cannot be replayed.</li>
+                        <li data-i18n="security_pqc.handshake.client_finish" data-i18n-html><strong>Client finish.</strong> The agent checks that the ML-DSA key is the one it trusts and that the signature verifies. It then encapsulates a secret to the server's ML-KEM-768 key and sends the ciphertext, with a confirmation encrypted under the new keys.</li>
+                        <li data-i18n="security_pqc.handshake.keys" data-i18n-html><strong>Keys.</strong> Both sides derive two AES-256 keys, one per direction, with HKDF-SHA-384 from the ML-KEM and X25519 shared secrets, salted with a SHA-384 hash of the whole handshake. The server checks the agent's confirmation and sends its own.</li>
+                        <li data-i18n="security_pqc.handshake.data" data-i18n-html><strong>Data.</strong> Every message from then on is one encrypted frame. Each direction numbers its messages from zero; the number is part of the encryption and is never sent, so the receiver notices any message that is missing, repeated or out of place.</li>
+                    </ol>
+                    <p data-i18n="security_pqc.handshake.suite" data-i18n-html>The suite is named <code>X25519MLKEM768-MLDSA87-AES256GCM-HKDFSHA384</code>. ML-DSA-87, AES-256 and SHA-384 are the parameter sets the NSA's CNSA 2.0 guidance names. The key exchange uses ML-KEM-768 combined with X25519, the same pairing as the hybrid TLS group.</p>
+                </section>
+
+                <section class="docs-section">
+                    <h2 data-i18n="security_pqc.trust.title" data-i18n-html>Which Key the Agent Trusts</h2>
+                    <p data-i18n="security_pqc.trust.intro" data-i18n-html>The agent uses the first of these that exists:</p>
+                    <ol>
+                        <li data-i18n="security_pqc.trust.config" data-i18n-html><strong>A key in the agent's configuration</strong>, <code>security.server_pq_key_sha256</code>. You copy it from the server ahead of time, so even the first connection trusts nothing classical.</li>
+                        <li data-i18n="security_pqc.trust.identity" data-i18n-html><strong>The key pinned from the server's signed identity statement</strong>, which agents already pin when the server issues them a certificate (see Signatures in <a href="post-quantum.html">the planning guide</a>).</li>
+                        <li data-i18n="security_pqc.trust.channel" data-i18n-html><strong>The key pinned the first time the channel opened</strong>, stored in <code>server_pq_channel.json</code> in the agent's configuration directory.</li>
+                    </ol>
+                    <p data-i18n="security_pqc.trust.tofu" data-i18n-html>With none of them, the first handshake trusts the key the server presents, over a TLS connection the agent has already verified, pins it, and logs its SHA-256 fingerprint as a warning. This is trust on first use: an attacker who can forge classical certificates at that exact moment could get their own key pinned. To close that gap, compare the logged fingerprint with the one shown on <strong>Settings -&gt; Configuration</strong>, in the <em>Post-quantum agent channel</em> card, or better, put it in the agent's configuration before the agent first connects:</p>
+                    <div class="code-block">
+                        <pre><code>security:
+  server_pq_key_sha256: "the fingerprint from Settings -&gt; Configuration"</code></pre>
+                    </div>
+                </section>
+
+                <section class="docs-section">
+                    <h2 data-i18n="security_pqc.downgrade.title" data-i18n-html>Downgrade Protection</h2>
+                    <p data-i18n="security_pqc.downgrade.p1" data-i18n-html>A middleman who cannot break the channel would try to make the agent skip it. Once an agent has a key in its configuration or has opened the channel once, it refuses to connect when:</p>
+                    <ul>
+                        <li data-i18n="security_pqc.downgrade.offer" data-i18n-html>the server no longer offers the channel;</li>
+                        <li data-i18n="security_pqc.downgrade.key" data-i18n-html>the server hello is signed by any other key;</li>
+                        <li data-i18n="security_pqc.downgrade.plain" data-i18n-html>any message after the handshake is not encrypted under the channel's keys.</li>
+                    </ul>
+                    <p data-i18n="security_pqc.downgrade.p2" data-i18n-html>Such an agent also never falls back to HTTP polling, which does not carry the channel. It keeps retrying the WebSocket, and each refusal is logged with the reason and with what to do if the change is genuine. Refused connections are closed with WebSocket close code 4430. Examples from the agent log:</p>
+                    <div class="code-block">
+                        <pre><code>The post-quantum channel could not be established: the server signed with a post-quantum key this agent has not pinned (pinned a12c26d92cee45d9..., offered 6f36e5fb82be0715...)
+This agent has used the post-quantum channel with this server before, and the server did not offer it now. That is what a middleman would do; not connecting.
+A message on the post-quantum channel failed authentication (unencrypted frame on the post-quantum channel); closing the connection</code></pre>
+                    </div>
+                </section>
+
+                <section class="docs-section">
+                    <h2 data-i18n="security_pqc.require.title" data-i18n-html>Requiring the Channel</h2>
+                    <p data-i18n="security_pqc.require.p1" data-i18n-html>The <em>Post-quantum agent channel</em> card on <strong>Settings -&gt; Configuration</strong> shows the server's key fingerprint, how many hosts seen in the last 7 days connect with the channel, without it or not yet known, and lists the hosts without it with the reason.</p>
+                    <ul>
+                        <li data-i18n="security_pqc.require.switch" data-i18n-html><strong>Refuse agents without the channel</strong> makes the server close any new agent connection that does not open the channel. Agents already connected without it are refused the next time they reconnect.</li>
+                        <li data-i18n="security_pqc.require.guards" data-i18n-html><strong>Guard rails.</strong> The setting is refused when the server cannot run the channel, and until at least one host has connected through it. While some hosts are without it, you are told how many and asked to confirm, because once refused they look merely down. Only an administrator can change it, and turning it off accepts those agents again.</li>
+                        <li data-i18n="security_pqc.require.both" data-i18n-html><strong>Use it with Refuse classical connections.</strong> That setting makes the TLS key exchange post-quantum; this one adds post-quantum authentication and end-to-end encryption inside it. Together they leave no classical-only path to an agent.</li>
+                        <li data-i18n="security_pqc.require.truth" data-i18n-html><strong>The server's own record.</strong> Whether a host uses the channel is recorded by the server from the handshake it ran itself, never taken from anything the agent reports.</li>
+                    </ul>
+                </section>
+
+                <section class="docs-section">
+                    <h2 data-i18n="security_pqc.platforms.title" data-i18n-html>Platform Support</h2>
+                    <p data-i18n="security_pqc.platforms.p1" data-i18n-html>The channel needs ML-KEM and ML-DSA in the cryptography library that the agent's (and the server's) Python uses, which means the <code>cryptography</code> package on OpenSSL 3.5 or later.</p>
+                    <table class="config-table">
+                        <thead><tr><th data-i18n="security_pqc.platforms.th_what" data-i18n-html>Where</th><th data-i18n="security_pqc.platforms.th_detail" data-i18n-html>Details</th></tr></thead>
+                        <tbody>
+                            <tr><td data-i18n="security_pqc.platforms.yes_label" data-i18n-html>Has the channel</td><td data-i18n="security_pqc.platforms.yes_detail" data-i18n-html>Agents and servers installed from SysManage's packages on Linux, macOS and Windows, and the snap and the flatpak. Their Python environment carries a <code>cryptography</code> build with OpenSSL 3.5. SysManage's FreeBSD 14 and NetBSD 10 packages bring their own Python with OpenSSL 3.5 too, so they are expected to have it; that has not been tested on those systems yet.</td></tr>
+                            <tr><td data-i18n="security_pqc.platforms.no_label" data-i18n-html>Connects without it, for now</td><td data-i18n="security_pqc.platforms.no_detail" data-i18n-html>FreeBSD and NetBSD agents built from ports or pkgsrc, whose <code>cryptography</code> uses the base system's OpenSSL 3.0, and OpenBSD agents, whose <code>cryptography</code> uses LibreSSL, which does not offer ML-KEM or ML-DSA to it (checked on OpenBSD 8.0 with LibreSSL 4.4). These agents log that the server offers the channel and that their library cannot use it, and they connect as before. They are refused only when the channel is required.</td></tr>
+                            <tr><td data-i18n="security_pqc.platforms.planned_label" data-i18n-html>Planned</td><td data-i18n="security_pqc.platforms.planned_detail" data-i18n-html>A portable ML-KEM and ML-DSA implementation built into the agent, so that every supported operating system has the channel, OpenBSD included, whatever its system libraries offer.</td></tr>
+                        </tbody>
+                    </table>
+                    <p data-i18n="security_pqc.platforms.fips" data-i18n-html><strong>FIPS hosts.</strong> The channel runs inside the TLS connection and adds to it; the TLS connection itself still uses the system's validated modules.</p>
+                </section>
+
+                <section class="docs-section">
+                    <h2 data-i18n="security_pqc.recovery.title" data-i18n-html>Keys, Backups and Recovery</h2>
+                    <p data-i18n="security_pqc.recovery.p1" data-i18n-html>The server signs the channel with the same ML-DSA-87 key that signs its identity statement: <code>server-identity-mldsa.key</code> in the certificates directory, which the server backup already includes. Restoring a server from its backup keeps every agent connected.</p>
+                    <p data-i18n="security_pqc.recovery.p2" data-i18n-html>If that key is lost, or a server is rebuilt without its backup, agents that pinned the old key refuse the new one, by design. On each agent, run the pin reset from the agent's install directory, remove or update <code>security.server_pq_key_sha256</code> if you set it, and restart the agent. It then pins the new key on its next connection.</p>
+                    <div class="code-block">
+                        <pre><code>.venv/bin/python -m src.security.pin_reset</code></pre>
+                    </div>
+                </section>
+
+                <section class="docs-section">
+                    <h2 data-i18n="security_pqc.verify.title" data-i18n-html>Checking It Yourself</h2>
+                    <p data-i18n="security_pqc.verify.p1" data-i18n-html>Each side logs the channel when it opens. On the agent:</p>
+                    <div class="code-block">
+                        <pre><code>Post-quantum channel open (X25519MLKEM768-MLDSA87-AES256GCM-HKDFSHA384); server key a12c26d92cee45d9...</code></pre>
+                    </div>
+                    <p data-i18n="security_pqc.verify.p2" data-i18n-html>The server logs <em>Post-quantum channel open</em> with the connection, and the Settings card counts the hosts. Anything between the agent and the server, such as a packet capture or a proxy log, shows four handshake messages followed only by frames of the form <code>{"smpq_data": "..."}</code>.</p>
+                    <p data-i18n="security_pqc.verify.p3" data-i18n-html><strong>How SysManage tests it.</strong> Besides unit tests of every refusal, the channel is tested with a real server, real agents and a middleman program in the agent's path that sees everything TLS would have protected:</p>
+                    <ul>
+                        <li data-i18n="security_pqc.verify.watch" data-i18n-html>Without the channel, the middleman reads every message. With it, it sees only the handshake and encrypted frames, while the server stores the agent's full inventory.</li>
+                        <li data-i18n="security_pqc.verify.inject" data-i18n-html>A forged shell command injected by the middleman is refused: the agent closes the connection and runs nothing.</li>
+                        <li data-i18n="security_pqc.verify.impersonate" data-i18n-html>A middleman answering with its own ML-DSA key is refused, and so is one that hides the server's offer of the channel.</li>
+                        <li data-i18n="security_pqc.verify.recover" data-i18n-html>Once the middleman leaves, the agent reconnects through the channel on its own, without ever falling back to HTTP polling.</li>
+                        <li data-i18n="security_pqc.verify.platforms" data-i18n-html>A Linux agent on another machine opens the channel and pins the same key, and a FreeBSD agent whose library has no ML-KEM connects without it and says why.</li>
+                    </ul>
+                </section>
+
+                <section class="next-steps">
+                    <h2 data-i18n="security_pqc.next.title" data-i18n-html>Related Pages</h2>
+                    <ul>
+                        <li data-i18n="security_pqc.next.guide" data-i18n-html><a href="post-quantum.html">Planning the Move to Post-Quantum Cryptography</a>: post-quantum key exchange, signatures, backups and the step-by-step plan.</li>
+                        <li data-i18n="security_pqc.next.tls" data-i18n-html><a href="mtls.html">Agent Certificates and TLS</a>: how agent traffic is encrypted and how an agent pins its server.</li>
+                        <li data-i18n="security_pqc.next.identity" data-i18n-html><a href="agent-identity.html">Agent Identity</a>: how a host proves who it is.</li>
+                    </ul>
+                </section>
+            </div>
+        </div>
+    </main>
+
+    <!-- Footer injected automatically by components.js -->
+    <script src="/assets/js/components.js"></script>
+    <script src="/assets/js/i18n.js"></script>
+    <script src="/assets/js/main.js"></script>
+    <script src="/assets/js/navbar.js"></script>
+</body>
+</html>
