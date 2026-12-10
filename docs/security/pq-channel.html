@@ -42,6 +42,7 @@
                         <li data-i18n="security_pqc.protects.integrity" data-i18n-html><strong>Every message, in order.</strong> Each message carries an authentication tag and an implicit sequence number. A message that is altered, replayed, reordered or injected fails authentication, and the agent closes the connection without acting on it.</li>
                         <li data-i18n="security_pqc.protects.hybrid" data-i18n-html><strong>Hybrid.</strong> The keys come from ML-KEM-768 and X25519 together, so the channel stays secret as long as either of the two holds.</li>
                         <li data-i18n="security_pqc.protects.forward" data-i18n-html><strong>Forward secrecy.</strong> Both sides use fresh key pairs for every connection. Recording a connection and stealing the server's ML-DSA key later still does not decrypt it.</li>
+                        <li data-i18n="security_pqc.protects.polling" data-i18n-html><strong>Polls and secrets.</strong> Where a network refuses the WebSocket, the agent's HTTP polls travel inside a post-quantum seal instead, and so do the requests that fetch a backup run's keys and cloud credentials (see Polling and Secrets in the Seal).</li>
                     </ul>
                 </section>
 
@@ -49,10 +50,9 @@
                     <h2 data-i18n="security_pqc.limits.title" data-i18n-html>What It Does Not Protect Yet</h2>
                     <ul>
                         <li data-i18n="security_pqc.limits.agent" data-i18n-html><strong>The agent's identity.</strong> The server still recognizes the agent by its connection token, which travels inside TLS. Someone who broke classical TLS could read that token and connect to the server as the agent, to report false inventory. They still could not read or send anything on the agent's real connection, and could not get a command run on the host. Post-quantum signatures from each agent are planned together with signed commands.</li>
-                        <li data-i18n="security_pqc.limits.polling" data-i18n-html><strong>HTTP polling.</strong> Where a network refuses WebSocket connections, agents can fall back to HTTP polling, which does not carry the channel yet. An agent that has used the channel does not fall back (see Downgrade Protection).</li>
                         <li data-i18n="security_pqc.limits.rest" data-i18n-html><strong>Other agent requests.</strong> Registration, certificate requests and downloads are ordinary HTTPS requests, protected by TLS alone.</li>
                         <li data-i18n="security_pqc.limits.browser" data-i18n-html><strong>The web interface.</strong> Browsers cannot take part in the channel; they rely on TLS, whose key exchange is post-quantum but whose authentication is not.</li>
-                        <li data-i18n="security_pqc.limits.first" data-i18n-html><strong>First contact, unless you configure the key.</strong> See Which Key the Agent Trusts.</li>
+                        <li data-i18n="security_pqc.limits.first" data-i18n-html><strong>First contact, unless you configure the key or enroll with a token that carries it.</strong> See Which Key the Agent Trusts.</li>
                     </ul>
                 </section>
 
@@ -74,6 +74,7 @@
                     <p data-i18n="security_pqc.trust.intro" data-i18n-html>The agent uses the first of these that exists:</p>
                     <ol>
                         <li data-i18n="security_pqc.trust.config" data-i18n-html><strong>A key in the agent's configuration</strong>, <code>security.server_pq_key_sha256</code>. You copy it from the server ahead of time, so even the first connection trusts nothing classical.</li>
+                        <li data-i18n="security_pqc.trust.token" data-i18n-html><strong>The key in the agent's enrollment token</strong>, <code>security.enrollment_token</code>. On a multi-tenant server that has its ML-DSA key, every enrollment token it issues has the form <code>&lt;secret&gt;.pq1.&lt;fingerprint&gt;</code>, where the fingerprint is the key's SHA-256 as 64 hexadecimal characters. The token reaches the agent outside the network too, so an agent enrolled with one trusts that key from its very first connection and refuses any other: a middleman with a forged classical certificate cannot substitute its own key at first contact.</li>
                         <li data-i18n="security_pqc.trust.identity" data-i18n-html><strong>The key pinned from the server's signed identity statement</strong>, which agents already pin when the server issues them a certificate (see Signatures in <a href="post-quantum.html">the planning guide</a>).</li>
                         <li data-i18n="security_pqc.trust.channel" data-i18n-html><strong>The key pinned the first time the channel opened</strong>, stored in <code>server_pq_channel.json</code> in the agent's configuration directory.</li>
                     </ol>
@@ -82,21 +83,44 @@
                         <pre><code>security:
   server_pq_key_sha256: "the fingerprint from Settings -&gt; Configuration"</code></pre>
                     </div>
+                    <p data-i18n="security_pqc.trust.token_compat" data-i18n-html><strong>Older tokens and agents keep working.</strong> The server accepts a token with or without the fingerprint, and an agent from before this change ignores it. To move an agent that was enrolled with a fingerprint to a replaced server whose key changed, give it a new enrollment token from that server, or set the new key in <code>security.server_pq_key_sha256</code>.</p>
                 </section>
 
                 <section class="docs-section">
                     <h2 data-i18n="security_pqc.downgrade.title" data-i18n-html>Downgrade Protection</h2>
-                    <p data-i18n="security_pqc.downgrade.p1" data-i18n-html>A middleman who cannot break the channel would try to make the agent skip it. Once an agent has a key in its configuration or has opened the channel once, it refuses to connect when:</p>
+                    <p data-i18n="security_pqc.downgrade.p1" data-i18n-html>A middleman who cannot break the channel would try to make the agent skip it. Once an agent has a key in its configuration or its enrollment token, or has opened the channel once, it refuses to connect when:</p>
                     <ul>
                         <li data-i18n="security_pqc.downgrade.offer" data-i18n-html>the server no longer offers the channel;</li>
                         <li data-i18n="security_pqc.downgrade.key" data-i18n-html>the server hello is signed by any other key;</li>
                         <li data-i18n="security_pqc.downgrade.plain" data-i18n-html>any message after the handshake is not encrypted under the channel's keys.</li>
                     </ul>
-                    <p data-i18n="security_pqc.downgrade.p2" data-i18n-html>Such an agent also never falls back to HTTP polling, which does not carry the channel. It keeps retrying the WebSocket, and each refusal is logged with the reason and with what to do if the change is genuine. Refused connections are closed with WebSocket close code 4430. Examples from the agent log:</p>
+                    <p data-i18n="security_pqc.downgrade.p2" data-i18n-html>Such an agent never polls in the clear either: where its network refuses the WebSocket, it polls only inside the post-quantum seal, and not at all where the server cannot seal (see Polling and Secrets in the Seal). Each refusal is logged with the reason and with what to do if the change is genuine. Refused WebSocket connections are closed with close code 4430. Examples from the agent log:</p>
                     <div class="code-block">
                         <pre><code>The post-quantum channel could not be established: the server signed with a post-quantum key this agent has not pinned (pinned a12c26d92cee45d9..., offered 6f36e5fb82be0715...)
 This agent has used the post-quantum channel with this server before, and the server did not offer it now. That is what a middleman would do; not connecting.
-A message on the post-quantum channel failed authentication (unencrypted frame on the post-quantum channel); closing the connection</code></pre>
+A message on the post-quantum channel failed authentication (unencrypted frame on the post-quantum channel); closing the connection
+Not polling: the post-quantum channel is required and this server cannot seal polls (upgrade the server)</code></pre>
+                    </div>
+                </section>
+
+                <section class="docs-section" id="seal">
+                    <h2 data-i18n="security_pqc.seal.title" data-i18n-html>Polling and Secrets in the Seal</h2>
+                    <p data-i18n="security_pqc.seal.p1" data-i18n-html>Where a network refuses the WebSocket, the agent falls back to HTTP polling (see <a href="../agent/configuration.html">Agent Configuration</a>). The channel's handshake takes several messages on one connection, and any of the server's workers may answer the next poll, so polling uses a seal instead: each poll is one sealed request and one sealed response, and the only thing the workers share is a key file.</p>
+                    <ul>
+                        <li data-i18n="security_pqc.seal.key" data-i18n-html><strong>The poll key.</strong> The server publishes an ML-KEM-768 key and an X25519 key at <code>GET /api/agent/pq-poll-key</code>, in a document signed with its ML-DSA-87 key, the same key the channel uses. The agent checks the signature against the key it trusts (see Which Key the Agent Trusts) before it uses the poll key. An agent that trusts no key yet pins the signer, as it does the first time the channel opens.</li>
+                        <li data-i18n="security_pqc.seal.request" data-i18n-html><strong>Each poll.</strong> The agent encapsulates a secret to the ML-KEM key, adds a fresh X25519 exchange, and derives two AES-256 keys, one per direction, with HKDF-SHA-384 from both secrets. It sends the poll to <code>POST /api/agent/poll-sealed</code> with its connection token and host token inside the seal, so no credential crosses the network in the clear. Only the holder of the poll key can read the request or write an answer the agent accepts.</li>
+                        <li data-i18n="security_pqc.seal.time" data-i18n-html><strong>Replays.</strong> Each request carries the time it was sealed, bound into its keys, and the server refuses one more than five minutes away from its own clock, so the agent's clock has to be within five minutes of the server's. Within that window, a replayed poll only repeats messages the server has already received, and the replayer cannot read the answer.</li>
+                        <li data-i18n="security_pqc.seal.rotation" data-i18n-html><strong>A new key every day.</strong> A poll key lives for 24 hours. The server makes the next one two hours before the current one expires, and deletes each key once it has expired. Polls recorded on a given day can no longer be opened once that day's key is gone, even by someone who takes over the server later: forward secrecy per day rather than per connection, the price of needing no session shared between workers. The keys are kept in <code>server-poll-keys.json</code> in the certificates directory; a server that loses the file makes a new key, and agents fetch it on their next poll.</li>
+                        <li data-i18n="security_pqc.seal.secrets" data-i18n-html><strong>Secrets.</strong> The agent requests that return secrets travel sealed in the same way, through <code>POST /api/agent/sealed</code>, whether the agent polls or uses the WebSocket: the keys a backup run needs to read an encrypted repository, the passwords and two-factor codes for cloud backups, and the cloud credentials for the off-site copy. The server runs the same handler a plain request reaches, and accepts only those requests there.</li>
+                    </ul>
+                    <p data-i18n="security_pqc.seal.insist" data-i18n-html>An agent that insists on the channel (see Downgrade Protection) never polls or fetches a secret in the clear. Where the server cannot seal, which means a server too old to publish a poll key, the agent refuses and says so instead of falling back. Upgrade the server before such agents (see <a href="../deployment/upgrade.html">Upgrading and Rolling Back</a>):</p>
+                    <div class="code-block">
+                        <pre><code>Not polling: the post-quantum channel is required and this server cannot seal polls (upgrade the server)</code></pre>
+                    </div>
+                    <p data-i18n="security_pqc.seal.plain" data-i18n-html>An agent that does not insist on the channel makes the plain request where the server cannot seal, as before.</p>
+                    <p data-i18n="security_pqc.seal.log" data-i18n-html>The agent logs a sealed poll the way it logs the channel, with <code>polling</code> after the implementation:</p>
+                    <div class="code-block">
+                        <pre><code>Post-quantum channel open (X25519MLKEM768-MLDSA87-AES256GCM-HKDFSHA384, cryptography, polling); server key a12c26d92cee45d9...</code></pre>
                     </div>
                 </section>
 
@@ -105,30 +129,36 @@ A message on the post-quantum channel failed authentication (unencrypted frame o
                     <p data-i18n="security_pqc.require.p1" data-i18n-html>The <em>Post-quantum agent channel</em> card on <strong>Settings -&gt; Configuration</strong> shows the server's key fingerprint, how many hosts seen in the last 7 days connect with the channel, without it or not yet known, and lists the hosts without it with the reason.</p>
                     <ul>
                         <li data-i18n="security_pqc.require.switch" data-i18n-html><strong>Refuse agents without the channel</strong> makes the server close any new agent connection that does not open the channel. Agents already connected without it are refused the next time they reconnect.</li>
+                        <li data-i18n="security_pqc.require.plain" data-i18n-html><strong>No way round it over plain HTTPS.</strong> With the setting on, the server also answers a plain (unsealed) poll, and a plain request for a backup key or a cloud credential, with HTTP 426 and the code <code>pq_channel_required</code>. Current agents seal those requests; older agents have to be upgraded.</li>
                         <li data-i18n="security_pqc.require.guards" data-i18n-html><strong>Guard rails.</strong> The setting is refused when the server cannot run the channel, and until at least one host has connected through it. While some hosts are without it, you are told how many and asked to confirm, because once refused they look merely down. Only an administrator can change it, and turning it off accepts those agents again.</li>
                         <li data-i18n="security_pqc.require.both" data-i18n-html><strong>Use it with Refuse classical connections.</strong> That setting makes the TLS key exchange post-quantum; this one adds post-quantum authentication and end-to-end encryption inside it. Together they leave no classical-only path to an agent.</li>
                         <li data-i18n="security_pqc.require.truth" data-i18n-html><strong>The server's own record.</strong> Whether a host uses the channel is recorded by the server from the handshake it ran itself, never taken from anything the agent reports.</li>
                     </ul>
                 </section>
 
-                <section class="docs-section">
+                <section class="docs-section" id="platforms">
                     <h2 data-i18n="security_pqc.platforms.title" data-i18n-html>Platform Support</h2>
-                    <p data-i18n="security_pqc.platforms.p1" data-i18n-html>The channel needs ML-KEM and ML-DSA in the cryptography library that the agent's (and the server's) Python uses, which means the <code>cryptography</code> package on OpenSSL 3.5 or later.</p>
+                    <p data-i18n="security_pqc.platforms.p1" data-i18n-html>The channel and the seal need ML-KEM and ML-DSA. The agent and the server use the ones in the <code>cryptography</code> package where the OpenSSL beneath it is 3.5 or later. Where it is not, they use a small C module that their package builds from mlkem-native and mldsa-native, from the PQ Code Package. It is plain C without assembly, takes every random byte from the operating system, and is checked when the package is built, so a package never ships a module that does not work.</p>
                     <table class="config-table">
                         <thead><tr><th data-i18n="security_pqc.platforms.th_what" data-i18n-html>Where</th><th data-i18n="security_pqc.platforms.th_detail" data-i18n-html>Details</th></tr></thead>
                         <tbody>
-                            <tr><td data-i18n="security_pqc.platforms.yes_label" data-i18n-html>Has the channel</td><td data-i18n="security_pqc.platforms.yes_detail" data-i18n-html>Agents and servers installed from SysManage's packages on Linux, macOS and Windows, and the snap and the flatpak. Their Python environment carries a <code>cryptography</code> build with OpenSSL 3.5. SysManage's FreeBSD 14 and NetBSD 10 packages bring their own Python with OpenSSL 3.5 too, so they are expected to have it; that has not been tested on those systems yet.</td></tr>
-                            <tr><td data-i18n="security_pqc.platforms.no_label" data-i18n-html>Connects without it, for now</td><td data-i18n="security_pqc.platforms.no_detail" data-i18n-html>FreeBSD and NetBSD agents built from ports or pkgsrc, whose <code>cryptography</code> uses the base system's OpenSSL 3.0, and OpenBSD agents, whose <code>cryptography</code> uses LibreSSL, which does not offer ML-KEM or ML-DSA to it (checked on OpenBSD 8.0 with LibreSSL 4.4). These agents log that the server offers the channel and that their library cannot use it, and they connect as before. They are refused only when the channel is required.</td></tr>
-                            <tr><td data-i18n="security_pqc.platforms.planned_label" data-i18n-html>Planned</td><td data-i18n="security_pqc.platforms.planned_detail" data-i18n-html>A portable ML-KEM and ML-DSA implementation built into the agent, so that every supported operating system has the channel, OpenBSD included, whatever its system libraries offer.</td></tr>
+                            <tr><td data-i18n="security_pqc.platforms.yes_label" data-i18n-html>With OpenSSL 3.5</td><td data-i18n="security_pqc.platforms.yes_detail" data-i18n-html>Agents and servers installed from SysManage's packages on Linux, macOS and Windows, and the snap and the flatpak. Their Python environment carries a <code>cryptography</code> build with OpenSSL 3.5. SysManage's FreeBSD 14 and NetBSD 10 packages bring their own Python with OpenSSL 3.5 too, so they are expected to have it; that has not been tested on those systems yet.</td></tr>
+                            <tr><td data-i18n="security_pqc.platforms.no_label" data-i18n-html>With the bundled C module</td><td data-i18n="security_pqc.platforms.no_detail" data-i18n-html>OpenBSD agents and servers, whose <code>cryptography</code> uses LibreSSL, which does not offer ML-KEM or ML-DSA to it (checked on OpenBSD 8.0 with LibreSSL 4.4), and FreeBSD and NetBSD agents and servers built from ports or pkgsrc, whose <code>cryptography</code> uses the base system's OpenSSL 3.0. Their packages build the C module, so they open the channel like any other agent. The module's results are checked against OpenSSL's implementation; it has not yet been tested on the BSD systems themselves.</td></tr>
                         </tbody>
                     </table>
+                    <p data-i18n="security_pqc.platforms.which" data-i18n-html>The line logged when the channel opens names the implementation in use: <code>cryptography</code>, or <code>native</code> for the C module.</p>
+                    <div class="code-block">
+                        <pre><code>Post-quantum channel open (X25519MLKEM768-MLDSA87-AES256GCM-HKDFSHA384, cryptography); server key a12c26d92cee45d9...
+Post-quantum channel open (X25519MLKEM768-MLDSA87-AES256GCM-HKDFSHA384, native); server key a12c26d92cee45d9...</code></pre>
+                    </div>
+                    <p data-i18n="security_pqc.platforms.none" data-i18n-html>An agent or server with neither, such as a source checkout on one of these systems where the module was never built, runs without the channel as before: the server does not offer it, and the agent says in its log that its library cannot use it. Such an agent is refused only when the channel is required.</p>
                     <p data-i18n="security_pqc.platforms.fips" data-i18n-html><strong>FIPS hosts.</strong> The channel runs inside the TLS connection and adds to it; the TLS connection itself still uses the system's validated modules.</p>
                 </section>
 
                 <section class="docs-section">
                     <h2 data-i18n="security_pqc.recovery.title" data-i18n-html>Keys, Backups and Recovery</h2>
                     <p data-i18n="security_pqc.recovery.p1" data-i18n-html>The server signs the channel with the same ML-DSA-87 key that signs its identity statement: <code>server-identity-mldsa.key</code> in the certificates directory, which the server backup already includes. Restoring a server from its backup keeps every agent connected.</p>
-                    <p data-i18n="security_pqc.recovery.p2" data-i18n-html>If that key is lost, or a server is rebuilt without its backup, agents that pinned the old key refuse the new one, by design. On each agent, run the pin reset from the agent's install directory, remove or update <code>security.server_pq_key_sha256</code> if you set it, and restart the agent. It then pins the new key on its next connection.</p>
+                    <p data-i18n="security_pqc.recovery.p2" data-i18n-html>If that key is lost, or a server is rebuilt without its backup, agents that pinned the old key refuse the new one, by design. On each agent, run the pin reset from the agent's install directory, remove or update <code>security.server_pq_key_sha256</code> if you set it, give the agent a new enrollment token from the server if its token carries the old key, and restart the agent. It then pins the new key on its next connection.</p>
                     <div class="code-block">
                         <pre><code>.venv/bin/python -m src.security.pin_reset</code></pre>
                     </div>
@@ -138,7 +168,7 @@ A message on the post-quantum channel failed authentication (unencrypted frame o
                     <h2 data-i18n="security_pqc.verify.title" data-i18n-html>Checking It Yourself</h2>
                     <p data-i18n="security_pqc.verify.p1" data-i18n-html>Each side logs the channel when it opens. On the agent:</p>
                     <div class="code-block">
-                        <pre><code>Post-quantum channel open (X25519MLKEM768-MLDSA87-AES256GCM-HKDFSHA384); server key a12c26d92cee45d9...</code></pre>
+                        <pre><code>Post-quantum channel open (X25519MLKEM768-MLDSA87-AES256GCM-HKDFSHA384, cryptography); server key a12c26d92cee45d9...</code></pre>
                     </div>
                     <p data-i18n="security_pqc.verify.p2" data-i18n-html>The server logs <em>Post-quantum channel open</em> with the connection, and the Settings card counts the hosts. Anything between the agent and the server, such as a packet capture or a proxy log, shows four handshake messages followed only by frames of the form <code>{"smpq_data": "..."}</code>.</p>
                     <p data-i18n="security_pqc.verify.p3" data-i18n-html><strong>How SysManage tests it.</strong> Besides unit tests of every refusal, the channel is tested with a real server, real agents and a middleman program in the agent's path that sees everything TLS would have protected:</p>

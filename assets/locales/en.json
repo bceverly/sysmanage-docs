@@ -2827,7 +2827,12 @@
         "move_install": "<strong>Install and start the proxy.</strong> If the target card warns that restate-proxy is not installed on the storage host, click <strong>Install restate-proxy</strong>. The proxy starts once the storage host has its certificate, and the card then shows <strong>Certificate from the SysManage CA, valid until</strong> a date.",
         "move_p1": "A target moves to the proxy in place: the repositories stay where they are on the storage host and keep every snapshot. Only the way hosts reach them changes.",
         "move_switch": "<strong>Switch the target.</strong> On the Backups page, click <strong>Change how hosts reach storage</strong> on the target card, choose <strong>restate-proxy (HTTPS to the storage host)</strong> under <strong>Reach the storage through</strong>, give the <strong>Proxy address hosts reach</strong> and the <strong>Port</strong>, and save. This needs the Manage Backups permission and is audited. SysManage sends new job files to every host of the target and to the storage host, which writes a grant for each host while each host makes its own token.",
-        "move_verify": "<strong>Check every host.</strong> Clear any warning from the storage check or from a host's reach check, as <a href=\"#audit\">What the storage check says about the proxy</a> describes. A host whose restate is older than 3.2.0.0 keeps backing up over NFS until its restate is upgraded."
+        "move_verify": "<strong>Check every host.</strong> Clear any warning from the storage check or from a host's reach check, as <a href=\"#audit\">What the storage check says about the proxy</a> describes. A host whose restate is older than 3.2.0.0 keeps backing up over NFS until its restate is upgraded.",
+        "h_pq": "Post-quantum key exchange to the proxy",
+        "pq_p1": "restate-proxy follows the <strong>Refuse classical connections</strong> setting, in the post-quantum card on <strong>Settings -&gt; Configuration</strong> (see <a href=\"../security/post-quantum.html\">Planning the Move to Post-Quantum Cryptography</a>). While it is on, SysManage writes <code>post_quantum_tls = require</code> to <code>/etc/restate/proxy.conf</code> on every storage host whose restate-proxy supports the setting, and <code>post_quantum_tls = prefer</code> while it is off. The proxy reads the file again within seconds of a change, so nothing is restarted.",
+        "pq_p2": "The storage host needs restate 5.3.0.0 or later and a current agent. A storage host with an older restate-proxy is not sent the setting, and its proxy keeps working as before.",
+        "pq_p3": "<strong>Hosts that would be cut off.</strong> On each host, a restate older than 5.3.0.0 reaches the proxy through <code>curl</code>, which on several systems offers no post-quantum key exchange. So the post-quantum card lists every host whose backup target uses restate-proxy and whose restate is older than 5.3.0.0 or has not reported its version, and the confirmation before you turn the setting on counts them. While classical connections are refused, their backups stop until restate is upgraded on them.",
+        "need_pq": "restate 5.3.0.0 or later on the storage host and on each host, to keep backing up through the proxy while classical connections are refused (see <a href=\"#post-quantum\">Post-quantum key exchange to the proxy</a>)."
       },
       "packages": {
         "cleanup": {
@@ -3227,7 +3232,8 @@
         "h_discovery": "Server discovery",
         "discovery_p1": "The server also runs a UDP discovery beacon on port 31337 that agents can query to find it. It is bound to <code>127.0.0.1</code> unless <code>discovery.bind_address</code> in <code>sysmanage.yaml</code> says otherwise, so by default it is not reachable from the network.",
         "h_scale": "One server",
-        "scale_p1": "All of this runs on one server machine, optionally with several worker processes that coordinate through PostgreSQL. There is no message bus or load balancer between them; high availability is planned. Measured limits are in <a href=\"performance-and-scale.html\">Performance and Scale</a>, and the whole picture is in <a href=\"system-architecture.html\">System Architecture</a>."
+        "scale_p1": "All of this runs on one server machine, optionally with several worker processes that coordinate through PostgreSQL. There is no message bus or load balancer between them; high availability is planned. Measured limits are in <a href=\"performance-and-scale.html\">Performance and Scale</a>, and the whole picture is in <a href=\"system-architecture.html\">System Architecture</a>.",
+        "poll_sealed": "Where the server can seal them, polls go to <code>POST /api/agent/poll-sealed</code> inside a post-quantum seal instead. See <a href=\"../security/pq-channel.html#seal\">The Post-Quantum Agent Channel</a>."
       },
       "moved": {
         "title": "Page moved",
@@ -3817,7 +3823,8 @@
         "related_comm": "<a href=\"communication-protocols.html\">Communication Protocols</a> -- an overview of every channel.",
         "related_flow": "<a href=\"message-flow.html\">Message Flow</a> -- queues, retries and synchronization.",
         "related_rest": "<a href=\"rest-api-design.html\">REST API Design</a> -- the API the web interface and automation use.",
-        "related_identity": "<a href=\"../security/agent-identity.html\">Agent Identity</a> -- host tokens and how a host proves itself."
+        "related_identity": "<a href=\"../security/agent-identity.html\">Agent Identity</a> -- host tokens and how a host proves itself.",
+        "fallback_sealed": "Where the server can seal polls, the agent sends each one to <code>POST /api/agent/poll-sealed</code> instead, sealed to a post-quantum key that the server publishes and signs, with both tokens inside the seal rather than in headers. See <a href=\"../security/pq-channel.html#seal\">The Post-Quantum Agent Channel</a>."
       },
       "wsproto2": {
         "path_p2": "The agent verifies the server's certificate by default (<code>server.verify_ssl</code>), and a site behind a TLS-inspecting proxy names that proxy's CA in <code>server.ca_bundle</code> rather than turning verification off. The agent also checks the server's key against the identity it pinned when it enrolled. An approved agent presents its own client certificate in the TLS handshake: nginx asks for it on the agent paths, and the server checks that it names the same host as the host token, described below. Whether a certificate is required is set by the mutual TLS mode (see <a href=\"../security/mtls.html\">Agent Certificates and TLS</a>)."
@@ -5074,7 +5081,8 @@
           "body": "In a host's <strong>Backup</strong> tab, the <strong>Encryption</strong> panel has <strong>Encrypt this host's backups</strong>. SysManage makes an OpenPGP key pair for the host, keeps the secret key in OpenBAO and gives the host only the public key, so a host that is broken into cannot read its own backups. restate cannot encrypt an existing repository, so the next backup starts a new, encrypted repository; the backups taken so far stay where they are and can still be restored.",
           "restore": "To restore, browse or see what changed in an encrypted repository, the host's agent fetches the keys over HTTPS for that one job, keeps them only in memory-backed storage readable by root, and deletes them when the job ends. The keys never travel through the command queue or the database. The host needs a restate that can take a key for one job (<code>decrypt_with</code>); until it has one, SysManage says so instead of restoring.",
           "rsa": "Keys are RSA-3072. libgcrypt 1.12.0, which Ubuntu 26.04 ships, cannot reliably use an imported Curve25519 secret key (GnuPG bug T8094, fixed in 1.12.1), and restores depend on exactly that.",
-          "fig": "The Encryption panel on a host's Backup tab: the key, the earlier plain repository, the next rotation and the keys kept for restores, the break-glass escrow status with the guide to making a key, and snapshot signing."
+          "fig": "The Encryption panel on a host's Backup tab: the key, the earlier plain repository, the next rotation and the keys kept for restores, the break-glass escrow status with the guide to making a key, and snapshot signing.",
+          "sealed": "That request travels inside a post-quantum seal where the server can seal it, so even someone able to forge the server's TLS certificate cannot read the keys. See <a href=\"../security/pq-channel.html#seal\">The Post-Quantum Agent Channel</a>."
         },
         "rotate": {
           "title": "Key rotation",
@@ -18373,7 +18381,7 @@
       "where_fbsd_config": "<code>/etc/sysmanage.yaml</code>, <code>/usr/local/etc/sysmanage/</code> (including <code>config.yaml</code>), <code>/etc/sysmanage/</code>",
       "where_fbsd_tls": "<code>/usr/local/etc/sysmanage/tls/</code>, <code>/usr/local/etc/nginx/sysmanage-nginx.conf</code>",
       "where_fbsd_openbao": "<code>/var/lib/openbao/</code>, <code>/usr/local/etc/openbao/openbao.hcl</code>",
-      "where_fbsd_services": "<code>service sysmanage</code>, <code>service openbao</code> (unseals when it starts), <code>service nginx</code>",
+      "where_fbsd_services": "<code>service sysmanage</code>, <code>service sysmanage_openbao</code> (unseals when it starts), <code>service nginx</code>",
       "where_mac_platform": "macOS",
       "where_mac_config": "<code>/etc/sysmanage.yaml</code>, <code>/etc/sysmanage/</code>",
       "where_mac_tls": "<code>/usr/local/etc/sysmanage/tls/</code>, <code>etc/nginx/servers/sysmanage-nginx.conf</code> under the Homebrew prefix",
@@ -18502,7 +18510,7 @@
       "pkg_suse_does": "Restarts the server after the update (the openSUSE default, unless <code>DISABLE_RESTART_ON_UPDATE=yes</code> is set in <code>/etc/sysconfig/services</code>), without migrating.",
       "pkg_fbsd_platform": "FreeBSD",
       "pkg_fbsd_command": "Install the new <code>sysmanage-X.Y.Z.pkg</code> as in <a href=\"../server/installation.html\">Installation</a>",
-      "pkg_fbsd_does": "Removing the old version stops the server; the new one does not start it or migrate. Migrate with <code>cd /usr/local/lib/sysmanage &amp;&amp; doas -u sysmanage .venv/bin/python scripts/sysmanage_migrate.py</code>, then <code>service sysmanage start</code>.",
+      "pkg_fbsd_does": "Removing the old version stops the server; the new one does not start it or migrate. Migrate as root with <code>sysmanage-migrate</code>, then <code>service sysmanage start</code>. OpenBAO runs as the <code>sysmanage_openbao</code> service; the upgrade moves an older <code>openbao_enable</code> setting across by itself.",
       "pkg_mac_platform": "macOS",
       "pkg_mac_command": "<code>brew upgrade --cask bceverly/tap/sysmanage</code>",
       "pkg_mac_does": "Does not migrate or restart the server. Migrate with <code>cd /usr/local/lib/sysmanage &amp;&amp; sudo .venv/bin/python scripts/sysmanage_migrate.py</code>, then <code>sudo launchctl kickstart -k system/com.sysmanage.server</code>.",
@@ -18539,7 +18547,8 @@
       "related_checklist": "<a href=\"production-checklist.html\">Production Readiness Checklist</a>",
       "agents_flatpak": "<strong>Flatpak:</strong> the sandbox cannot update itself, so the agent's service runs <code>flatpak update</code> before every start, and <strong>Update Agent</strong> makes the agent exit so that systemd starts it again. An agent installed with Flatpak before agent 3.15.0.29 gets this by running <code>sysmanage-service-install.sh</code> again.",
       "agents_checkout": "An agent running from a source checkout refuses, because a package would not replace the code that is running. Update the checkout instead.",
-      "agents_mirror": "<strong>Air-gapped sites:</strong> point a host at your own copy of the agent repository, with the same <code>&lt;channel&gt;/latest.txt</code> and <code>&lt;channel&gt;/packages/&lt;version&gt;/</code> layout as <code>https://repo.sysmanage.org/agent</code>, by setting <code>repository_url</code> under <code>agent_upgrade</code> in that host's agent configuration file. Only that file can name a mirror. The server never can, so a compromised server cannot make an agent install a package from a place of its choosing."
+      "agents_mirror": "<strong>Air-gapped sites:</strong> point a host at your own copy of the agent repository, with the same <code>&lt;channel&gt;/latest.txt</code> and <code>&lt;channel&gt;/packages/&lt;version&gt;/</code> layout as <code>https://repo.sysmanage.org/agent</code>, by setting <code>repository_url</code> under <code>agent_upgrade</code> in that host's agent configuration file. Only that file can name a mirror. The server never can, so a compromised server cannot make an agent install a package from a place of its choosing.",
+      "agents_pq": "<strong>Agents that insist on the post-quantum channel need the server upgraded first.</strong> Such an agent has pinned the server's post-quantum key, and it polls and fetches backup keys and cloud credentials only inside the post-quantum seal. A server too old to seal leaves it without polling and without those secrets until the server is upgraded, and the agent logs <code>Not polling: the post-quantum channel is required and this server cannot seal polls (upgrade the server)</code>. See <a href=\"../security/pq-channel.html#seal\">The Post-Quantum Agent Channel</a>."
     },
     "runbooks": {
       "hub": {
@@ -25050,9 +25059,11 @@
       },
       "freebsd": {
         "intro": "Download <code>sysmanage-X.Y.Z.pkg</code> from the releases page and install it:",
-        "start": "After the steps under After Installing, start the services with <code>sysrc sysmanage_enable=YES nginx_enable=YES</code>, then <code>service openbao start</code>, <code>service sysmanage start</code> and <code>service nginx start</code>. The first start of OpenBAO initializes and unseals it.",
+        "start": "After the steps under After Installing, start the services with <code>sysrc sysmanage_enable=YES nginx_enable=YES</code>, then <code>service sysmanage_openbao start</code>, <code>service sysmanage start</code> and <code>service nginx start</code>. The first start of OpenBAO initializes and unseals it.",
         "intro_checksum": "FreeBSD 14 and 15 (amd64): download the package for your release, <code>sysmanage-X.Y.Z-freebsd14.pkg</code> or <code>sysmanage-X.Y.Z-freebsd15.pkg</code>, and its <code>.sha256</code> from the releases page. The package is not signed, so compare the checksum, then install it as root:",
-        "pkg_install": "Use <code>pkg install</code>, not <code>pkg add</code>: it fetches the package's dependencies from the FreeBSD repository. FreeBSD 14's package carries its own Python with OpenSSL 3.5, because FreeBSD 14's Python cannot negotiate post-quantum key exchange, and fetches nginx and the PostgreSQL client. FreeBSD 15's uses FreeBSD's own Python 3.12, which can, and fetches it with the server's Python modules, nginx and the PostgreSQL client. Either way nothing is compiled. The package also adds its configuration to <code>/usr/local/etc/nginx/nginx.conf</code> (the original is kept as <code>nginx.conf.before-sysmanage</code>) and puts <code>sysmanage-migrate</code> on the path. PostgreSQL itself is not a dependency, because the database may be on another host."
+        "pkg_install": "Use <code>pkg install</code>, not <code>pkg add</code>: it fetches the package's dependencies from the FreeBSD repository. FreeBSD 14's package carries its own Python with OpenSSL 3.5, because FreeBSD 14's Python cannot negotiate post-quantum key exchange, and fetches nginx and the PostgreSQL client. FreeBSD 15's uses FreeBSD's own Python 3.12, which can, and fetches it with the server's Python modules, nginx and the PostgreSQL client. Either way nothing is compiled. The package also adds its configuration to <code>/usr/local/etc/nginx/nginx.conf</code> (the original is kept as <code>nginx.conf.before-sysmanage</code>) and puts <code>sysmanage-migrate</code> on the path. PostgreSQL itself is not a dependency, because the database may be on another host.",
+        "openbao_name": "SysManage's OpenBAO service is <code>sysmanage_openbao</code>, turned on with <code>sysmanage_openbao_enable</code> in <code>rc.conf</code>, so it does not collide with FreeBSD's own <code>openbao</code> package. An upgrade from an older package turns on <code>sysmanage_openbao_enable</code> and removes the old <code>openbao_enable</code> by itself, leaving that one alone only when FreeBSD's own OpenBAO is configured on the host (<code>/usr/local/etc/openbao.hcl</code> exists).",
+        "upgrade": "<strong>Upgrading.</strong> Install the new package the same way. The upgrade stops the server and does not start it again, so finish it as root with <code>sysmanage-migrate</code>, then <code>service sysmanage start</code>."
       },
       "openbsd": {
         "intro": "A pre-built package is published for OpenBSD 7.9 and 8.0. It bundles the backend, the web interface and the Python dependencies, so it needs no compiler. Use <code>openbsd79</code> or <code>openbsd80</code> to match your release.",
@@ -27228,7 +27239,8 @@
       "recovery_retest": "Once it has fallen back it re-tests the WebSocket every 15 minutes, so fixing the proxy restores immediate delivery on its own, with no agent restart.",
       "title": "If your network refuses WebSockets",
       "shape_connect": "a CONNECT tunnel answered with",
-      "shape_upgrade": "answered with a plain 200 instead of a 101."
+      "shape_upgrade": "answered with a plain 200 instead of a 101.",
+      "behaviour_sealed": "Where the server can seal them, the polls go to <code>/api/agent/poll-sealed</code> instead, inside a post-quantum seal that also carries the agent's tokens. See <a href=\"../security/pq-channel.html#seal\">The Post-Quantum Agent Channel</a>."
     }
   },
   "server_quickstart": {
@@ -27706,7 +27718,8 @@
       "title": "After Installing",
       "config": {
         "title": "Step 1: Point the Agent at Your Server",
-        "body": "Edit the configuration file: <code>/etc/sysmanage-agent.yaml</code> on Linux, macOS and the BSDs, or <code>C:\\ProgramData\\SysManage\\sysmanage-agent.yaml</code> on Windows. Set <code>server.url</code> to your server. If the server uses multi-tenancy, add the enrollment token under the top-level <code>security</code> section, as below; a token anywhere else in the file is ignored, and the host registers without a tenant."
+        "body": "Edit the configuration file: <code>/etc/sysmanage-agent.yaml</code> on Linux, macOS and the BSDs, or <code>C:\\ProgramData\\SysManage\\sysmanage-agent.yaml</code> on Windows. Set <code>server.url</code> to your server. If the server uses multi-tenancy, add the enrollment token under the top-level <code>security</code> section, as below; a token anywhere else in the file is ignored, and the host registers without a tenant.",
+        "token_pq": "A token from a current server ends in <code>.pq1.</code> and 64 hexadecimal characters: the fingerprint of the server's post-quantum key. Paste the whole token. The agent then trusts only that key, from its first connection on. See <a href=\"../security/pq-channel.html\">The Post-Quantum Agent Channel</a>."
       },
       "start": {
         "title": "Step 2: Start or Restart the Agent",
@@ -28305,13 +28318,17 @@
     },
     "browsers": {
       "p1": "Current Chrome, Firefox and Edge negotiate <code>X25519MLKEM768</code>. Very old browsers, and some TLS-inspecting middleboxes such as proxies and firewalls that open TLS traffic, fail on the larger post-quantum handshake. If agents behind such a device stay <em>Classical</em> or cannot connect, exempt the SysManage server from inspection or upgrade the device.",
-      "title": "Browsers and Middleboxes"
+      "title": "Browsers and Middleboxes",
+      "page_p1": "<strong>A page for browsers that are too old.</strong> While <strong>Refuse classical connections</strong> is on, a browser whose TLS connection used classical key exchange does not reach SysManage. nginx redirects it (HTTP 302) to a static page that explains that the browser is too old, in the browser's preferred language when it is one of the 14 languages SysManage offers, and in English otherwise.",
+      "page_list": "The page lists the browsers that work: Google Chrome 131 or later, Microsoft Edge 131 or later, Mozilla Firefox 132 or later, and Apple Safari 26 or later (macOS, iOS and iPadOS 26).",
+      "page_scope": "Every other address is redirected too: the web interface, its files and <code>/api</code>. Agents on a classical connection still get HTTP 426 with the reason, as before. Connections that use post-quantum key exchange are not affected, and with the setting off nothing changes.",
+      "page_airgap": "<strong>Except the air-gap package trees.</strong> <code>/airgap-repo/</code> and <code>/airgap-tools/</code> are served over a classical connection even while the setting is on. They hold signed public packages and need no credentials, and package managers such as apt and dnf often cannot use post-quantum key exchange yet."
     },
     "card": {
       "description": "A planning guide for moving your installation to post-quantum key exchange before recorded traffic can be decrypted.",
       "inventory": "See which hosts are still on classical key exchange",
       "link": "Post-Quantum Planning Guide",
-      "refuse": "Refuse classical agent connections, with no manual steps",
+      "refuse": "Refuse classical connections, with no manual steps",
       "scope": "Platform readiness, backups, signatures and FIPS"
     },
     "checklist": {
@@ -28322,14 +28339,20 @@
       "refuse": "<strong>Turn on Refuse classical connections</strong> on <strong>Settings -&gt; Configuration</strong> once the banner says every host is post-quantum, from a browser that itself connects with post-quantum key exchange. Review any hosts left out before you confirm.",
       "server": "<strong>Give the server a post-quantum nginx.</strong> If <code>nginx -V</code> shows OpenSSL older than 3.5 or LibreSSL older than 4.3, or the server runs the RHEL 9 family, install the <code>sysmanage-nginx</code> package. Where there is none for the system, move the server to an operating system release that ships a current library.",
       "title": "Step-by-Step Checklist",
-      "channel": "<strong>Require the post-quantum channel.</strong> Compare the key fingerprint on <strong>Settings -&gt; Configuration</strong> with the one your agents logged, or set it in new agents' configuration before they first connect. Once every host connects with the channel, turn on <strong>Refuse agents without the channel</strong>. See <a href=\"pq-channel.html\">The Post-Quantum Agent Channel</a>."
+      "channel": "<strong>Require the post-quantum channel.</strong> Compare the key fingerprint on <strong>Settings -&gt; Configuration</strong> with the one your agents logged, or set it in new agents' configuration before they first connect. Once every host connects with the channel, turn on <strong>Refuse agents without the channel</strong>. See <a href=\"pq-channel.html\">The Post-Quantum Agent Channel</a>.",
+      "restate": "<strong>Upgrade restate</strong> to 5.3.0.0 or later on the hosts that back up through restate-proxy, and on their storage hosts. The post-quantum card lists the hosts still older, because their backups stop while classical connections are refused."
     },
     "crumb": "Post-Quantum Cryptography",
     "fips": {
-      "p1": "A FIPS installation keeps the operating system's validated TLS modules, and so stays on classical key exchange until validated modules include ML-KEM. Choosing FIPS mode today means giving up post-quantum key exchange for now.",
+      "p1": "A FIPS installation keeps the operating system's validated TLS modules, and so stays on classical key exchange until validated modules include ML-KEM. Choosing FIPS mode today means giving up post-quantum key exchange, unless you allow it outside the FIPS boundary as described below.",
       "title": "FIPS Installations",
-      "p2": "On a server in FIPS mode, <code>sysmanage-nginx</code> does not take over ports 80 and 443: the system nginx keeps serving SysManage with its validated library. The post-quantum card on <strong>Settings -&gt; Configuration</strong> says the server runs in FIPS mode, <strong>Refuse classical connections</strong> is not available, and the banner stays quiet, because there is nothing to upgrade. If FIPS mode is turned on after <code>sysmanage-nginx</code> took over, its package scripts say how to hand the ports back.",
-      "p3": "Managed hosts in FIPS mode are labeled <em>FIPS mode</em> in the list of hosts not yet post-quantum. They are not counted as agents to upgrade, because an agent upgrade does not change them, and refusing classical connections cuts them off."
+      "p2": "By default, on a server in FIPS mode, <code>sysmanage-nginx</code> does not take over ports 80 and 443: the system nginx keeps serving SysManage with its validated library. The post-quantum card on <strong>Settings -&gt; Configuration</strong> says the server runs in FIPS mode, <strong>Refuse classical connections</strong> is not available, and the banner stays quiet, because there is nothing to upgrade. If FIPS mode is turned on after <code>sysmanage-nginx</code> took over, its package scripts say how to hand the ports back.",
+      "p3": "Managed hosts in FIPS mode are labeled <em>FIPS mode</em> in the list of hosts not yet post-quantum. They are not counted as agents to upgrade, because an agent upgrade does not change them, and refusing classical connections cuts them off.",
+      "override_title": "Allowing Post-Quantum Key Exchange in FIPS Mode",
+      "override_p1": "The setting <code>security.post_quantum_in_fips: true</code> allows post-quantum key exchange on a host or server in FIPS mode anyway. It is off by default.",
+      "override_server": "<strong>On the server</strong>, set it in <code>sysmanage.yaml</code> and restart SysManage. An administrator can then turn on <strong>Refuse classical connections</strong>, the banner counts hosts again, and <code>sysmanage-nginx</code> takes over ports 80 and 443 the next time the server package or <code>sysmanage-nginx</code> is installed or upgraded, or when you run the command its install printed.",
+      "override_agent": "<strong>On a managed host</strong>, set it in that agent's configuration, <code>/etc/sysmanage-agent.yaml</code>, and restart the agent. It matters where the system crypto policy chooses the key exchange, as on the RHEL 9 family and Amazon Linux 2023: the agent then adds post-quantum key exchange to the policy for its own connections, as it does outside FIPS mode. Without it, an agent on a FIPS host that a server refuses says in its log that this setting would let it connect.",
+      "override_warning": "<strong>Outside the FIPS boundary.</strong> ML-KEM is in no FIPS 140-3 validated module yet, so every connection that uses post-quantum key exchange under this setting is outside the FIPS 140-3 boundary. While it is set, the agent logs a warning on every connection, the server logs one at every start, and the post-quantum card on <strong>Settings -&gt; Configuration</strong> shows one. To go back to FIPS-only connections, remove the setting and restart, and on a server where <code>sysmanage-nginx</code> took over, hand the ports back to the system nginx as its package scripts describe."
     },
     "hybrid": {
       "p1": "TLS 1.3 can combine a classical and a post-quantum key exchange in one step. The hybrid group <code>X25519MLKEM768</code> joins X25519 with ML-KEM-768, and the connection stays secure as long as either of the two holds.",
@@ -28344,9 +28367,10 @@
       "defaults": "<strong>Defaults.</strong> Upgraded installations, and for now fresh installations too, allow classical connections and show the banner. Fresh installations will refuse classical connections by default once the agent on every supported operating system is post-quantum capable.",
       "guards": "<strong>Guard rails.</strong> Turning the setting on is refused from a browser whose own connection is classical, and refused until at least one host has connected with post-quantum key exchange, which proves your server's nginx can. If some hosts are not ready, you are warned and shown the hosts that will be left out, because once refused they look merely down. Turning the setting off readmits them.",
       "ready": "<strong>When every host is post-quantum</strong>, the banner says so and links to the <em>Refuse classical connections</em> setting on <strong>Settings -&gt; Configuration</strong>.",
-      "refuse": "<strong>Refuse classical connections.</strong> With the setting on, nginx refuses classical agent connections on port 443: no new port and no firewall change. Current agents check first, and refuse to send anything over a classical connection.",
+      "refuse": "<strong>Refuse classical connections.</strong> With the setting on, nginx refuses classical agent connections on port 443: no new port and no firewall change. Current agents check first, and refuse to send anything over a classical connection. A browser that connects with classical key exchange is sent to a page that explains why (see Browsers and Middleboxes).",
       "title": "How SysManage Handles the Move",
-      "zero": "<strong>Zero manual steps.</strong> The move is an ordinary package upgrade on the server and on every agent. The server package updates nginx's TLS settings itself, through a file it owns: nobody edits the nginx configuration by hand."
+      "zero": "<strong>Zero manual steps.</strong> The move is an ordinary package upgrade on the server and on every agent. The server package updates nginx's TLS settings itself, through a file it owns: nobody edits the nginx configuration by hand.",
+      "proxy": "<strong>Backups through restate-proxy follow.</strong> While the setting is on, storage hosts whose restate-proxy supports it refuse classical connections too, and the hosts whose restate could not connect are listed before you turn it on. See <a href=\"../administration/backup-proxy.html#post-quantum\">Post-quantum key exchange to the proxy</a>."
     },
     "next": {
       "backups": "<a href=\"../administration/fleet-backups.html\">Fleet Backups</a>: how backups are taken, stored and restored.",
@@ -28356,7 +28380,7 @@
       "channel": "<a href=\"pq-channel.html\">The Post-Quantum Agent Channel</a>: post-quantum authentication and end-to-end encryption of every agent connection."
     },
     "platforms": {
-      "agent_detail": "Agents on SysManage 3.16 or later, installed from SysManage's packages. Where the operating system's Python cannot do post-quantum key exchange (Ubuntu 22.04 and 24.04, Debian 12, the RHEL 9 family, SLES and openSUSE Leap 15, Alpine 3.20 and 3.21, macOS, Windows, FreeBSD 14 and NetBSD 10), the package brings its own Python with OpenSSL 3.5, and so do the snap and the flatpak. On the RHEL 9 family and Amazon Linux 2023 the agent adds post-quantum key exchange to the crypto policy for its own connections only, never in FIPS mode. OpenBSD 8.0 agents use the system's LibreSSL.",
+      "agent_detail": "Agents on SysManage 3.16 or later, installed from SysManage's packages. Where the operating system's Python cannot do post-quantum key exchange (Ubuntu 22.04 and 24.04, Debian 12, the RHEL 9 family, SLES and openSUSE Leap 15, Alpine 3.20 and 3.21, macOS, Windows, FreeBSD 14 and NetBSD 10), the package brings its own Python with OpenSSL 3.5, and so do the snap and the flatpak. On the RHEL 9 family and Amazon Linux 2023 the agent adds post-quantum key exchange to the crypto policy for its own connections only, and in FIPS mode only when the agent's configuration allows it (see FIPS Installations). OpenBSD 8.0 agents use the system's LibreSSL.",
       "agent_label": "Agents capable today",
       "check": "To check a server, run <code>nginx -V</code> and look at the library it was built with. OpenSSL 3.5 or later, or LibreSSL 4.3 or later, can offer post-quantum key exchange; an older library cannot. Once the agents are upgraded, the Key exchange column is the answer for each host.",
       "intro": "Whether a connection can be post-quantum depends on the TLS library at each end: nginx's on the server, and the agent's Python on each host. Measured on real systems:",
@@ -28376,7 +28400,7 @@
       "p1": "<strong>Engine and plugin bundles</strong> carry two signatures: Ed25519, as before, and ML-DSA-87 over a second manifest that hashes every file with SHA-384. A server checks both, so a bundle loads only if neither has been forged. Servers released before this change ignore the post-quantum signature and keep checking Ed25519, so one set of bundles serves every server version.",
       "p2": "Not controlled by SysManage: operating system package repository keys, Windows Authenticode, Apple notarization, public TLS certificates (public certificate authorities do not issue ML-DSA certificates yet) and browsers. These move when their owners move them.",
       "title": "Signatures",
-      "p3": "<strong>Dual-accept window.</strong> For now a bundle with only an Ed25519 signature still loads, so engines downloaded before the change keep working. A later release requires both signatures, once every published bundle carries them. A server whose cryptography library has no ML-DSA (for example a FreeBSD ports build on the base system's OpenSSL 3.0) says so in its log and relies on Ed25519 until then.",
+      "p3": "<strong>Dual-accept window.</strong> For now a bundle with only an Ed25519 signature still loads, so engines downloaded before the change keep working. A later release requires both signatures, once every published bundle carries them. A server whose cryptography library has no ML-DSA (OpenBSD, and FreeBSD or NetBSD built from ports or pkgsrc) uses the C module its package builds instead (see <a href=\"pq-channel.html#platforms\">Platform Support</a>); a server with neither says so in its log and relies on Ed25519 until then.",
       "p4": "<strong>The agent identity statement.</strong> Before an agent trusts a changed server certificate, the server signs a statement naming its TLS keys. That statement now also carries an ML-DSA-87 signature from a key the server creates beside its TLS identity key. The agent pins that key the first time it sees it; from then on a certificate change is accepted only with a valid signature from the pinned key, so a forged classical certificate chain alone cannot move an agent to another server.",
       "p5": "<strong>Keep the key with the certificates.</strong> The server's ML-DSA key is <code>server-identity-mldsa.key</code> in the certificates directory, which the server backup already includes. If it is lost, agents that pinned it refuse the next certificate change until they are re-pinned deliberately, the same recovery as for a replaced certificate authority.",
       "planned": "<strong>Planned:</strong> ML-DSA signatures on signed commands, built with them rather than added later, and on backup snapshot signatures."
@@ -28401,7 +28425,8 @@
     "channel": {
       "p1": "Post-quantum key exchange keeps recorded traffic secret, but TLS still proves the server's identity with classical certificates. Someone who could forge those could stand between an agent and the server, read its commands and send their own. So the agent and the SysManage server also run a key exchange of their own inside the connection, authenticated with the server's ML-DSA-87 key, and encrypt every message end to end with AES-256-GCM. A middleman with a forged certificate sees only ciphertext it can neither read nor change.",
       "p2": "Agents pin the server's key, refuse a server that stops offering the channel, and close the connection on any message that fails authentication. The <em>Post-quantum agent channel</em> card on <strong>Settings -&gt; Configuration</strong> shows the key's fingerprint and which hosts use the channel, and can refuse agents without it. See <a href=\"pq-channel.html\">The Post-Quantum Agent Channel</a> for how it works, what it does not cover yet, and how it is tested.",
-      "title": "The Post-Quantum Agent Channel"
+      "title": "The Post-Quantum Agent Channel",
+      "p3": "Where a network refuses the WebSocket, the agent's HTTP polls travel inside a post-quantum seal, signed with the same ML-DSA-87 key, and so do the requests that fetch backup keys and cloud credentials. See <a href=\"pq-channel.html#seal\">Polling and Secrets in the Seal</a>."
     }
   },
   "security_pqc": {
@@ -28417,8 +28442,8 @@
     "downgrade": {
       "key": "the server hello is signed by any other key;",
       "offer": "the server no longer offers the channel;",
-      "p1": "A middleman who cannot break the channel would try to make the agent skip it. Once an agent has a key in its configuration or has opened the channel once, it refuses to connect when:",
-      "p2": "Such an agent also never falls back to HTTP polling, which does not carry the channel. It keeps retrying the WebSocket, and each refusal is logged with the reason and with what to do if the change is genuine. Refused connections are closed with WebSocket close code 4430. Examples from the agent log:",
+      "p1": "A middleman who cannot break the channel would try to make the agent skip it. Once an agent has a key in its configuration or its enrollment token, or has opened the channel once, it refuses to connect when:",
+      "p2": "Such an agent never polls in the clear either: where its network refuses the WebSocket, it polls only inside the post-quantum seal, and not at all where the server cannot seal (see Polling and Secrets in the Seal). Each refusal is logged with the reason and with what to do if the change is genuine. Refused WebSocket connections are closed with close code 4430. Examples from the agent log:",
       "plain": "any message after the handshake is not encrypted under the channel's keys.",
       "title": "Downgrade Protection"
     },
@@ -28436,8 +28461,7 @@
     "limits": {
       "agent": "<strong>The agent's identity.</strong> The server still recognizes the agent by its connection token, which travels inside TLS. Someone who broke classical TLS could read that token and connect to the server as the agent, to report false inventory. They still could not read or send anything on the agent's real connection, and could not get a command run on the host. Post-quantum signatures from each agent are planned together with signed commands.",
       "browser": "<strong>The web interface.</strong> Browsers cannot take part in the channel; they rely on TLS, whose key exchange is post-quantum but whose authentication is not.",
-      "first": "<strong>First contact, unless you configure the key.</strong> See Which Key the Agent Trusts.",
-      "polling": "<strong>HTTP polling.</strong> Where a network refuses WebSocket connections, agents can fall back to HTTP polling, which does not carry the channel yet. An agent that has used the channel does not fall back (see Downgrade Protection).",
+      "first": "<strong>First contact, unless you configure the key or enroll with a token that carries it.</strong> See Which Key the Agent Trusts.",
       "rest": "<strong>Other agent requests.</strong> Registration, certificate requests and downloads are ordinary HTTPS requests, protected by TLS alone.",
       "title": "What It Does Not Protect Yet"
     },
@@ -28450,16 +28474,16 @@
     },
     "platforms": {
       "fips": "<strong>FIPS hosts.</strong> The channel runs inside the TLS connection and adds to it; the TLS connection itself still uses the system's validated modules.",
-      "no_detail": "FreeBSD and NetBSD agents built from ports or pkgsrc, whose <code>cryptography</code> uses the base system's OpenSSL 3.0, and OpenBSD agents, whose <code>cryptography</code> uses LibreSSL, which does not offer ML-KEM or ML-DSA to it (checked on OpenBSD 8.0 with LibreSSL 4.4). These agents log that the server offers the channel and that their library cannot use it, and they connect as before. They are refused only when the channel is required.",
-      "no_label": "Connects without it, for now",
-      "p1": "The channel needs ML-KEM and ML-DSA in the cryptography library that the agent's (and the server's) Python uses, which means the <code>cryptography</code> package on OpenSSL 3.5 or later.",
-      "planned_detail": "A portable ML-KEM and ML-DSA implementation built into the agent, so that every supported operating system has the channel, OpenBSD included, whatever its system libraries offer.",
-      "planned_label": "Planned",
+      "no_detail": "OpenBSD agents and servers, whose <code>cryptography</code> uses LibreSSL, which does not offer ML-KEM or ML-DSA to it (checked on OpenBSD 8.0 with LibreSSL 4.4), and FreeBSD and NetBSD agents and servers built from ports or pkgsrc, whose <code>cryptography</code> uses the base system's OpenSSL 3.0. Their packages build the C module, so they open the channel like any other agent. The module's results are checked against OpenSSL's implementation; it has not yet been tested on the BSD systems themselves.",
+      "no_label": "With the bundled C module",
+      "p1": "The channel and the seal need ML-KEM and ML-DSA. The agent and the server use the ones in the <code>cryptography</code> package where the OpenSSL beneath it is 3.5 or later. Where it is not, they use a small C module that their package builds from mlkem-native and mldsa-native, from the PQ Code Package. It is plain C without assembly, takes every random byte from the operating system, and is checked when the package is built, so a package never ships a module that does not work.",
       "th_detail": "Details",
       "th_what": "Where",
       "title": "Platform Support",
       "yes_detail": "Agents and servers installed from SysManage's packages on Linux, macOS and Windows, and the snap and the flatpak. Their Python environment carries a <code>cryptography</code> build with OpenSSL 3.5. SysManage's FreeBSD 14 and NetBSD 10 packages bring their own Python with OpenSSL 3.5 too, so they are expected to have it; that has not been tested on those systems yet.",
-      "yes_label": "Has the channel"
+      "yes_label": "With OpenSSL 3.5",
+      "which": "The line logged when the channel opens names the implementation in use: <code>cryptography</code>, or <code>native</code> for the C module.",
+      "none": "An agent or server with neither, such as a source checkout on one of these systems where the module was never built, runs without the channel as before: the server does not offer it, and the agent says in its log that its library cannot use it. Such an agent is refused only when the channel is required."
     },
     "protects": {
       "confidential": "<strong>Confidentiality, end to end.</strong> Every message after the handshake (commands, results, inventory, credentials) is encrypted with AES-256-GCM between the agent process and the SysManage server process. nginx, load balancers and TLS-inspecting proxies pass it along as ciphertext.",
@@ -28467,11 +28491,12 @@
       "hybrid": "<strong>Hybrid.</strong> The keys come from ML-KEM-768 and X25519 together, so the channel stays secret as long as either of the two holds.",
       "integrity": "<strong>Every message, in order.</strong> Each message carries an authentication tag and an implicit sequence number. A message that is altered, replayed, reordered or injected fails authentication, and the agent closes the connection without acting on it.",
       "server": "<strong>The server's identity.</strong> The agent accepts the channel only from the holder of the server's ML-DSA-87 key. A middleman with a forged classical certificate can complete TLS, but not this handshake.",
-      "title": "What It Protects"
+      "title": "What It Protects",
+      "polling": "<strong>Polls and secrets.</strong> Where a network refuses the WebSocket, the agent's HTTP polls travel inside a post-quantum seal instead, and so do the requests that fetch a backup run's keys and cloud credentials (see Polling and Secrets in the Seal)."
     },
     "recovery": {
       "p1": "The server signs the channel with the same ML-DSA-87 key that signs its identity statement: <code>server-identity-mldsa.key</code> in the certificates directory, which the server backup already includes. Restoring a server from its backup keeps every agent connected.",
-      "p2": "If that key is lost, or a server is rebuilt without its backup, agents that pinned the old key refuse the new one, by design. On each agent, run the pin reset from the agent's install directory, remove or update <code>security.server_pq_key_sha256</code> if you set it, and restart the agent. It then pins the new key on its next connection.",
+      "p2": "If that key is lost, or a server is rebuilt without its backup, agents that pinned the old key refuse the new one, by design. On each agent, run the pin reset from the agent's install directory, remove or update <code>security.server_pq_key_sha256</code> if you set it, give the agent a new enrollment token from the server if its token carries the old key, and restart the agent. It then pins the new key on its next connection.",
       "title": "Keys, Backups and Recovery"
     },
     "require": {
@@ -28480,7 +28505,8 @@
       "p1": "The <em>Post-quantum agent channel</em> card on <strong>Settings -&gt; Configuration</strong> shows the server's key fingerprint, how many hosts seen in the last 7 days connect with the channel, without it or not yet known, and lists the hosts without it with the reason.",
       "switch": "<strong>Refuse agents without the channel</strong> makes the server close any new agent connection that does not open the channel. Agents already connected without it are refused the next time they reconnect.",
       "title": "Requiring the Channel",
-      "truth": "<strong>The server's own record.</strong> Whether a host uses the channel is recorded by the server from the handshake it ran itself, never taken from anything the agent reports."
+      "truth": "<strong>The server's own record.</strong> Whether a host uses the channel is recorded by the server from the handshake it ran itself, never taken from anything the agent reports.",
+      "plain": "<strong>No way round it over plain HTTPS.</strong> With the setting on, the server also answers a plain (unsealed) poll, and a plain request for a backup key or a cloud credential, with HTTP 426 and the code <code>pq_channel_required</code>. Current agents seal those requests; older agents have to be upgraded."
     },
     "title": "The Post-Quantum Agent Channel",
     "trust": {
@@ -28489,7 +28515,9 @@
       "identity": "<strong>The key pinned from the server's signed identity statement</strong>, which agents already pin when the server issues them a certificate (see Signatures in <a href=\"post-quantum.html\">the planning guide</a>).",
       "intro": "The agent uses the first of these that exists:",
       "title": "Which Key the Agent Trusts",
-      "tofu": "With none of them, the first handshake trusts the key the server presents, over a TLS connection the agent has already verified, pins it, and logs its SHA-256 fingerprint as a warning. This is trust on first use: an attacker who can forge classical certificates at that exact moment could get their own key pinned. To close that gap, compare the logged fingerprint with the one shown on <strong>Settings -&gt; Configuration</strong>, in the <em>Post-quantum agent channel</em> card, or better, put it in the agent's configuration before the agent first connects:"
+      "tofu": "With none of them, the first handshake trusts the key the server presents, over a TLS connection the agent has already verified, pins it, and logs its SHA-256 fingerprint as a warning. This is trust on first use: an attacker who can forge classical certificates at that exact moment could get their own key pinned. To close that gap, compare the logged fingerprint with the one shown on <strong>Settings -&gt; Configuration</strong>, in the <em>Post-quantum agent channel</em> card, or better, put it in the agent's configuration before the agent first connects:",
+      "token": "<strong>The key in the agent's enrollment token</strong>, <code>security.enrollment_token</code>. On a multi-tenant server that has its ML-DSA key, every enrollment token it issues has the form <code>&lt;secret&gt;.pq1.&lt;fingerprint&gt;</code>, where the fingerprint is the key's SHA-256 as 64 hexadecimal characters. The token reaches the agent outside the network too, so an agent enrolled with one trusts that key from its very first connection and refuses any other: a middleman with a forged classical certificate cannot substitute its own key at first contact.",
+      "token_compat": "<strong>Older tokens and agents keep working.</strong> The server accepts a token with or without the fingerprint, and an agent from before this change ignores it. To move an agent that was enrolled with a fingerprint to a replaced server whose key changed, give it a new enrollment token from that server, or set the new key in <code>security.server_pq_key_sha256</code>."
     },
     "verify": {
       "impersonate": "A middleman answering with its own ML-DSA key is refused, and so is one that hides the server's offer of the channel.",
@@ -28507,6 +28535,18 @@
       "p2": "TLS already protects that connection with hybrid post-quantum key exchange (see <a href=\"post-quantum.html\">Planning the Move to Post-Quantum Cryptography</a>), so traffic recorded today stays secret. But TLS also has to prove that the agent is talking to the real server, and that part is still classical: the server's certificate and the certificate authority the agent trusts are RSA or elliptic-curve keys. Anyone able to forge them could sit between the agent and the server, read every command and send their own. That could be a large quantum computer, a stolen or wrongly issued certificate, or a TLS-inspecting proxy that holds a trusted certificate.",
       "p3": "Nobody announces the day classical cryptography falls. Post-quantum certificates for TLS do not exist yet in nginx, in browsers or at public certificate authorities, so SysManage does not wait for them. Inside the TLS connection, the agent and the SysManage server run a second key exchange of their own that is post-quantum and authenticated with an ML-DSA signature, and they encrypt every message with the keys it produces.",
       "title": "Why It Exists"
+    },
+    "seal": {
+      "title": "Polling and Secrets in the Seal",
+      "p1": "Where a network refuses the WebSocket, the agent falls back to HTTP polling (see <a href=\"../agent/configuration.html\">Agent Configuration</a>). The channel's handshake takes several messages on one connection, and any of the server's workers may answer the next poll, so polling uses a seal instead: each poll is one sealed request and one sealed response, and the only thing the workers share is a key file.",
+      "key": "<strong>The poll key.</strong> The server publishes an ML-KEM-768 key and an X25519 key at <code>GET /api/agent/pq-poll-key</code>, in a document signed with its ML-DSA-87 key, the same key the channel uses. The agent checks the signature against the key it trusts (see Which Key the Agent Trusts) before it uses the poll key. An agent that trusts no key yet pins the signer, as it does the first time the channel opens.",
+      "request": "<strong>Each poll.</strong> The agent encapsulates a secret to the ML-KEM key, adds a fresh X25519 exchange, and derives two AES-256 keys, one per direction, with HKDF-SHA-384 from both secrets. It sends the poll to <code>POST /api/agent/poll-sealed</code> with its connection token and host token inside the seal, so no credential crosses the network in the clear. Only the holder of the poll key can read the request or write an answer the agent accepts.",
+      "time": "<strong>Replays.</strong> Each request carries the time it was sealed, bound into its keys, and the server refuses one more than five minutes away from its own clock, so the agent's clock has to be within five minutes of the server's. Within that window, a replayed poll only repeats messages the server has already received, and the replayer cannot read the answer.",
+      "rotation": "<strong>A new key every day.</strong> A poll key lives for 24 hours. The server makes the next one two hours before the current one expires, and deletes each key once it has expired. Polls recorded on a given day can no longer be opened once that day's key is gone, even by someone who takes over the server later: forward secrecy per day rather than per connection, the price of needing no session shared between workers. The keys are kept in <code>server-poll-keys.json</code> in the certificates directory; a server that loses the file makes a new key, and agents fetch it on their next poll.",
+      "secrets": "<strong>Secrets.</strong> The agent requests that return secrets travel sealed in the same way, through <code>POST /api/agent/sealed</code>, whether the agent polls or uses the WebSocket: the keys a backup run needs to read an encrypted repository, the passwords and two-factor codes for cloud backups, and the cloud credentials for the off-site copy. The server runs the same handler a plain request reaches, and accepts only those requests there.",
+      "insist": "An agent that insists on the channel (see Downgrade Protection) never polls or fetches a secret in the clear. Where the server cannot seal, which means a server too old to publish a poll key, the agent refuses and says so instead of falling back. Upgrade the server before such agents (see <a href=\"../deployment/upgrade.html\">Upgrading and Rolling Back</a>):",
+      "plain": "An agent that does not insist on the channel makes the plain request where the server cannot seal, as before.",
+      "log": "The agent logs a sealed poll the way it logs the channel, with <code>polling</code> after the implementation:"
     }
   }
 }
