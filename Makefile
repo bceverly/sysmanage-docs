@@ -100,7 +100,7 @@ else
     RESET :=
 endif
 
-.PHONY: lint-license-headers lint-license-headers-fix release help install-dev install-hooks install-vm-deps install-browsers screenshot clean check-deps platform-info ensure-lint-tools \
+.PHONY: lint-license-headers lint-license-headers-fix release force-release help install-dev install-hooks install-vm-deps install-browsers screenshot clean check-deps platform-info ensure-lint-tools \
        test test-spelling test-markdown-lint test-vale test-accessibility test-links test-lucky13 \
        check-test-deps website-package i18n-validate i18n-markup i18n-code i18n-html-sync no-phases i18n-markup-fix i18n-seed i18n-extract i18n-fix \
        translate translate-dry translate-check lint lint-file-length lint-python lint-security lint-js lint-css lint-css-fix ensure-css-lint-tools
@@ -195,6 +195,8 @@ help:
 	@echo "                           New series: make release VERSION=3.6.0.0  (4 parts required)"
 	@echo "                           Refuses to run on a dirty tree or with untracked source."
 	@echo "                           Flags: DRY_RUN=1 YES=1 SKIP_LINT=1 MSG=... ALLOW_DIRTY=1 ALLOW_UNTRACKED=1"
+	@echo "  make force-release     - make release without `make lint` and past the pre-commit/pre-push hooks."
+	@echo "                           Optional VERSION=x.x.x.x; the site then deploys untested."
 	@echo ""
 	@echo "$(YELLOW)i18n / translation:$(RESET)"
 	@echo "  make i18n-fix          - THE fix-it command: seed, requeue, translate, re-verify."
@@ -1683,3 +1685,11 @@ i18n-markup-fix:
 # drives cmd.exe and test/grep/sed do not exist.
 release:
 	@$(PYTHON) scripts/release.py $(if $(VERSION),--version "$(VERSION)") $(if $(MSG),--message "$(MSG)") $(if $(DRY_RUN),--dry-run) $(if $(ALLOW_UNTRACKED),--allow-untracked) $(if $(ALLOW_DIRTY),--allow-dirty) $(if $(YES),--yes) $(if $(SKIP_LINT),--skip-lint)
+
+# make release without `make lint`, and past git's pre-commit and pre-push
+# hooks (as restate's force-release).  The same guards and confirmation, but
+# here nothing else checks the site: deploy.yml publishes main as pushed.
+#   make force-release                      next version (last part + 1)
+#   make force-release VERSION=3.5.1.26     an explicit version
+force-release:
+	@$(PYTHON) scripts/release.py --force $(if $(VERSION),--version "$(VERSION)") $(if $(MSG),--message "$(MSG)") $(if $(DRY_RUN),--dry-run) $(if $(ALLOW_UNTRACKED),--allow-untracked) $(if $(ALLOW_DIRTY),--allow-dirty) $(if $(YES),--yes)
