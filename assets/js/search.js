@@ -13,13 +13,11 @@
     let loading = null;
 
     function language() {
-        let lang = 'en';
         try {
-            lang = localStorage.getItem('sysmanage-docs-language') || 'en';
+            return localStorage.getItem('sysmanage-docs-language') || 'en';
         } catch {
-            lang = 'en';
+            return 'en';
         }
-        return lang;
     }
 
     function load() {
