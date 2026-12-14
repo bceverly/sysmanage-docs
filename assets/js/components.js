@@ -50,6 +50,7 @@ class Components {
                     <a href="${root}solutions/" class="nav-link${activeLink === 'solutions' ? ' active' : ''}" data-i18n="nav.solutions">Solutions</a>
                     <a href="${root}pricing/" class="nav-link${activeLink === 'pricing' ? ' active' : ''}" data-i18n="nav.pricing">Pricing</a>
                     <a href="${root}docs/" class="nav-link${activeLink === 'documentation' ? ' active' : ''}" data-i18n="nav.documentation">Documentation</a>
+                    <a href="${root}whitepapers/" class="nav-link${activeLink === 'whitepapers' ? ' active' : ''}" data-i18n="nav.whitepapers">Whitepapers</a>
                     <a href="${root}download/" class="nav-link${activeLink === 'download' ? ' active' : ''}" data-i18n="nav.download">Download</a>
                     <a href="${root}roadmap/" class="nav-link${activeLink === 'roadmap' ? ' active' : ''}" data-i18n="nav.roadmap">Roadmap</a>
                     <a href="https://github.com/bceverly/sysmanage" class="nav-link" target="_blank" rel="noopener" data-i18n="nav.github">GitHub</a>
@@ -90,6 +91,7 @@ class Components {
                     <ul>
                         <li><a href="${root}platform/" data-i18n="footer.platform">Platform</a></li>
                         <li><a href="${root}solutions/" data-i18n="footer.solutions" data-i18n-html>Solutions</a></li>
+                        <li><a href="${root}whitepapers/" data-i18n="footer.whitepapers">Whitepapers</a></li>
                         <li><a href="${root}pricing/" data-i18n="footer.pricing">Editions and pricing</a></li>
                         <li><a href="${root}evaluate/" data-i18n="footer.evaluate">Evaluate</a></li>
                         <li><a href="${root}download/" data-i18n="footer.download">Download</a></li>

@@ -29,7 +29,7 @@ from pathlib import Path
 REPO = Path(__file__).resolve().parent.parent
 LOCALES = REPO / "assets" / "locales"
 SKIP_DIRS = {"node_modules", ".git", "SignPath", "Presentations", "screenshots", "__pycache__"}
-PHASE = re.compile(r"\b(?:phases?|roadmap)(?:\s|&nbsp;| )+\d", re.IGNORECASE)
+PHASE = re.compile(r"\b(?:phases?|roadmap)(?:\s|&nbsp;|\xa0)+\d", re.IGNORECASE)
 KEY = re.compile(r'data-i18n="([^"]+)"')
 
 

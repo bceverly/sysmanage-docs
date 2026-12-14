@@ -132,6 +132,9 @@ if ! node -e 'const [a,b]=process.versions.node.split(".").map(Number);process.e
     # package and abort the dpkg unpack with an "overwrite" error.
     apt-get purge -y libnode-dev libnode72 nodejs npm >/dev/null 2>&1 || true
     apt-get autoremove -y >/dev/null 2>&1 || true
+    # screenshot VM provisioning, never shipped:
+    # NodeSource's setup script over pinned HTTPS (curl -f), as documented.
+    # nosemgrep: backdoor-shell-fetch-or-decode-into-interpreter
     curl -fsSL https://deb.nodesource.com/setup_22.x | bash -
     # --force-overwrite is a belt-and-suspenders guard against any remaining
     # distro-vs-NodeSource file collisions.

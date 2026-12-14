@@ -5,12 +5,23 @@ on:
   pull_request:
     branches: [main]
 
+# Supersede an older run on the same branch or pull request (ROADMAP 28.31);
+# the newest commit's run still runs every check.
+concurrency:
+  group: ${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: true
+
+permissions:
+  contents: read
+
 jobs:
   accessibility:
     runs-on: ubuntu-latest
     timeout-minutes: 30
     steps:
       - uses: actions/checkout@de0fac2e4500dabe0009e67214ff5f5447ce83dd # v6
+        with:
+          persist-credentials: false
       - name: Setup Node.js
         uses: actions/setup-node@6044e13b5dc448c55e2357c09f80417699197238 # v6
         with:
@@ -26,8 +37,9 @@ jobs:
           sudo docker image prune -af || true
           echo "Disk after:"; df -h /
       - name: Install pa11y and http-server
+        # zizmor: ignore[adhoc-packages] -- exact versions of two CLI tools
         run: |
-          npm install -g pa11y http-server
+          npm install -g pa11y@10.0.0 http-server@14.1.1
       - name: Start HTTP server
         run: |
           http-server . -p 8080 &

@@ -61,7 +61,7 @@ POOLS = [
         "host_mount_point": "/srv/backup-pools/harbor",
         "zfs_dataset_root": "tank/backups/harbor",
         "seal_mode": "zfs_snapshot",
-        "transport": "nfs",
+        "transport": "proxy",
         "proxy_port": 8443,
         "is_default": False,
         "default_quota_bytes": 8 * TIB,

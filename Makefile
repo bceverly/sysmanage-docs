@@ -67,7 +67,7 @@ endif
 # Python runs these scripts.
 PYTHON ?= $(shell if [ -x ./.venv/bin/python3 ]; then echo ./.venv/bin/python3; else for p in python3 python3.14 python3.13 python3.12 python3.11; do command -v $$p >/dev/null 2>&1 && { echo $$p; exit 0; }; done; echo python3; fi)
 
-# Colours for output.  The recipes print these with `echo`, so the values must be
+# Colors for output.  The recipes print these with `echo`, so the values must be
 # REAL escape bytes, not the two-character text "\033": not every /bin/sh expands
 # that.  FreeBSD's and NetBSD's ash take octal only as \0ddd, so "\033[33m" came
 # out verbatim there -- while OpenBSD ksh, Linux dash and macOS sh do expand it,
@@ -135,7 +135,7 @@ help:
 	@echo "  screenshots-backups-seed   - Seed fleet backups + iCloud backup: target, policies, runs, snapshots, accounts + restore-preview helper (in-VM ORM, OSS)"
 	@echo "  screenshots-backups-capture- Re-capture only the Community fleet backup shots (OSS VM, after screenshots-backups-seed)"
 	@echo "  screenshots-backups-alt    - Seed the lapsed-license / iCloud-not-enabled state, capture its shots, seed the normal state back (OSS VM)"
-	@echo "  screenshots-backups-proxy      - Seed the backup target on restate-proxy, capture its shots, seed NFS back (OSS VM)"
+	@echo "  screenshots-backups-proxy      - Seed restate-proxy not installed yet, capture its shots, seed the normal state back (OSS VM)"
 	@echo "  screenshots-backups-proxy-pro  - Same on the Pro VM: the Bandwidth through restate-proxy dialog, then the Pro+ backup seed back"
 	@echo "  screenshots-airgap-seed        - Seed an air-gap disc set: a 3-disc run, disc 1 imported, disc 2 in the import drive (in-VM, Enterprise)"
 	@echo "  screenshots-backups-pro-seed   - Seed the Professional+ backup features: encryption, escrow, signing, GFS, verification, drift, tag policies, cloud copy"
@@ -168,6 +168,10 @@ help:
 	@echo "  translate-dry          - Show what translate would do (no service call, no writes)"
 	@echo "  translate-check        - Offline gate: fail if any locale string is still untranslated"
 	@echo "  lint                   - Run all gates (pylint + bandit + eslint + file-length + i18n)"
+	@echo "  lint-supply-chain      - Hidden characters, opaque content, workflows, backdoor rules"
+	@echo "  lint-workflows         - zizmor + actionlint over .github/ (pinned, verified tools)"
+	@echo "  lint-semgrep-packs     - Semgrep registry packs over assets/js + scripts (gating)"
+	@echo "  analyze-supply-chain   - OSV-Scanner, deptry, vulture (advisory counts)"
 	@echo "  lint-python            - Run pylint over the first-party Python only"
 	@echo "  lint-security          - Run bandit (Medium+High) over the first-party Python only"
 	@echo "  lint-js                - Run eslint over the first-party JS/MJS only"
@@ -182,6 +186,7 @@ help:
 	@echo "  test-lucky13           - MITRE \"Lucky 13\" unforgivable vulnerability checks (Christey 2007)"
 	@echo ""
 	@echo "$(GREEN)Packaging & maintenance:$(RESET)"
+	@echo "  whitepaper-pdfs        - Print every whitepaper to PDF in all 14 languages (LANGS=en,de for some)"
 	@echo "  website-package        - Build .deb package for self-hosted sysmanage.org (nginx + certbot)"
 	@echo "  clean                  - Clean generated files and dependencies"
 	@echo "  prune-repo             - Remove stale/generated files from the working tree"
@@ -868,11 +873,11 @@ screenshots-backups-alt:
 	@$(MAKE) screenshots-capture SCREENSHOT_ALT=1
 	@$(MAKE) screenshots-backups-seed SEED_BACKUPS_ALT=
 
-# The backup target on restate-proxy instead of NFS: the How hosts reach the
-# storage dialog, and the target card with the proxy's address, its
+# The backup target's restate-proxy before it is installed: the How hosts
+# reach the storage dialog, and the target card with the proxy's address, its
 # certificate from the SysManage CA and the restate-proxy is not installed
 # warning.  Seeds that state (SEED_BACKUPS_PROXY=1), captures the shots marked
-# "alt": "proxy", and seeds the NFS state back.  OSS VM, after
+# "alt": "proxy", and seeds the normal state back.  OSS VM, after
 # screenshots-seed.
 screenshots-backups-proxy:
 	@$(MAKE) screenshots-backups-seed SEED_BACKUPS_PROXY=1
@@ -1392,11 +1397,12 @@ lint-python: ensure-lint-tools
 # Medium+High (Low findings, e.g. the trusted-LAN urllib seeder calls, are
 # informational).  Skips B101/B404/B608 to match the sibling sysmanage-agent
 # baseline (assert / import-subprocess / generated-SQL-from-trusted-fixtures
-# false positives); the .venv is excluded.  Gates.
+# false positives); the .venv is excluded.  Gates.  The skips and their reasons
+# live in .bandit, read here (ROADMAP 28.31: the file was never passed).
 lint-security: ensure-lint-tools
 	@echo "=== bandit (first-party Python, Medium+High) ==="
-	@$(LINT_PY_BIN)/python -m bandit -r $(LINT_PY) -x '*/.venv/*,*/node_modules/*' \
-		--skip B101,B404,B608 --severity-level medium -f screen
+	@$(LINT_PY_BIN)/python -m bandit --ini .bandit -r $(LINT_PY) -x '*/.venv/*,*/node_modules/*' \
+		--severity-level medium -f screen
 	@echo "[OK] bandit passed"
 
 # Ensure the local eslint devDependency exists before lint-js, mirroring what
@@ -1451,7 +1457,7 @@ lint-css-fix: ensure-css-lint-tools
 	@./node_modules/.bin/stylelint "assets/css/**/*.css" --fix
 	@echo "[OK] CSS auto-fix completed"
 
-lint: lint-file-length lint-license-headers lint-python lint-security lint-js lint-css matrix-check downloads-check check-install-docs i18n-validate i18n-strict i18n-verify i18n-markup i18n-code i18n-html-sync translate-check no-phases docs-version
+lint: lint-file-length lint-license-headers lint-python lint-security lint-js lint-css matrix-check downloads-check check-install-docs i18n-validate i18n-strict i18n-verify i18n-markup i18n-code i18n-html-sync translate-check no-phases docs-version lint-hidden-chars lint-opaque-content lint-backdoor lint-semgrep-packs lint-security-matrix
 	@echo "[OK] docs lint (python + security + js + i18n) passed"
 
 # The docs home names the release it describes; it said 3.12 long after 3.15
@@ -1532,6 +1538,15 @@ check-install-docs: $(VENV_ACTIVATE)
 search-index: $(VENV_ACTIVATE)
 	@$(PYTHON) scripts/build_search_index.py
 .PHONY: search-index
+
+# Whitepapers as PDF (whitepapers/pdf/<paper>-<lang>.pdf), printed from the
+# rendered pages in all 14 languages by Playwright's Chromium -- the same
+# browser the screenshots use (make install-browsers).  Built at deploy time
+# by deploy.yml and never committed; run this to check the PDFs locally.
+# LANGS=en,de limits it to some languages.
+whitepaper-pdfs:
+	@node scripts/build_whitepaper_pdfs.mjs $(if $(LANGS),--lang $(LANGS),)
+.PHONY: whitepaper-pdfs
 
 # The fix for an html-sync failure after rewording a page: carries the page's
 # English into en.json and marks the 13 translations [TODO] for `make
@@ -1693,3 +1708,41 @@ release:
 #   make force-release VERSION=3.5.1.26     an explicit version
 force-release:
 	@$(PYTHON) scripts/release.py --force $(if $(VERSION),--version "$(VERSION)") $(if $(MSG),--message "$(MSG)") $(if $(DRY_RUN),--dry-run) $(if $(ALLOW_UNTRACKED),--allow-untracked) $(if $(ALLOW_DIRTY),--allow-dirty) $(if $(YES),--yes)
+
+# ---------------------------------------------------------------------------
+# Supply-chain and backdoor defenses (ROADMAP 28.28).  The targets live in
+# supply-chain.mk, which is identical in all four repositories (synced from
+# sysmanage); these are the per-repository settings it reads.  This repo had
+# no semgrep run before; the backdoor rules bring one, in its own venv.
+# ---------------------------------------------------------------------------
+SUPPLY_PY := $(PYTHON)
+SUPPLY_SEMGREP_VENV := .venv-semgrep
+ifeq ($(OS),Windows_NT)
+SUPPLY_SEMGREP := semgrep
+SUPPLY_SEMGREP_DEP :=
+else
+SUPPLY_SEMGREP := $(SUPPLY_SEMGREP_VENV)/bin/semgrep
+SUPPLY_SEMGREP_DEP := $(SUPPLY_SEMGREP_VENV)/.installed
+$(SUPPLY_SEMGREP_VENV)/.installed: requirements-semgrep.txt
+	@echo "Creating the semgrep tool venv ($(SUPPLY_SEMGREP_VENV))..."
+	@$(PYTHON) -m venv $(SUPPLY_SEMGREP_VENV)
+	@$(SUPPLY_SEMGREP_VENV)/bin/pip install --quiet --upgrade pip
+	@$(SUPPLY_SEMGREP_VENV)/bin/pip install --quiet -r requirements-semgrep.txt \
+		|| echo "Note: semgrep is not available on this platform; lint-backdoor will skip"
+	@touch $@
+endif
+# The Semgrep registry packs (ROADMAP 28.31 fix wave 2), gating, over the
+# paths in .semgrep/scan-paths.txt (assets/js and scripts): the same script,
+# pack list and pin as the other three repositories; CI runs it in
+# supply-chain.yml.  A false positive gets `# nosemgrep: <rule> -- <why>` (or
+# `// nosemgrep: ...` in JavaScript) on the finding line or the line above.
+.PHONY: lint-semgrep-packs
+lint-semgrep-packs: $(SUPPLY_SEMGREP_DEP)
+	@$(SUPPLY_PY) scripts/run_semgrep_packs.py --semgrep $(SUPPLY_SEMGREP)
+
+SUPPLY_DEPTRY_ARGS := scripts --requirements-files requirements-dev.txt
+SUPPLY_VULTURE_ARGS := scripts screenshots --min-confidence 80 --exclude "*/.venv/*,*/node_modules/*"
+SUPPLY_MYPY_ARGS :=
+# Already at zero (2026-12-14): a new finding fails.
+SUPPLY_GATING := vulture
+include supply-chain.mk

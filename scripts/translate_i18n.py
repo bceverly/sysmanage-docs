@@ -93,9 +93,9 @@ def _post(url: str, payload: dict, timeout: float = 1800.0) -> dict:
     req = urllib.request.Request(
         url, data=data, headers={"Content-Type": "application/json"}, method="POST"
     )
-    # nosemgrep: dynamic-urllib-use-detected -- service URL is operator config (trusted LAN), not request input
     # B310 rationale: the service URL is operator-supplied config (trusted LAN
     # GPU box), always http(s); no file:/custom scheme, no request-derived input.
+    # nosemgrep: dynamic-urllib-use-detected -- service URL is operator config (trusted LAN), not request input
     with urllib.request.urlopen(
         req, timeout=timeout
     ) as resp:  # noqa: S310 (trusted LAN)  # nosec B310
@@ -118,8 +118,8 @@ def _service_probe(service: str) -> str:
     message has cost real debugging time.
     """
     try:
-        # nosemgrep: dynamic-urllib-use-detected -- service URL is operator config (trusted LAN), not request input
         # B310 rationale: same trusted operator-config service URL as above.
+        # nosemgrep: dynamic-urllib-use-detected -- service URL is operator config (trusted LAN), not request input
         with urllib.request.urlopen(  # noqa: S310  # nosec B310
             f"{service.rstrip('/')}/health", timeout=_HEALTH_TIMEOUT
         ) as resp:

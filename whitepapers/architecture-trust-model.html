@@ -1,0 +1,147 @@
+<!DOCTYPE html>
+<html lang="en" data-i18n-title="wp.arch.page_title">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title data-i18n="wp.arch.page_title">Architecture and Trust Model - SysManage Whitepapers</title>
+    <meta name="description" data-i18n="wp.arch.meta_description" data-i18n-attr="content" content="The components of a SysManage installation, what crosses the network and how it is protected, what the server stores, where secrets live, how tenants are isolated, and what the threat model does and does not cover.">
+    <link rel="stylesheet" href="/assets/css/style.css">
+    <link rel="stylesheet" href="/assets/css/whitepapers.css">
+    <link rel="icon" type="image/svg+xml" href="/assets/images/favicon.svg">
+</head>
+<body data-auto-header="whitepapers" data-auto-footer>
+    <!-- Header injected automatically by components.js / navbar.js -->
+    <main class="wp-main">
+        <div class="container">
+            <div class="docs-breadcrumb">
+                <a href="./" data-i18n="wp.common.crumb">Whitepapers</a> &gt; <span data-i18n="wp.arch.crumb">Architecture and trust model</span>
+            </div>
+            <article class="wp-paper">
+                <header class="wp-header">
+                    <p class="eyebrow" data-i18n="wp.common.eyebrow">SysManage whitepaper</p>
+                    <h1 data-i18n="wp.arch.title">Architecture and Trust Model</h1>
+                    <p class="wp-subtitle" data-i18n="wp.arch.subtitle">The parts of a SysManage installation, what travels between them and how it is protected, what is stored where, and where the trust boundaries are.</p>
+                    <p class="wp-meta" data-i18n="wp.common.meta">December 2026. Checked against the SysManage source code, configuration and build pipeline as they stood at the time of writing.</p>
+                    <div class="wp-actions">
+                        <a href="/whitepapers/pdf/architecture-trust-model-en.pdf" class="btn btn-primary" data-wp-pdf="architecture-trust-model" data-i18n="wp.common.download_pdf">Download PDF</a>
+                        <a href="./" class="btn btn-outline" data-i18n="wp.common.all_papers">All whitepapers</a>
+                    </div>
+                </header>
+                <section class="wp-summary">
+                    <h2 data-i18n="wp.common.exec_summary">Executive summary</h2>
+                    <p data-i18n="wp.arch.summary.p1">SysManage is a self-hosted systems management platform: a server that you run, and an agent on every managed host. The agent connects out to the server and needs no inbound port. Every agent connection is protected in layers: TLS with a pinned server certificate, a post-quantum channel of its own inside TLS, a per-host identity, and commands that the agent runs only when they carry valid signatures for that host.</p>
+                    <p data-i18n="wp.arch.summary.p2">The server keeps its data in PostgreSQL and its secrets in OpenBAO, both on your own systems. Only nginx listens on the network; the application, OpenBAO and the metrics endpoint listen on the loopback interface. The main trust boundary is the server itself: whoever controls the SysManage server controls the fleet, so it has to be protected like any other system that holds administrative power over many machines. This paper describes each part and ends with what the design defends against and what it does not.</p>
+                </section>
+                <section class="wp-section">
+                    <h2 data-i18n="wp.arch.components.title">Components</h2>
+                    <ul>
+                        <li data-i18n="wp.arch.components.list.1" data-i18n-html><strong>The agent</strong> runs on each managed host: Linux, Windows, macOS, FreeBSD, OpenBSD and NetBSD. It reports inventory and state, and carries out the work the server sends it.</li>
+                        <li data-i18n="wp.arch.components.list.2" data-i18n-html><strong>The server</strong> is a Python (FastAPI) application with a React web interface. It listens only on the loopback interface (port 8080 by default) and refuses to bind a public address unless that is explicitly allowed.</li>
+                        <li data-i18n="wp.arch.components.list.3" data-i18n-html><strong>nginx</strong> sits in front of the server and is the only network listener: port 443 for the web interface, the API and agent connections, and port 80 for redirects to HTTPS and the air-gap package trees.</li>
+                        <li data-i18n="wp.arch.components.list.4" data-i18n-html><strong>PostgreSQL</strong> holds the server's data: hosts, inventory, users, settings, history, the audit log and the message queue.</li>
+                        <li data-i18n="wp.arch.components.list.5" data-i18n-html><strong>OpenBAO</strong>, the open source secrets manager, holds the server's secrets. The server packages install it, listening on the loopback interface, and the server falls back to its configuration file where it cannot be installed.</li>
+                        <li data-i18n="wp.arch.components.list.6" data-i18n-html><strong>Licensed engines</strong> add the Professional and Enterprise features. They are compiled modules, delivered as signed bundles and checked by the server before they load.</li>
+                        <li data-i18n="wp.arch.components.list.7" data-i18n-html><strong>The license service</strong>, run by the vendor, is contacted only by a server that has a license key, to check the license and download engines. A server without a license key never contacts it, and a licensed server keeps working offline.</li>
+                    </ul>
+                </section>
+                <section class="wp-section">
+                    <h2 data-i18n="wp.arch.network.title">What crosses the network</h2>
+                    <p data-i18n="wp.arch.network.p1">The agent opens one outbound connection to the server on port 443 and keeps a WebSocket open over it. Where a proxy does not carry WebSockets, the agent falls back to HTTP polling over the same port. The agent opens no listening TCP port on the managed host. Two features listen for UDP traffic: the first-time server discovery step, briefly and on the loopback interface by default, and passive network discovery, an Enterprise feature that listens for mDNS and SSDP announcements only after the server turns it on.</p>
+                    <p data-i18n="wp.arch.network.p2">Administrators reach the web interface and the API through nginx on port 443. The server itself connects out only for the services you use: the license service when it holds a license key, vulnerability, advisory and compliance content sources for the licensed features, the endpoints you configure (mail, webhooks, Grafana, Graylog, backup and off-site storage), and IP geolocation, which the data privacy paper describes. The air-gapped deployment removes every one of these.</p>
+                </section>
+                <section class="wp-section">
+                    <h2 data-i18n="wp.arch.channel.title">How the agent connection is protected</h2>
+                    <p data-i18n="wp.arch.channel.p1">Each layer below defends against something the layer before it cannot.</p>
+                    <ul>
+                        <li data-i18n="wp.arch.channel.list.1" data-i18n-html><strong>TLS with post-quantum key exchange.</strong> nginx negotiates the hybrid key exchange <code>X25519MLKEM768</code> with agents that support it, so recorded traffic stays secret even if classical key exchange is broken later. An administrator can refuse classical connections altogether.</li>
+                        <li data-i18n="wp.arch.channel.list.2" data-i18n-html><strong>Pinned server identity.</strong> The agent pins the SysManage certificate authority and the public keys of the server's newest certificates, so a certificate from some other authority is not enough to impersonate the server.</li>
+                        <li data-i18n="wp.arch.channel.list.3" data-i18n-html><strong>Optional client certificates.</strong> Agents can present a client certificate issued by the SysManage certificate authority. The server checks the authority, the validity period, the host and the current serial number, and an administrator chooses whether certificates are off, optional or enforced. The default is optional.</li>
+                        <li data-i18n="wp.arch.channel.list.4" data-i18n-html><strong>A post-quantum channel inside TLS.</strong> The agent and the server run a second key exchange of their own, hybrid X25519 and ML-KEM-768, authenticated with the server's ML-DSA-87 key that the agent pins, and encrypt every message with AES-256-GCM. A middlebox that terminates TLS, or someone holding a forged certificate, sees only ciphertext.</li>
+                        <li data-i18n="wp.arch.channel.list.5" data-i18n-html><strong>Per-host identity.</strong> Each host has its own token and its own ML-DSA-87 key. Once the server has recorded a host's key, the token alone no longer gets that host a connection.</li>
+                        <li data-i18n="wp.arch.channel.list.6" data-i18n-html><strong>Approval of new hosts.</strong> A new host waits for an administrator to approve it, and the server queues no work for a host that is not approved. An administrator can issue registration keys that approve hosts automatically, optionally limited in uses and lifetime.</li>
+                        <li data-i18n="wp.arch.channel.list.7" data-i18n-html><strong>Signed commands.</strong> Every command is signed when it is queued, with Ed25519 and with ML-DSA-87. The signature covers the message, the host it is for, when it was issued, when it expires and a one-time value. Once an agent holds the server's command keys, it refuses commands that are unsigned, signed by an unknown key, meant for another host, expired or already seen, and it remembers what it has seen across restarts. A row written straight into the database, a relay or a replayed message cannot make a host act.</li>
+                    </ul>
+                </section>
+                <section class="wp-section">
+                    <h2 data-i18n="wp.arch.queue.title">Store and forward</h2>
+                    <p data-i18n="wp.arch.queue.p1">The server does not talk to agents directly from the code that handles a request. Work for a host goes into a message queue in PostgreSQL, with a priority, retries and an expiry, and is delivered when the host is connected. Work can also be held for a maintenance window, for up to 168 hours by default. The agent keeps a queue of its own, so its results survive a lost connection. A host that is switched off or traveling therefore misses nothing; it receives its work when it returns, as long as the work has not expired.</p>
+                </section>
+                <section class="wp-section">
+                    <h2 data-i18n="wp.arch.storage.title">What the server stores, and where secrets live</h2>
+                    <p data-i18n="wp.arch.storage.p1">PostgreSQL holds the inventory each host reports, the history of commands and updates, users and roles, settings, the audit log and the message queue. You choose where the database runs, how it is backed up and who can reach it.</p>
+                    <p data-i18n="wp.arch.storage.p2">OpenBAO holds what would be dangerous in the database: the key the server signs user sessions with, the password salt, the secrets that users store (SSH keys, certificates, database credentials and API keys), backup encryption keys and the credentials for off-site storage. The database keeps only a reference to each secret.</p>
+                    <p data-i18n="wp.arch.storage.p3">Some keys are kept as files instead, on purpose, so that the server can still prove its identity to agents when OpenBAO is unavailable: the command-signing keys and the server's ML-DSA identity key live in the server's certificates directory, readable only by the server, and the server backup includes them.</p>
+                </section>
+                <section class="wp-section">
+                    <h2 data-i18n="wp.arch.users.title">Users, roles and the audit trail</h2>
+                    <ul>
+                        <li data-i18n="wp.arch.users.list.1">Passwords are hashed with Argon2. Sessions use short-lived signed tokens, with the refresh token in an HTTP-only cookie.</li>
+                        <li data-i18n="wp.arch.users.list.2">Time-based one-time passwords with backup codes are available in every edition, and administrators can require them.</li>
+                        <li data-i18n="wp.arch.users.list.3">An account is locked after repeated failed logins (five, for 15 minutes, by default), and logins are throttled per client address.</li>
+                        <li data-i18n="wp.arch.users.list.4">Access is controlled by more than 100 granular roles, in every edition. Single sign-on through LDAP or Active Directory, OpenID Connect, SAML and SCIM provisioning is part of the Enterprise edition.</li>
+                        <li data-i18n="wp.arch.users.list.5">The audit log records logins, changes, commands and agent messages with the user, address, result and details. Each entry carries a SHA-256 digest that reveals an entry edited without recomputing it. The digests are not chained or keyed, so they do not prove that the log is complete, and they do not protect it from someone with write access to the database: send the log to an external system if you need that.</li>
+                    </ul>
+                </section>
+                <section class="wp-section">
+                    <h2 data-i18n="wp.arch.tenancy.title">Multi-tenant isolation</h2>
+                    <p data-i18n="wp.arch.tenancy.p1">In the Enterprise SaaS edition, the multi-tenant edition intended for service providers, each tenant has its own PostgreSQL database, and the server reaches it with credentials leased from OpenBAO for that tenant. Each tenant's backup keys live in an OpenBAO mount of its own, with its own policy. The registry of tenants and the shared data currently live in the server's own database. Multi-tenancy is off unless it is turned on, and the other editions serve one organization.</p>
+                </section>
+                <section class="wp-section">
+                    <h2 data-i18n="wp.arch.privilege.title">What the agent can do on a host</h2>
+                    <p data-i18n="wp.arch.privilege.p1">Managing a host means installing software, changing its configuration and restarting services, so the agent needs administrative power. On the Debian and Red Hat families, SUSE, Arch Linux, FreeBSD and NetBSD, the packages run the agent as an unprivileged service account that reaches root through sudo, for the tools on its package's allowlist only. A few sensitive operations, such as configuration playbooks, which must arrive in a server-signed command, go through a separate root-owned helper that checks its own rules. On Alpine, OpenBSD and macOS the agent runs as root, and on Windows it runs as a service.</p>
+                    <p data-i18n="wp.arch.privilege.p2">The allowlist is broad, because the work is broad: it includes package managers and general file tools. Treat the agent as equivalent to root on every host, and treat whoever can command it accordingly.</p>
+                </section>
+                <section class="wp-section">
+                    <h2 data-i18n="wp.arch.threats.title">Threat model</h2>
+                    <h3 data-i18n="wp.arch.threats.covered.title">What the design defends against</h3>
+                    <ul>
+                        <li data-i18n="wp.arch.threats.covered.list.1">Someone on the network who records or alters agent traffic, now or with a quantum computer later.</li>
+                        <li data-i18n="wp.arch.threats.covered.list.2">Someone who obtains a forged or wrongly issued TLS certificate for your server name.</li>
+                        <li data-i18n="wp.arch.threats.covered.list.3">A middlebox that terminates TLS between agents and the server.</li>
+                        <li data-i18n="wp.arch.threats.covered.list.4">Someone who can write rows into the database or the message queue, or relay and replay messages, but does not hold the server's signing keys.</li>
+                        <li data-i18n="wp.arch.threats.covered.list.5">Someone who steals a host's token without its ML-DSA key, and unknown machines that try to join the fleet.</li>
+                        <li data-i18n="wp.arch.threats.covered.list.6">A tampered or unsigned engine bundle.</li>
+                    </ul>
+                    <h3 data-i18n="wp.arch.threats.outside.title">What it does not defend against</h3>
+                    <ul>
+                        <li data-i18n="wp.arch.threats.outside.list.1" data-i18n-html><strong>A compromised server.</strong> The server holds the keys that sign commands. Whoever controls the server host, its certificates directory or an administrator account can command every host. Protect the server like a domain controller: patch it, limit who can log in to it, require multi-factor authentication for administrators and keep it off networks it does not need.</li>
+                        <li data-i18n="wp.arch.threats.outside.list.2" data-i18n-html><strong>A compromised managed host.</strong> An attacker with root on a host can make its agent report whatever they like about that host. They cannot use it to command other hosts.</li>
+                        <li data-i18n="wp.arch.threats.outside.list.3" data-i18n-html><strong>Database administrators.</strong> Someone with write access to the database can alter the audit log in ways its digests do not reveal.</li>
+                        <li data-i18n="wp.arch.threats.outside.list.4" data-i18n-html><strong>Weakened settings.</strong> If you enable the setting for networks that inspect TLS, agents stop pinning the server certificate. If you allow classical connections or unsigned commands, those protections do not apply.</li>
+                        <li data-i18n="wp.arch.threats.outside.list.5" data-i18n-html><strong>Older versions and missing libraries.</strong> The post-quantum and signature protections described here arrive with SysManage 3.16. An agent enforces signed commands only once it holds the server's command keys, and a server whose cryptographic library lacks ML-DSA sends commands unsigned and logs a warning.</li>
+                    </ul>
+                </section>
+                <section class="wp-verify">
+                    <h2 data-i18n="wp.common.verify">What to verify yourself</h2>
+                    <ul>
+                        <li data-i18n="wp.arch.verify.list.1" data-i18n-html>On a managed host, list the listening sockets (<code>ss -tlnp</code> on Linux, <code>netstat -an</code> elsewhere) and confirm that the agent opens no listening TCP port.</li>
+                        <li data-i18n="wp.arch.verify.list.2">On the server, confirm that only nginx listens on a public address, and that the application and OpenBAO listen on the loopback interface.</li>
+                        <li data-i18n="wp.arch.verify.list.3" data-i18n-html>Connect with <code>openssl s_client -connect your-server:443 -groups X25519MLKEM768</code> from a system with OpenSSL 3.5 or later and confirm the negotiated group.</li>
+                        <li data-i18n="wp.arch.verify.list.4">Compare the post-quantum key fingerprint shown on the server's configuration page with the fingerprint your agents logged.</li>
+                        <li data-i18n="wp.arch.verify.list.5">Insert a command for a host directly into the message queue table on a test server, and confirm that an agent holding the command keys refuses it.</li>
+                        <li data-i18n="wp.arch.verify.list.6" data-i18n-html>Read <code>signed_command.py</code> and <code>pq_channel.py</code>, which are identical in the server and agent repositories.</li>
+                    </ul>
+                </section>
+                <section class="wp-related">
+                    <h2 data-i18n="wp.common.related">Further reading</h2>
+                    <ul>
+                        <li><a href="/docs/security/" data-i18n="wp.arch.related.1">Security documentation</a></li>
+                        <li><a href="/docs/security/pq-channel.html" data-i18n="wp.arch.related.2">The post-quantum agent channel</a></li>
+                        <li><a href="/docs/security/agent-identity.html" data-i18n="wp.arch.related.3">Agent identity</a></li>
+                        <li><a href="/docs/security/secrets-management.html" data-i18n="wp.arch.related.4">Secrets management</a></li>
+                        <li><a href="/docs/security/multi-tenancy.html" data-i18n="wp.arch.related.5">Multi-tenancy security</a></li>
+                        <li><a href="post-quantum-readiness.html" data-i18n="wp.arch.related.6">Post-quantum readiness</a></li>
+                    </ul>
+                    <p class="wp-note wp-print-only" data-i18n="wp.common.print_note">The current version of this paper, in 14 languages, is at sysmanage.org/whitepapers/.</p>
+                </section>
+            </article>
+        </div>
+    </main>
+
+    <script src="/assets/js/i18n.js"></script>
+    <script src="/assets/js/components.js"></script>
+    <script src="/assets/js/navbar.js"></script>
+    <script src="/assets/js/main.js"></script>
+    <script src="/assets/js/whitepapers.js"></script>
+</body>
+</html>

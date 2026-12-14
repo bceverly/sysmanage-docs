@@ -1,0 +1,125 @@
+<!DOCTYPE html>
+<html lang="en" data-i18n-title="docker_compose.title">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title data-i18n="docker_compose.title" data-i18n-html>Install with Docker Compose - SysManage</title>
+    <meta name="description" content="Run the SysManage server with Docker Compose: the server, PostgreSQL, OpenBAO and post-quantum nginx in one stack, with the first run, upgrades and volume backups." data-i18n-attr="content" data-i18n="docker_compose.meta_description">
+    <link rel="stylesheet" href="/assets/css/style.css">
+    <link rel="icon" type="image/svg+xml" href="/assets/images/favicon.svg">
+</head>
+<body data-auto-header="documentation" data-auto-footer>
+    <!-- Header injected automatically by components.js -->
+
+    <main class="docs-main">
+        <div class="container">
+            <div class="docs-breadcrumb">
+                <a href="../" data-i18n="nav.documentation" data-i18n-html>Documentation</a> > <a href="./" data-i18n="server_docs.section_title" data-i18n-html>Server</a> > <span data-i18n="docker_compose.breadcrumb" data-i18n-html>Docker Compose</span>
+            </div>
+
+            <div class="docs-header">
+                <h1 data-i18n="docker_compose.header.title" data-i18n-html>Install with Docker Compose</h1>
+                <p data-i18n="docker_compose.header.subtitle" data-i18n-html>One stack runs the SysManage server, PostgreSQL, OpenBAO and nginx with post-quantum TLS. It is the quickest way to a first server; the <a href="installation.html">native packages</a> remain the choice for an existing PostgreSQL or a host you already manage.</p>
+            </div>
+
+            <div class="docs-content">
+                <section class="docs-section">
+                    <h2 data-i18n="docker_compose.before.title" data-i18n-html>Before You Begin</h2>
+                    <ul>
+                        <li data-i18n="docker_compose.before.docker" data-i18n-html><strong>Docker Engine with the Compose plugin</strong> (<code>docker compose</code>) on a 64-bit Linux host, x86 (amd64) or ARM (arm64).</li>
+                        <li data-i18n="docker_compose.before.host" data-i18n-html><strong>A DNS name and a TLS certificate for it.</strong> Agents connect to that name and check the certificate.</li>
+                        <li data-i18n="docker_compose.before.ports" data-i18n-html><strong>Inbound port 443</strong>, plus port 80 for the HTTPS redirect. Nothing else is published.</li>
+                        <li data-i18n="docker_compose.before.agent" data-i18n-html>The agent is not a container: install it on each host you manage from its <a href="../agent/installation.html">native package</a>.</li>
+                    </ul>
+                </section>
+
+                <section class="docs-section" id="stack">
+                    <h2 data-i18n="docker_compose.stack.title" data-i18n-html>What Runs</h2>
+                    <p data-i18n="docker_compose.stack.intro" data-i18n-html>Only nginx publishes ports. The server shares the network of nginx and listens on its loopback address, and PostgreSQL and OpenBAO sit on an internal network with no route out.</p>
+                    <ul>
+                        <li data-i18n="docker_compose.stack.nginx" data-i18n-html><strong>nginx</strong> with OpenSSL 3.5, built from the same recipe as the <code>sysmanage-nginx</code> package. It serves the console and the API on port 443 and offers post-quantum key exchange (X25519MLKEM768).</li>
+                        <li data-i18n="docker_compose.stack.server" data-i18n-html><strong>sysmanage</strong>, the server, running as an unprivileged user. At every start it migrates its databases, then starts.</li>
+                        <li data-i18n="docker_compose.stack.postgres" data-i18n-html><strong>postgres</strong>, the PostgreSQL 18 database that holds everything the server knows.</li>
+                        <li data-i18n="docker_compose.stack.openbao" data-i18n-html><strong>openbao</strong>, the secrets store, with two helpers: <code>config-init</code> writes the configuration once, and <code>openbao-unseal</code> initializes OpenBAO on the first run and unseals it after every restart.</li>
+                    </ul>
+                    <p data-i18n="docker_compose.stack.images" data-i18n-html>The images are published for amd64 and arm64 on GitHub Container Registry (<code>ghcr.io/bceverly/sysmanage</code> and <code>ghcr.io/bceverly/sysmanage-nginx</code>) and on Docker Hub. Each is signed with cosign and comes with an SBOM.</p>
+                </section>
+
+                <section class="docs-section" id="install">
+                    <h2 data-i18n="docker_compose.install.title" data-i18n-html>Install</h2>
+                    <p data-i18n="docker_compose.install.download" data-i18n-html>Download the Compose bundle of the release you are installing from the <a href="https://github.com/bceverly/sysmanage/releases">GitHub releases page</a>, check its checksum and unpack it. Replace <code>X.Y.Z</code> with the release:</p>
+                    <pre><code>curl -fLO https://github.com/bceverly/sysmanage/releases/download/vX.Y.Z/sysmanage-compose-X.Y.Z.tar.gz
+curl -fLO https://github.com/bceverly/sysmanage/releases/download/vX.Y.Z/sysmanage-compose-X.Y.Z.tar.gz.sha256
+sha256sum -c sysmanage-compose-X.Y.Z.tar.gz.sha256
+tar -xzf sysmanage-compose-X.Y.Z.tar.gz
+cd sysmanage-compose</code></pre>
+                    <p data-i18n="docker_compose.install.setup" data-i18n-html>Run <code>setup.sh</code> with your certificate chain and its key. It writes <code>.env</code> and two random passwords in <code>secrets/</code>, which it never prints, and installs the certificate:</p>
+                    <pre><code>./setup.sh --cert /path/to/fullchain.pem --key /path/to/privkey.pem</code></pre>
+                    <p data-i18n="docker_compose.install.self_signed" data-i18n-html>Only to try SysManage out, <code>./setup.sh --self-signed NAME</code> makes a self-signed certificate instead. Agents check the certificate by default, so they must be told to trust it.</p>
+                    <p data-i18n="docker_compose.install.env" data-i18n-html>Before the first start, set <code>SYSMANAGE_ADMIN_EMAIL</code> in <code>.env</code> to your address. <code>SYSMANAGE_VERSION</code> is already set to the release you downloaded. Then start the stack:</p>
+                    <pre><code>docker compose up -d
+docker compose ps</code></pre>
+                </section>
+
+                <section class="docs-section" id="first-sign-in">
+                    <h2 data-i18n="docker_compose.signin.title" data-i18n-html>First Sign-In</h2>
+                    <p data-i18n="docker_compose.signin.body" data-i18n-html>When <code>docker compose ps</code> shows <code>sysmanage</code> as healthy, open <code>https://your-server/</code> and sign in with the address in <code>SYSMANAGE_ADMIN_EMAIL</code> and the password in <code>secrets/admin_password</code>. That is the recovery account: create your own administrator under Users and use it from then on.</p>
+                </section>
+
+                <section class="docs-section" id="secrets">
+                    <h2 data-i18n="docker_compose.secrets.title" data-i18n-html>Secrets and OpenBAO</h2>
+                    <p data-i18n="docker_compose.secrets.body" data-i18n-html>No secret is passed in an environment variable or written to a log. The database and recovery passwords are files in <code>secrets/</code> that only you can read. The JWT secret and password salt of the server are generated into its configuration at the first start. The unseal key and root token of OpenBAO are kept in the <code>openbao-keys</code> volume, which only the unseal helper mounts.</p>
+                    <p data-i18n="docker_compose.secrets.keep" data-i18n-html><strong>Back up <code>openbao-keys</code> and <code>secrets/</code>.</strong> Without the unseal key, the data in OpenBAO cannot be read again.</p>
+                </section>
+
+                <section class="docs-section" id="verify">
+                    <h2 data-i18n="docker_compose.verify.title" data-i18n-html>Verifying the Images</h2>
+                    <p data-i18n="docker_compose.verify.body" data-i18n-html>The release workflow signs each image with cosign, without a long-lived key. To check an image before you run it:</p>
+                    <pre><code>cosign verify ghcr.io/bceverly/sysmanage:X.Y.Z \
+  --certificate-oidc-issuer https://token.actions.githubusercontent.com \
+  --certificate-identity-regexp '^https://github.com/bceverly/sysmanage/.github/workflows/build-and-release.yml@refs/tags/v'</code></pre>
+                </section>
+
+                <section class="docs-section" id="upgrade">
+                    <h2 data-i18n="docker_compose.upgrade.title" data-i18n-html>Upgrading</h2>
+                    <p data-i18n="docker_compose.upgrade.body" data-i18n-html>Set <code>SYSMANAGE_VERSION</code> in <code>.env</code> to the new release, then pull the images and start the stack again. The server migrates its databases when it starts, as the native packages do on an upgrade, and your volumes are kept.</p>
+                    <pre><code>docker compose pull
+docker compose up -d</code></pre>
+                    <p data-i18n="docker_compose.upgrade.bundle" data-i18n-html>When the release notes say the Compose file changed, download the bundle of that release and replace <code>compose.yaml</code>. Keep your <code>.env</code> and <code>secrets/</code>.</p>
+                    <p data-i18n="docker_compose.upgrade.restart" data-i18n-html>The <strong>Restart</strong> button in the console works in a container too: the server stops cleanly and Docker starts it again. On the command line, <code>docker compose restart sysmanage</code> does the same.</p>
+                </section>
+
+                <section class="docs-section" id="backup">
+                    <h2 data-i18n="docker_compose.backup.title" data-i18n-html>Backing Up the Volumes</h2>
+                    <p data-i18n="docker_compose.backup.intro" data-i18n-html>Run these in the directory with <code>compose.yaml</code> while the stack is running. They write a database dump and one archive per volume. Keep them, with <code>.env</code> and <code>secrets/</code>, in a safe and private place:</p>
+                    <pre><code>umask 077
+mkdir -p backup
+docker compose exec -T postgres sh -c 'pg_dump -U "$POSTGRES_USER" -Fc "$POSTGRES_DB"' &gt; backup/sysmanage-db.dump
+docker compose exec -T sysmanage tar -C / -czf - etc/sysmanage var/lib/sysmanage &gt; backup/sysmanage-files.tar.gz
+docker compose exec -T openbao-unseal tar -C /var/lib/openbao-keys -czf - . &gt; backup/openbao-keys.tar.gz
+docker compose exec -T openbao tar -C /openbao/file -czf - . &gt; backup/openbao-data.tar.gz
+docker compose exec -T nginx tar -C /etc/sysmanage/tls -czf - . &gt; backup/tls.tar.gz
+cp -a .env secrets backup/</code></pre>
+                    <h3 data-i18n="docker_compose.restore.title" data-i18n-html>Restoring</h3>
+                    <p data-i18n="docker_compose.restore.intro" data-i18n-html>Restore into a new directory that holds the <code>compose.yaml</code> and <code>setup.sh</code> of the bundle and your saved <code>.env</code> and <code>secrets/</code>, before that stack has ever started. Copy the <code>backup</code> directory there too:</p>
+                    <pre><code>docker compose run --rm --no-deps -T --entrypoint tar nginx -C /etc/sysmanage/tls -xzf - &lt; backup/tls.tar.gz
+docker compose run --rm --no-deps -T --entrypoint tar openbao -C /openbao/file -xzpf - &lt; backup/openbao-data.tar.gz
+docker compose run --rm --no-deps -T --entrypoint tar openbao-unseal -C /var/lib/openbao-keys -xzpf - &lt; backup/openbao-keys.tar.gz
+docker compose up -d nginx
+docker compose run --rm --no-deps -T -u 0 --cap-add CHOWN --cap-add DAC_OVERRIDE --cap-add FOWNER \
+  --entrypoint tar sysmanage -C / -xzpf - &lt; backup/sysmanage-files.tar.gz
+docker compose up -d --wait postgres
+docker compose exec -T postgres sh -c 'pg_restore -U "$POSTGRES_USER" -d "$POSTGRES_DB" --clean --if-exists --no-owner' &lt; backup/sysmanage-db.dump
+docker compose up -d</code></pre>
+                    <p data-i18n="docker_compose.restore.after" data-i18n-html>OpenBAO is unsealed with the restored key, and the server keeps its configuration, its agent certificate authority and its data.</p>
+                </section>
+            </div>
+        </div>
+    </main>
+    <!-- Footer injected automatically by components.js -->
+    <script src="/assets/js/components.js"></script>
+    <script src="/assets/js/i18n.js"></script>
+    <script src="/assets/js/main.js"></script>
+    <script src="/assets/js/navbar.js"></script>
+</body>
+</html>

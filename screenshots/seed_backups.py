@@ -10,7 +10,9 @@ seeders.  Apply via:  make screenshots-backups-seed
 
 WHAT IT HAS TO SHOW, AND WHY
 ----------------------------
-  * One target, served by freebsd-build-01, whose storage path is on UFS and
+  * One target, served by freebsd-build-01 through restate-proxy at
+    backup.example.com:8443 (the only transport since 3.16), its certificate
+    issued by the VM's own SysManage CA, whose storage path is on UFS and
     is not sealed: the target card's cautions "Not sealed" and "this
     filesystem cannot take snapshots" -- the heads-up the docs describe for
     storage that is not ZFS or btrfs -- next to a healthy storage side (job
@@ -20,8 +22,9 @@ WHAT IT HAS TO SHOW, AND WHY
     dialog shot opens this host.
   * rhel-db-01 "Backing up": a capture running now, with restate's progress
     (paths and bytes read), pausing PostgreSQL while it reads.
-  * debian-app-01 "Failed": the last attempt failed on a stale NFS handle;
-    its last successful backup is a day older (the "Last attempt" line).
+  * debian-app-01 "Failed": the last attempt failed because the proxy did not
+    answer; its last successful backup is a day older (the "Last attempt"
+    line).
   * win11-ws-01 and macos-studio-01 "Not equipped -- Not supported on this
     OS"; freebsd-build-01 itself "Not configured" (it is the storage host).
 
@@ -44,17 +47,20 @@ debian-app-01 still encrypted, no engine -- which shows the break-glass key
 export card at the top of the page.  The normal seed never encrypts, so the
 card stays out of every other Community shot.
 
+THE TARGET is always on restate-proxy at backup.example.com:8443 (3.16 has
+no NFS), its certificate issued by the VM's own SysManage CA through the
+real ``issue_proxy_certificate`` (so the card's "valid until" date is the
+one the product computed).  The storage findings are the ones the agent
+reports for a proxy target: the account, the repository made, its own
+filesystem, append-only, and restate-proxy running with a good certificate
+and every grant accepted.
+
 THE PROXY STATE (SEED_BACKUPS_PROXY=1, make screenshots-backups-proxy): the
-same target switched to restate-proxy at backup.example.com:8443, its
-certificate issued by the VM's own SysManage CA through the real
-``issue_proxy_certificate`` (so the card's "valid until" date is the one
-the product computed), and the storage check reporting restate-proxy not
-installed -- the warning with the Install restate-proxy button.  The
-storage findings are the ones the agent reports for a proxy target: no
-export checks, the repository made.  SEED_BACKUPS_PROXY=pro also saves one
-bandwidth rule (08-18 2MiB/s) and has the storage host report it can apply
-it, for the Professional+ "Bandwidth through restate-proxy" dialog.  The
-normal seed never touches the transport, so every other shot stays on NFS.
+same target with the storage check reporting restate-proxy not installed --
+the warning with the Install restate-proxy button.  SEED_BACKUPS_PROXY=pro
+also saves one bandwidth rule (08-18 2MiB/s) and has the storage host report
+it can apply it, for the Professional+ "Bandwidth through restate-proxy"
+dialog.
 
 THE RESTORE PREVIEW: "Preview" asks the host's agent for a dry-run plan, and
 the demo hosts have no agent.  So this seeder leaves a small helper running
@@ -112,7 +118,8 @@ ABILITIES = ["list", "status", "cache", "verify", "diff", "packages"]
 CLOUD_GROUP = "cloud_backup_enable"
 STORAGE = "freebsd-build-01"
 ALT = os.environ.get("SEED_BACKUPS_ALT", "").strip().lower() in ("1", "true", "yes")
-# "" (NFS, the normal seed), "1" (restate-proxy) or "pro" (and a bandwidth rule).
+# "" (the normal seed), "1" (restate-proxy not installed) or "pro" (and a
+# bandwidth rule).
 PROXY = os.environ.get("SEED_BACKUPS_PROXY", "").strip().lower()
 PROXY = "" if PROXY in ("", "0", "false", "no") else ("pro" if PROXY == "pro" else "1")
 PROXY_HOST = "backup.example.com"
@@ -214,6 +221,8 @@ def _grant_roles(session):
 def _target(session, storage):
     target = BackupTarget(
         id=uuid.uuid4(), name="nas", host_mount_point="/mnt/backups",
+        transport="proxy", proxy_host=PROXY_HOST, proxy_port=PROXY_PORT,
+        proxy_cert_pem=_proxy_cert(),
         storage_host_id=storage.id, storage_path="/srv/backups/restate",
         max_concurrent=2, seal_mode="zfs_snapshot", zfs_dataset="zroot/sysmanage-backups/restate",
         service_account="restate",
@@ -230,23 +239,27 @@ def _finding(code, level="ok", **params):
     return {"code": code, "level": level, "params": params}
 
 
-def _audit(prepared=True, protected=True):
-    """The storage host's check of one repository: the NFS baseline is set
-    up; a repository not yet prepared shares the filesystem and has no
-    export of its own (the mid-migration picture the target card shows)."""
-    found = [_finding(c) for c in ("nfs_server", "nfs_v4", "nfs_v4_only",
-                                   "nfs_local_locks", "nfs_v4_root")]  # fmt: skip
-    found.append(_finding("service_account", account="restate"))
-    if prepared:
-        found += [_finding("own_filesystem", type="zfs"), _finding("export_own"),
-                  _finding("export_restricted"), _finding("export_mapping")]  # fmt: skip
-    else:
-        found += [_finding("own_filesystem", "warning", type="zfs"),
-                  _finding("export_own", "warning")]  # fmt: skip
+def _proxy_findings(installed=True):
+    """restate-proxy's part of the storage check: running, its certificate
+    and every grant accepted -- or not installed at all (SEED_BACKUPS_PROXY)."""
+    if not installed:
+        return [_finding("proxy_running", "error", problem="not_installed")]
+    return [_finding("proxy_running"), _finding("proxy_certificate"),
+            _finding("proxy_grants")]  # fmt: skip
+
+
+def _audit(prepared=True, protected=True, proxy_installed=True):
+    """The storage host's check of one repository on a proxy target, as the
+    agent reports it: the account and the repository made; a repository not
+    yet on its own filesystem (the mid-migration picture the target card
+    shows) and finished backups not yet protected are warnings."""
+    found = [_finding("service_account", account="restate"), _finding("repository_made")]
+    found.append(_finding("own_filesystem", type="zfs") if prepared else
+                 _finding("own_filesystem", "warning", type="zfs"))  # fmt: skip
     found.append(_finding("append_only_layout") if protected else
                  _finding("append_only_layout", "warning", directories=["packs"],
                           unprotected_files=312))  # fmt: skip
-    return found
+    return found + _proxy_findings(proxy_installed)
 
 
 # pylint: disable-next=too-many-arguments
@@ -262,7 +275,6 @@ def _policy(session, target, host, *, keep=None, skip=None, quiesce=(), window=N
         config_version=1, host_acked_version=1, storage_acked_version=1,
         restate_version=RESTATE, storage_restate_version=RESTATE,
         storage_protects=True,
-        storage_nfs_path=f"/restate/{_repo_dir(host)}",
         available_hooks=json.dumps(hooks) if hooks is not None else None,
         host_abilities=json.dumps(abilities) if abilities is not None else None,
         storage_audit=json.dumps(audit or _audit()),
@@ -363,8 +375,7 @@ def _app(session, target, debian, storage):
     _storage(session, policy, storage, good + timedelta(minutes=25), "prune")
     _storage(session, policy, storage, good + timedelta(minutes=35), "check")
     failed = NOW - timedelta(minutes=55)
-    repo = f"/mnt/backups/{_repo_dir(debian)}"
-    message = f"{repo}/lock: Stale file handle"
+    message = f"https://{PROXY_HOST}:{PROXY_PORT}/v1/{debian.id}: the proxy did not answer"
     _run(session, policy, debian, "capture", "failed", failed, 1, exit_code=2,
          result={"schema": 1, "status": "failed", "exit": 2, "message": message},
          message=message)  # fmt: skip
@@ -408,27 +419,12 @@ def _proxy_cert():
     return cert.public_bytes(serialization.Encoding.PEM).decode()
 
 
-def _proxy_audit():
-    """A storage check of one repository on a proxy target, as the agent
-    reports it: the baseline, the repository made (no export checks), its
-    own filesystem, append-only -- and restate-proxy not installed."""
-    found = [_finding(c) for c in ("nfs_server", "nfs_v4", "nfs_v4_only",
-                                   "nfs_local_locks", "nfs_v4_root")]  # fmt: skip
-    found += [_finding("service_account", account="restate"), _finding("repository_made"),
-              _finding("own_filesystem", type="zfs"), _finding("append_only_layout"),
-              _finding("proxy_running", "error", problem="not_installed")]  # fmt: skip
-    return found
-
-
 def _proxy_state(session, target):
-    """SEED_BACKUPS_PROXY: the target on restate-proxy (see the docstring)."""
-    target.transport = "proxy"
-    target.proxy_host = PROXY_HOST
-    target.proxy_port = PROXY_PORT
-    target.proxy_cert_pem = _proxy_cert()
+    """SEED_BACKUPS_PROXY: restate-proxy not installed on the storage host
+    yet, and with "pro" one bandwidth rule (see the docstring)."""
     target.proxy_bandwidth = json.dumps(PROXY_BANDWIDTH) if PROXY == "pro" else None
     for policy in session.query(BackupPolicy).filter(BackupPolicy.target_id == target.id):
-        policy.storage_audit = json.dumps(_proxy_audit())
+        policy.storage_audit = json.dumps(_audit(proxy_installed=False))
         policy.storage_abilities = json.dumps(["proxy_bandwidth"]) if PROXY == "pro" else None
 
 
@@ -587,7 +583,7 @@ def main() -> None:
               f"policies, {session.query(BackupSnapshot).count()} snapshots; "
               f"restore-preview helper running (pid {pid}, two hours)"
               f"{'; ALTERNATE state: lapsed license, rhel-db-01 + debian-app-01 encrypted' if ALT else ''}"
-              f"{f'; PROXY state: restate-proxy at {PROXY_HOST}:{PROXY_PORT}' if PROXY else ''}"
+              f"{'; PROXY state: restate-proxy not installed' if PROXY else ''}"
               f"{', one bandwidth rule' if PROXY == 'pro' else ''}")
     finally:
         session.close()

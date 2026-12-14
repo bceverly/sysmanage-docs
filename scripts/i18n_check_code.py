@@ -32,7 +32,7 @@ REPO = Path(__file__).resolve().parent.parent
 LOCALES = REPO / "assets" / "locales"
 EN = "en"
 _CODE = re.compile(r"<code\b[^>]*>(.*?)</code>", re.S)
-_DASH = re.compile("[–—]")
+_DASH = re.compile("[\u2013\u2014]")
 
 
 def flatten(node, prefix=""):

@@ -16,8 +16,9 @@ WHAT IT HAS TO SHOW, AND WHY
 ----------------------------
   * A clone needs an Ubuntu x86_64 host whose backups are served through
     restate-proxy, from a storage host that can write the installer seed,
-    and a KVM hypervisor host.  ubuntu-web-01 is on nas (NFS), so the clone
-    and drill shots use ubuntu-ws-07: it gets a policy on nas-2 with six
+    and a KVM hypervisor host.  ubuntu-web-01 is on nas, whose storage
+    host does not report ``clone_vm``, so the clone and drill shots use
+    ubuntu-ws-07: it gets a policy on nas-2 with six
     nightly snapshots, and nas-2's storage host reports ``clone_vm``.
     debian-app-01 becomes the KVM hypervisor host (a privileged agent that
     reported KVM), so both dialogs offer it.
@@ -163,10 +164,14 @@ def _source_policy(session, source, nas2):
     session.add(policy)
     session.flush()
     names = []
+    # The last 01:12 already past, then the five nights before it: a run
+    # between midnight and 01:12 used to move only the newest night back a
+    # day, onto the night before's name (uq_backup_snapshot_name).
+    last = NOW.replace(hour=1, minute=12, second=0, microsecond=0)
+    if last > NOW:
+        last -= timedelta(days=1)
     for day in range(6, 0, -1):
-        at = (NOW - timedelta(days=day - 1)).replace(hour=1, minute=12, second=0)
-        if at > NOW:
-            at -= timedelta(days=1)
+        at = last - timedelta(days=day - 1)
         names.append(_snap(at))
         session.add(BackupSnapshot(
             id=uuid.uuid4(), policy_id=policy.id, host_id=source.id, name=names[-1],

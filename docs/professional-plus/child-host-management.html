@@ -147,6 +147,39 @@
                             <li data-i18n="docs.proplus.child_host.create.field_hostname" data-i18n-html><strong>Hostname:</strong> Unique identifier for the child host (suggested format: parent-wsl-distro)</li>
                             <li data-i18n="docs.proplus.child_host.create.field_username" data-i18n-html><strong>Username:</strong> The non-root user account to create</li>
                             <li data-i18n="docs.proplus.child_host.create.field_password" data-i18n-html><strong>Password:</strong> Password for the new user account (not stored by SysManage)</li>
+                            <li data-i18n="docs.proplus.child_host.create.field_resources" data-i18n-html><strong>Resources:</strong> vCPUs, Memory (GiB) and Disk (GiB), each shown only for hypervisors that honor it (see Sizing below)</li>
+                        </ul>
+                    </div>
+
+                    <div class="creation-sizing">
+                        <h3 data-i18n="docs.proplus.child_host.sizing.title" data-i18n-html>Sizing: vCPUs, Memory and Disk</h3>
+                        <p data-i18n="docs.proplus.child_host.sizing.intro" data-i18n-html>The Create Child Host dialog has a <strong>Resources</strong> section with <strong>vCPUs</strong>, <strong>Memory (GiB)</strong> and <strong>Disk (GiB)</strong> fields. Each field appears only for hypervisors that honor it.</p>
+                        <p data-i18n="docs.proplus.child_host.sizing.units" data-i18n-html>Units are binary (GiB and MiB). Through the API, memory accepts <code>4G</code>, <code>4096M</code>, <code>4GiB</code> or a bare number of MiB, and disk accepts <code>20G</code>, <code>1T</code> or a bare number of GiB. Disk must be a whole number of GiB.</p>
+                        <p data-i18n="docs.proplus.child_host.sizing.defaults_intro" data-i18n-html>Defaults come from the distribution you choose:</p>
+                        <ul>
+                            <li data-i18n="docs.proplus.child_host.sizing.default_linux" data-i18n-html><strong>Most Linux distributions:</strong> 2 vCPUs, 2 GiB memory and a 20 GiB disk.</li>
+                            <li data-i18n="docs.proplus.child_host.sizing.default_small" data-i18n-html><strong>Alpine and OpenBSD:</strong> 1 vCPU and 1 GiB memory. Alpine also defaults to an 8 GiB disk.</li>
+                            <li data-i18n="docs.proplus.child_host.sizing.default_windows" data-i18n-html><strong>Windows Server:</strong> 2 vCPUs, 4 GiB memory (minimum 2 GiB) and a 64 GiB disk (minimum 32 GiB).</li>
+                        </ul>
+                        <p data-i18n="docs.proplus.child_host.sizing.limits" data-i18n-html>Each distribution also has a minimum; Ubuntu, for example, needs at least 1 GiB memory and 10 GiB disk. The hard ceilings are 64 vCPUs, 1 TiB memory and 64 TiB disk.</p>
+                        <p data-i18n="docs.proplus.child_host.sizing.parent" data-i18n-html>The dialog shows the parent host's reported logical CPUs, memory and, where the figure is reliable, free disk space. Asking for more vCPUs or memory than the parent has shows an overcommit warning, but is allowed.</p>
+                        <p data-i18n="docs.proplus.child_host.sizing.disk_check" data-i18n-html>A disk larger than the parent's reported free space is refused only where that figure is reliable: on KVM (free space of the filesystem holding <code>/var/lib/libvirt/images</code>) and OpenBSD vmm (<code>/var/vmm</code>). On bhyve and LXD the storage location is configurable -- often a ZFS dataset or an LXD storage pool -- so no free-space check is made.</p>
+                        <p data-i18n="docs.proplus.child_host.sizing.validation" data-i18n-html>The server validates every value itself and never trusts the dialog. A malformed or out-of-range value, or a field the hypervisor cannot honor, is refused with HTTP 422 and a message saying why, and nothing is created.</p>
+                        <p data-i18n="docs.proplus.child_host.sizing.hv_intro" data-i18n-html>What each hypervisor honors:</p>
+                        <ul>
+                            <li data-i18n="docs.proplus.child_host.sizing.hv_kvm" data-i18n-html><strong>KVM / libvirt:</strong> vCPUs, memory and disk. vCPUs and memory are passed to <code>virt-install</code> as <code>--vcpus</code> and <code>--memory</code>; the disk image is resized with <code>qemu-img</code>.</li>
+                            <li data-i18n="docs.proplus.child_host.sizing.hv_bhyve" data-i18n-html><strong>bhyve (FreeBSD, vm-bhyve):</strong> vCPUs, memory and disk, passed to <code>vm create</code> as <code>-c</code>, <code>-m</code> and <code>-s</code>; a cloud image is grown to the requested size.</li>
+                            <li data-i18n="docs.proplus.child_host.sizing.hv_vmm" data-i18n-html><strong>OpenBSD vmm:</strong> memory and disk only. vmm gives every guest exactly one vCPU, so the vCPU field is hidden and the API accepts only 1.</li>
+                            <li data-i18n="docs.proplus.child_host.sizing.hv_lxd" data-i18n-html><strong>LXD containers:</strong> optional limits -- vCPUs (<code>limits.cpu</code>), memory (<code>limits.memory</code>) and root disk size. Leave a field empty for no limit. A root disk size needs a storage pool that can enforce quotas (zfs, btrfs, lvm, ceph); on a <code>dir</code> pool the creation fails with a message instead of silently ignoring the size.</li>
+                            <li data-i18n="docs.proplus.child_host.sizing.hv_wsl" data-i18n-html><strong>WSL:</strong> nothing per distribution. All WSL 2 distributions on a Windows host share one virtual machine whose processors and memory are set for the whole parent (per Windows user) in <code>%UserProfile%\.wslconfig</code>, and WSL virtual disks grow on demand. The dialog says so instead of showing the fields, and the API refuses sizing for WSL.</li>
+                            <li data-i18n="docs.proplus.child_host.sizing.hv_other" data-i18n-html><strong>Hyper-V and VirtualBox:</strong> SysManage does not create child hosts on these, so sizing does not apply.</li>
+                        </ul>
+                        <p data-i18n="docs.proplus.child_host.sizing.after" data-i18n-html>After creation, the child host's row in the Child Hosts tab shows the configured size, for example "2 vCPUs, 4 GiB, 20 GiB". This is the size that was asked for at creation, not a live measurement. Hosts created before sizing was available, WSL instances and LXD containers without limits show nothing there.</p>
+                        <p data-i18n="docs.proplus.child_host.sizing.api_intro" data-i18n-html>Through the API:</p>
+                        <ul>
+                            <li data-i18n="docs.proplus.child_host.sizing.api_sizing" data-i18n-html><code>GET /api/v1/host/{host_id}/virtualization/sizing</code> with the query parameters <code>child_type</code> (for example <code>kvm</code>) and <code>distribution</code> (the distribution's install identifier) returns the supported fields, defaults, minimums, maximums and the parent's figures: <code>cpus</code>, <code>memory_mb</code>, <code>disk_free_gb</code>, <code>disk_free_reliable</code> and <code>disk_path</code>.</li>
+                            <li data-i18n="docs.proplus.child_host.sizing.api_create" data-i18n-html><code>POST /api/v1/host/{host_id}/virtualization/create-child</code> accepts <code>cpus</code>, <code>memory</code> and <code>disk_size</code>.</li>
+                            <li data-i18n="docs.proplus.child_host.sizing.api_list" data-i18n-html><code>GET /api/v1/host/{host_id}/children</code> returns <code>configured_cpus</code>, <code>configured_memory_mb</code> and <code>configured_disk_gb</code> for each child host.</li>
                         </ul>
                     </div>
 

@@ -41,6 +41,12 @@
                 activePattern: /\/docs\//
             },
             {
+                href: '/whitepapers/',
+                text: 'Whitepapers',
+                i18n: 'nav.whitepapers',
+                activePattern: /\/whitepapers\//
+            },
+            {
                 href: '/download/',
                 text: 'Download',
                 i18n: 'nav.download',

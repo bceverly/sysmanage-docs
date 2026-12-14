@@ -104,7 +104,7 @@ class I18n {
                 }
             }
         } catch (error) {
-            console.error(`Error loading language ${langCode}:`, error);
+            console.error('Error loading language %s:', langCode, error);
         }
     }
 
@@ -395,6 +395,9 @@ class I18n {
             const found = this.lookup(titleKey);
             document.title = found !== undefined ? found : this.originalTitle;
         }
+        // Pages that build text from translated elements (the roadmap's
+        // edition badges) refresh themselves on this.
+        document.dispatchEvent(new CustomEvent('i18n:applied'));
     }
 
     t(key, params = {}) {

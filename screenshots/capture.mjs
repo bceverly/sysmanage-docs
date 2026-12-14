@@ -391,6 +391,10 @@ async function diagnose(page, shot, err) {
 // times on exactly those transient errors so one abort doesn't fail the whole
 // (expensive, multi-tier, VM-rebuilding) screenshot run.
 async function gotoWithRetry(page, url, opts, attempts = 3) {
+  // Same page but a different "#": the SPA does not reload, so a dialog left
+  // open by the last shot blocks every click.  Leave first (2026-12-14).
+  const strip = (u) => String(u).split('#')[0];
+  if (strip(page.url()) === strip(url)) await page.goto('about:blank').catch(() => {});
   for (let i = 1; i <= attempts; i++) {
     try {
       await page.goto(url, opts);

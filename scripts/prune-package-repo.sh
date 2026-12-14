@@ -53,7 +53,13 @@ echo "Starting repo/ size: $(du -sh "$REPO" | cut -f1)"
 
 # Pass 1 -- version-DIRECTORY layouts (immediate children are version dirs that
 # hold package files): apt pool/main, server/rpm/centos, the BSD/win/mac dirs.
+# A version dir is never itself a parent: OpenBSD nests one directory per OS
+# release inside it (openbsd/packages/<v>/7.9/, <v>/8.0/), and "7.9" looks
+# like a version, so without this skip KEEP=1 would delete 7.9's package from
+# every version it keeps.  Those release dirs go with their version dir (the
+# rm -rf below; R2 deletes a pruned directory recursively).
 find "$REPO" -type d | while IFS= read -r d; do
+  basename "$d" | grep -qE "^${VERSION_RE}$" && continue
   for sub in "$d"/*/; do
     b=$(basename "$sub" 2>/dev/null) || continue
     if echo "$b" | grep -qE "^${VERSION_RE}$" && ls "$sub"*.* 2>/dev/null | grep -qE "$PKG_RE"; then
@@ -139,7 +145,7 @@ if [ "$DRY_RUN" = "0" ]; then
   # line points at /usr/share/keyrings/sysmanage-archive-keyring.gpg, so the
   # file users curl has to exist somewhere stable -- and next to the repo it
   # verifies is where people look for it.  Dearmored: apt wants a binary
-  # keyring, not ASCII armour.  Exported from the signing key we just used, so
+  # keyring, not ASCII armor.  Exported from the signing key we just used, so
   # the keyring and the signature can never describe different keys.
   #
   # Derive the apt roots from a real pool/main, exactly as the reindex loop
@@ -170,7 +176,7 @@ if [ "$DRY_RUN" = "0" ]; then
       exit 1
     fi
   fi
-  # Publish the RPM public key.  dnf/zypper want ASCII armour at a gpgkey=
+  # Publish the RPM public key.  dnf/zypper want ASCII armor at a gpgkey=
   # URL (unlike apt, which wants a binary keyring), so this is the same key in
   # the other encoding.  Without it `gpgcheck=1` cannot be turned on at all --
   # which is why the rpm repos were still consumed with gpgcheck=0 long after

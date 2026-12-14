@@ -1,0 +1,145 @@
+<!DOCTYPE html>
+<html lang="en" data-i18n-title="wp.sdl.page_title">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title data-i18n="wp.sdl.page_title">Secure Development Lifecycle and Vulnerability Disclosure - SysManage Whitepapers</title>
+    <meta name="description" data-i18n="wp.sdl.meta_description" data-i18n-attr="content" content="How SysManage is built, checked and released, how to report a vulnerability, what the published response targets are, and how a fix reaches your server and agents.">
+    <link rel="stylesheet" href="/assets/css/style.css">
+    <link rel="stylesheet" href="/assets/css/whitepapers.css">
+    <link rel="icon" type="image/svg+xml" href="/assets/images/favicon.svg">
+</head>
+<body data-auto-header="whitepapers" data-auto-footer>
+    <!-- Header injected automatically by components.js / navbar.js -->
+    <main class="wp-main">
+        <div class="container">
+            <div class="docs-breadcrumb">
+                <a href="./" data-i18n="wp.common.crumb">Whitepapers</a> &gt; <span data-i18n="wp.sdl.crumb">Secure development lifecycle</span>
+            </div>
+            <article class="wp-paper">
+                <header class="wp-header">
+                    <p class="eyebrow" data-i18n="wp.common.eyebrow">SysManage whitepaper</p>
+                    <h1 data-i18n="wp.sdl.title">Secure Development Lifecycle and Vulnerability Disclosure</h1>
+                    <p class="wp-subtitle" data-i18n="wp.sdl.subtitle">How SysManage is built, checked and released, how to report a vulnerability, and how a fix reaches your server and your agents.</p>
+                    <p class="wp-meta" data-i18n="wp.common.meta">December 2026. Checked against the SysManage source code, configuration and build pipeline as they stood at the time of writing.</p>
+                    <div class="wp-actions">
+                        <a href="/whitepapers/pdf/secure-development-lifecycle-en.pdf" class="btn btn-primary" data-wp-pdf="secure-development-lifecycle" data-i18n="wp.common.download_pdf">Download PDF</a>
+                        <a href="./" class="btn btn-outline" data-i18n="wp.common.all_papers">All whitepapers</a>
+                    </div>
+                </header>
+                <section class="wp-summary">
+                    <h2 data-i18n="wp.common.exec_summary">Executive summary</h2>
+                    <p data-i18n="wp.sdl.summary.p1">A systems management tool runs with administrative rights on every host it manages, so the way it is written, checked and shipped is part of your attack surface. This paper describes the development process behind SysManage as it is today: the automated checks in its build pipeline, how releases and add-on engines are signed, how to report a vulnerability, and how a fix reaches a running installation.</p>
+                    <p data-i18n="wp.sdl.summary.p2">In short: the server and the agent are open source under the GNU Affero General Public License, so you can read every line that runs on your hosts. Every push and pull request runs the test suites on Linux, Windows and macOS together with security scanners, and a release tag reruns the tests on four Python versions with a coverage floor. Package repositories are signed, packages carry a software bill of materials, and the licensed engines are signed twice, with Ed25519 and the post-quantum ML-DSA-87, and checked before they load. Vulnerabilities are reported by email to security@sysmanage.org, with acknowledgment promised within 48 hours.</p>
+                    <p data-i18n="wp.sdl.summary.p3">The paper also lists what is not in place yet, such as signed build provenance and Apple notarization, so that you can weigh the process as it is rather than as it is planned.</p>
+                </section>
+                <section class="wp-section">
+                    <h2 data-i18n="wp.sdl.why.title">Why the development process matters</h2>
+                    <p data-i18n="wp.sdl.why.p1">An attacker who cannot break into your network directly can try to break into the software you already trust. A management agent is an attractive target for that kind of supply-chain attack: one malicious change that reaches the agent reaches every host it runs on. The defenses are therefore not only in the running product but also in how changes are reviewed, tested, built and delivered.</p>
+                    <p data-i18n="wp.sdl.why.p2">SysManage is made of three code bases. The server (a FastAPI backend with a React web interface) and the agent are published under the GNU Affero General Public License version 3. The Professional and Enterprise features are delivered as compiled engines from a separate, proprietary code base, and the server loads them only as signed bundles. Because the server and the agent are open source, everything that runs with administrative rights on a managed host can be read and audited by you.</p>
+                </section>
+                <section class="wp-section">
+                    <h2 data-i18n="wp.sdl.gates.title">The checks every change passes</h2>
+                    <p data-i18n="wp.sdl.gates.p1">The checks below are taken from the build pipeline definitions in the server and agent repositories as they are today. A check marked as gating fails the build when it finds a problem; a check marked as reported runs and publishes its findings but does not stop the build by itself.</p>
+                    <h3 data-i18n="wp.sdl.gates.tests.title">Tests</h3>
+                    <ul>
+                        <li data-i18n="wp.sdl.gates.tests.list.1">Every push and pull request runs the server backend tests on Linux against PostgreSQL and on Windows and macOS, and the agent tests on Linux, Windows and macOS (gating).</li>
+                        <li data-i18n="wp.sdl.gates.tests.list.2">The server backend must keep at least 83% line coverage; the build fails below that (gating). The web interface has its own coverage thresholds in its test configuration.</li>
+                        <li data-i18n="wp.sdl.gates.tests.list.3">For the server, a release tag reruns the backend tests on Python 3.11, 3.12, 3.13 and 3.14, and the release workflow waits for them before it publishes anything.</li>
+                        <li data-i18n="wp.sdl.gates.tests.list.4">Browser tests of the web interface run with Playwright.</li>
+                        <li data-i18n="wp.sdl.gates.tests.list.5">A dedicated test suite checks the code for the classes of weakness Steve Christey of MITRE called unforgivable in 2007, such as injection, cross-site scripting and weak cryptography. It runs in the server, the agent, the engines and the website.</li>
+                    </ul>
+                    <h3 data-i18n="wp.sdl.gates.static.title">Static analysis</h3>
+                    <ul>
+                        <li data-i18n="wp.sdl.gates.static.list.1">Bandit scans the Python code for security problems of medium severity and above (gating).</li>
+                        <li data-i18n="wp.sdl.gates.static.list.2">CodeQL analyzes the Python and TypeScript code of the server with its security-and-quality queries on every pull request, on every push to the main branches and weekly.</li>
+                        <li data-i18n="wp.sdl.gates.static.list.3">Semgrep scans with public rule sets, including OWASP Top 10 and Trail of Bits rules; in the pipeline its findings are reported to code scanning, and the local security target that the pre-push hook runs fails on them.</li>
+                        <li data-i18n="wp.sdl.gates.static.list.4">Black, Pylint and ESLint (with zero warnings allowed) check the code style at release time, and no source file may grow beyond 1000 lines, a limit the lint target enforces.</li>
+                    </ul>
+                    <h3 data-i18n="wp.sdl.gates.deps.title">Dependencies and secrets</h3>
+                    <ul>
+                        <li data-i18n="wp.sdl.gates.deps.list.1">Safety checks the Python dependencies against known vulnerabilities (gating).</li>
+                        <li data-i18n="wp.sdl.gates.deps.list.2">TruffleHog searches the repository for verified leaked credentials (gating).</li>
+                        <li data-i18n="wp.sdl.gates.deps.list.3">pip-audit, npm audit and Snyk add further dependency reports (reported).</li>
+                        <li data-i18n="wp.sdl.gates.deps.list.4">Dependabot proposes dependency updates weekly, and waits seven days after a new version is published before proposing it, so that a compromised release has time to be noticed first.</li>
+                        <li data-i18n="wp.sdl.gates.deps.list.5">Every third-party action in the server, agent and engine pipelines is pinned to a full commit hash rather than a movable tag.</li>
+                    </ul>
+                </section>
+                <section class="wp-section">
+                    <h2 data-i18n="wp.sdl.release.title">How releases are built and signed</h2>
+                    <ul>
+                        <li data-i18n="wp.sdl.release.list.1" data-i18n-html><strong>Signed package repositories.</strong> The apt and rpm repositories at repo.sysmanage.org are signed with the SysManage package signing key, an RSA-4096 key whose public part is published on this website. The installation pages never tell you to turn signature checking off.</li>
+                        <li data-i18n="wp.sdl.release.list.2" data-i18n-html><strong>Checksums.</strong> Every release artifact is published with its SHA-256 checksum.</li>
+                        <li data-i18n="wp.sdl.release.list.3" data-i18n-html><strong>Software bill of materials.</strong> The server and agent package builds produce CycloneDX bills of materials, and the server .deb package carries them in <code>/usr/share/doc/sysmanage/sbom/</code>, ready for a vulnerability scanner of your choice.</li>
+                        <li data-i18n="wp.sdl.release.list.4" data-i18n-html><strong>Signed engines.</strong> Professional and Enterprise engine bundles are signed with Ed25519 and with ML-DSA-87, and the publishing step fails rather than publish an unsigned bundle. The server checks the signatures before it loads an engine.</li>
+                        <li data-i18n="wp.sdl.release.list.5" data-i18n-html><strong>Bundled Python and OpenSSL kept current.</strong> Where SysManage packages bring their own Python and OpenSSL, a scheduled job checks for new patch releases every three hours. The job is designed to put a critical OpenSSL or CPython security fix into the next patch release without waiting; other updates follow weekly.</li>
+                    </ul>
+                    <h3 data-i18n="wp.sdl.release.gaps.title">Known gaps</h3>
+                    <p data-i18n="wp.sdl.release.gaps.p1">The agent repository keeps a list of known gaps in its security policy. Today it says that OpenBSD agent packages are not signed and Alpine packages are signed with a temporary key, so in both cases the agent checks the published SHA-256 over HTTPS instead, and that the macOS package is not yet signed with an Apple Developer ID or notarized. Windows code signing is not in place either.</p>
+                </section>
+                <section class="wp-section">
+                    <h2 data-i18n="wp.sdl.report.title">Reporting a vulnerability</h2>
+                    <p data-i18n="wp.sdl.report.p1" data-i18n-html>Please report a suspected vulnerability privately, by email to <strong>security@sysmanage.org</strong>, and do not open a public issue for it. Include a description of the problem, the steps to reproduce it, your assessment of its impact, a suggested fix if you have one, and how to reach you.</p>
+                    <ul>
+                        <li data-i18n="wp.sdl.report.list.1" data-i18n-html><strong>Acknowledgment within 48 hours.</strong> The published security policy commits to acknowledging every report within 48 hours.</li>
+                        <li data-i18n="wp.sdl.report.list.2" data-i18n-html><strong>Updates every 7 days.</strong> The policy promises an update at least every seven days until the issue is resolved.</li>
+                        <li data-i18n="wp.sdl.report.list.3" data-i18n-html><strong>Coordinated disclosure.</strong> The fix is developed and tested first, released together with a security advisory, and the details are made public only once the fix is available. Reporters are credited in the advisory if they wish.</li>
+                        <li data-i18n="wp.sdl.report.list.4" data-i18n-html><strong>Encrypted reports.</strong> An encryption key for reports has not been published yet. If your report needs a secure channel, say so in a first message without the details, and one will be arranged.</li>
+                    </ul>
+                    <p data-i18n="wp.sdl.report.p2">The policy does not set fix deadlines by severity. The response targets above are the commitments that exist today.</p>
+                </section>
+                <section class="wp-section">
+                    <h2 data-i18n="wp.sdl.fixes.title">How a fix reaches your installation</h2>
+                    <ul>
+                        <li data-i18n="wp.sdl.fixes.list.1" data-i18n-html><strong>Patch releases.</strong> Changes, fixes included, ship as frequent patch releases, numbered in the fourth part of the version. The release notes on this website describe each release.</li>
+                        <li data-i18n="wp.sdl.fixes.list.2" data-i18n-html><strong>The server</strong> is upgraded with your operating system package manager from the signed repositories (or the package for your platform), followed by the database migration the upgrade guide describes.</li>
+                        <li data-i18n="wp.sdl.fixes.list.3" data-i18n-html><strong>Agents</strong> show as needing an update in the web interface when a newer agent is published, and an administrator can upgrade them from there. Linux hosts installed from a repository upgrade through their package manager; on Windows, macOS, the BSDs, Alpine and Arch Linux the agent downloads the new package over HTTPS and refuses it unless its SHA-256 matches the published checksum.</li>
+                        <li data-i18n="wp.sdl.fixes.list.4" data-i18n-html><strong>Engines</strong> are downloaded by your server as signed bundles and checked before loading.</li>
+                        <li data-i18n="wp.sdl.fixes.list.5" data-i18n-html><strong>Operating system patches</strong> on managed hosts are applied by SysManage itself, by hand or, in the Enterprise edition, by automatic update policies with separate waiting periods for regular and critical patches.</li>
+                    </ul>
+                </section>
+                <section class="wp-section">
+                    <h2 data-i18n="wp.sdl.review.title">Contributions and review</h2>
+                    <p data-i18n="wp.sdl.review.p1">Contributions are made as pull requests, reviewed by the maintainers for correctness, style and tests, and must pass the same pipeline as every other change, whoever or whatever wrote them. There is no separate path into a release.</p>
+                </section>
+                <section class="wp-section">
+                    <h2 data-i18n="wp.sdl.planned.title">Planned improvements</h2>
+                    <p data-i18n="wp.sdl.planned.p1">The following are planned and not in place today. They are listed so you can judge the process as it is:</p>
+                    <ul>
+                        <li data-i18n="wp.sdl.planned.list.1">Security checks of the build pipelines themselves, such as zizmor, actionlint, the OpenSSF Scorecard and runner hardening.</li>
+                        <li data-i18n="wp.sdl.planned.list.2">Proof that each release tarball equals the tagged source, refusal of hidden and bidirectional control characters and of opaque binary content in the source, and Semgrep rules written to spot backdoors.</li>
+                        <li data-i18n="wp.sdl.planned.list.3">A comparison of each release's behavior with the previous one, and signed build provenance.</li>
+                        <li data-i18n="wp.sdl.planned.list.4">Code owners for sensitive paths, Apple Developer ID signing and notarization of the macOS packages, and a published encryption key for vulnerability reports.</li>
+                    </ul>
+                </section>
+                <section class="wp-verify">
+                    <h2 data-i18n="wp.common.verify">What to verify yourself</h2>
+                    <ul>
+                        <li data-i18n="wp.sdl.verify.list.1" data-i18n-html>Read the pipeline definitions yourself: the <code>.github/workflows</code> directory of the server and agent repositories on GitHub shows every check described here, and whether it is allowed to fail.</li>
+                        <li data-i18n="wp.sdl.verify.list.2">Check a package repository signature: import the published signing key and let apt or dnf verify the repository metadata, or check a downloaded file against its published SHA-256 checksum.</li>
+                        <li data-i18n="wp.sdl.verify.list.3" data-i18n-html>Install the server .deb and feed the bill of materials in <code>/usr/share/doc/sysmanage/sbom/</code> to your own vulnerability scanner.</li>
+                        <li data-i18n="wp.sdl.verify.list.4">Read the security policy in the agent repository, including its list of known gaps, and compare it with this paper.</li>
+                        <li data-i18n="wp.sdl.verify.list.5">Send a test message to security@sysmanage.org that says it is a test, and time the acknowledgment.</li>
+                    </ul>
+                </section>
+                <section class="wp-related">
+                    <h2 data-i18n="wp.common.related">Further reading</h2>
+                    <ul>
+                        <li><a href="/docs/security/reporting.html" data-i18n="wp.sdl.related.1">Security vulnerability reporting</a></li>
+                        <li><a href="/docs/security/" data-i18n="wp.sdl.related.2">Security documentation</a></li>
+                        <li><a href="/docs/release-notes.html" data-i18n="wp.sdl.related.3">Release notes</a></li>
+                        <li><a href="operational-security-ai.html" data-i18n="wp.sdl.related.4">Operational security of a systems management tool in the AI age</a></li>
+                    </ul>
+                    <p class="wp-note wp-print-only" data-i18n="wp.common.print_note">The current version of this paper, in 14 languages, is at sysmanage.org/whitepapers/.</p>
+                </section>
+            </article>
+        </div>
+    </main>
+
+    <script src="/assets/js/i18n.js"></script>
+    <script src="/assets/js/components.js"></script>
+    <script src="/assets/js/navbar.js"></script>
+    <script src="/assets/js/main.js"></script>
+    <script src="/assets/js/whitepapers.js"></script>
+</body>
+</html>

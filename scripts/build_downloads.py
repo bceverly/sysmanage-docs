@@ -84,11 +84,16 @@ class Fetcher:
 
     @staticmethod
     def _get(url: str, headers: Dict[str, str]) -> Optional[bytes]:
+        # https only: some URLs come from API answers (Launchpad links), and
+        # urllib would also open file:// or ftp://.
+        if not url.startswith("https://"):
+            raise Unreachable(f"{url}: not an https URL")
         request = urllib.request.Request(url, headers={"User-Agent": AGENT, **headers})
         last = "no answer"
         for _attempt in range(3):
             try:
-                with urllib.request.urlopen(request, timeout=TIMEOUT) as response:  # nosec B310  # https only, fixed hosts
+                # nosemgrep: dynamic-urllib-use-detected -- the scheme is checked to be https above
+                with urllib.request.urlopen(request, timeout=TIMEOUT) as response:  # nosec B310  # https only, checked above
                     return response.read()
             except urllib.error.HTTPError as error:
                 if error.code in (403, 404, 410):

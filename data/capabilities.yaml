@@ -130,7 +130,7 @@ groups:
         since: "1.1"
         os: {linux: partial, windows: partial, macos: partial, freebsd: yes, openbsd: yes, netbsd: yes}
         notes:
-          linux: apt, dnf/yum, zypper, pacman and snap; not apk (Alpine) or Flatpak.
+          linux: apt, dnf/yum, zypper, pacman, apk and snap; Flatpak apps can be removed but not installed.
           windows: winget and Chocolatey; not Scoop.
           macos: Homebrew only.
       - id: updates
@@ -149,9 +149,13 @@ groups:
         edition: community
         status: available
         since: "1.1"
-        os: {linux: partial, windows: yes, macos: yes, freebsd: yes, openbsd: yes, netbsd: no}
+        os: {linux: yes, windows: partial, macos: partial, freebsd: yes, openbsd: yes, netbsd: yes}
         notes:
-          linux: Ubuntu, Fedora and openSUSE.
+          linux: Ubuntu, Debian, Fedora, the RHEL family (with leapp), Amazon Linux 2023, openSUSE, SUSE Linux Enterprise and Alpine. Arch Linux is a rolling release and Amazon Linux 2 has no in-place upgrade.
+          windows: Feature updates on desktop editions; Windows Server has none.
+          macos: Intel Macs; on Apple silicon the upgrade needs a volume owner's password.
+          freebsd: With freebsd-update, finished automatically after the reboot.
+          netbsd: With pkgsrc's sysupgrade.
       - id: maint_windows
         name: Maintenance windows, blackouts and emergency overrides
         edition: community
@@ -172,7 +176,7 @@ groups:
         since: "3.1"
         os: {linux: yes, windows: no, macos: no, freebsd: yes, openbsd: yes, netbsd: no}
         notes:
-          linux: Ubuntu (USN), Debian (DSA and DLA), the RHEL family (Red Hat errata, also read by AlmaLinux, Rocky Linux and Oracle Linux hosts), Fedora, openSUSE and SUSE Linux Enterprise, and Alpine.
+          linux: Ubuntu (USN), Debian (DSA and DLA), the RHEL family (Red Hat errata, also read by AlmaLinux and Rocky Linux hosts), Oracle Linux (ELSA), Fedora, openSUSE and SUSE Linux Enterprise, Alpine, Amazon Linux (ALAS and ALAS2) and Arch Linux (ASA).
           freebsd: FreeBSD ports and packages (VuXML).
           openbsd: OpenBSD errata.
       - id: lifecycle
@@ -180,9 +184,10 @@ groups:
         edition: professional
         status: available
         since: "3.1"
-        os: {linux: yes, windows: no, macos: no, freebsd: yes, openbsd: no, netbsd: no}
+        os: {linux: yes, windows: yes, macos: yes, freebsd: yes, openbsd: yes, netbsd: yes}
         notes:
-          linux: Ubuntu, Debian, Fedora, the RHEL family and SUSE.
+          linux: Ubuntu, Debian, Fedora, the RHEL family, Oracle Linux, Amazon Linux, SUSE and Alpine.
+          windows: Desktop editions and Windows Server.
       - id: mirroring
         name: Repository mirroring and snapshots
         edition: enterprise
@@ -247,9 +252,9 @@ groups:
         edition: professional
         status: available
         since: "1.1"
-        os: {linux: partial, windows: yes, macos: yes, freebsd: yes, openbsd: partial, netbsd: yes}
+        os: {linux: yes, windows: yes, macos: yes, freebsd: yes, openbsd: partial, netbsd: yes}
         notes:
-          linux: Vendor data for Ubuntu, Debian and Red Hat; other distributions matched against NVD only.
+          linux: Vendor data for Ubuntu, Debian, the RHEL family, Fedora, SUSE and openSUSE, Alpine, Amazon Linux and Arch Linux; a distribution no source covers is shown as not assessed.
           openbsd: Base system, from OpenBSD errata.
       - id: compliance
         name: CIS and DISA STIG compliance checks
@@ -489,101 +494,146 @@ groups:
         target: "6.3"
 
 # Where the server and the agent install: one row per operating system.
-# Written to the `releases` table.  Checked 2026-11-05 against the install
-# pages (docs/server/installation.html, docs/agent/installation.html) and
-# the packaging: debian/control, APKBUILD, PKGBUILD, the FreeBSD manifest
-# (FreeBSD:*:amd64), NetBSD +BUILD_INFO (x86_64).  `ci` is the release the
-# automated tests run on (sysmanage/.github/workflows, bsd-tests.yml); "-"
-# means packages are built for it but no CI job runs there.
+# Written to the `releases` table.  Server and agent, everywhere: every row is
+# built for BOTH products on the same releases and processors, so `arch` is
+# one list for the two.  Source of truth: sysmanage/build-targets.yaml (every
+# channel, release and processor; its parity rule, ROADMAP 28.25, refuses a
+# server / agent difference it does not declare with a reason), re-checked
+# 2026-12-14 with `scripts/check_os_freshness.py --docs-repo` (it compares the
+# `releases` text of the rows it knows with build-targets.yaml).
+# `server` / `agent`: how each installs; "-" means not built, which needs a
+# note giving the reason -- only for a difference build-targets.yaml declares
+# under `differences:`.  `notes: {column: text}` adds a numbered footnote.
+# `ci` is the release the automated tests run on (sysmanage/.github/workflows:
+# multi-os-ci.yml, bsd-tests.yml); "-" means packages are built for it but no
+# CI job runs there.
 releases:
   - id: ubuntu
     os: Ubuntu
     releases: 22.04 LTS, 24.04 LTS, 26.04 LTS
-    arch: amd64, arm64, riscv64
-    server: Launchpad PPA, Snap Store
+    arch: amd64, arm64, riscv64, ppc64el, s390x
+    server: Launchpad PPA; Snap Store (amd64)
     agent: Launchpad PPA
     ci: 24.04 LTS
   - id: debian
     os: Debian
-    releases: 12 and newer
-    arch: amd64, arm64
+    releases: 12, 13
+    arch: amd64, arm64, ppc64el, s390x; riscv64 on 13
     server: SysManage APT repository
     agent: SysManage APT repository
     ci: "-"
   - id: rhel
     os: RHEL, Rocky Linux, AlmaLinux, Oracle Linux, CentOS Stream
-    releases: 9 and 10
-    arch: x86_64, aarch64
-    server: Fedora Copr
-    agent: Fedora Copr; DNF repository on the mirror (9)
+    releases: 8, 9, 10; CentOS Stream 9, 10
+    arch: x86_64, aarch64, ppc64le, s390x
+    server: Fedora Copr; RPM download on the mirror (9)
+    agent: Fedora Copr; DNF repository on the mirror (8 and 9)
     ci: "-"
   - id: fedora
     os: Fedora, Amazon Linux
-    releases: Fedora 43, Amazon Linux 2023
-    arch: x86_64, aarch64
-    server: Not packaged
+    releases: Fedora 44, 45; Amazon Linux 2023
+    arch: "Fedora: x86_64, aarch64, ppc64le, s390x, riscv64; Amazon Linux: x86_64, aarch64"
+    server: Fedora Copr
     agent: Fedora Copr
     ci: "-"
   - id: opensuse
     os: openSUSE
-    releases: Tumbleweed
-    arch: x86_64
+    releases: Leap 16.0, 16.1; Tumbleweed
+    arch: "Leap: x86_64, aarch64, ppc64le, s390x; Tumbleweed: x86_64"
     server: openSUSE Build Service
-    agent: RPM repository on the mirror
+    agent: openSUSE Build Service; RPM repository on the mirror
     ci: "-"
   - id: sles
     os: SUSE Linux Enterprise Server
-    releases: "15"
-    arch: x86_64
-    server: openSUSE Build Service, where the project builds it
+    releases: 15, 16
+    arch: x86_64, aarch64, ppc64le, s390x
+    server: openSUSE Build Service
+    agent: openSUSE Build Service; RPM repository on the mirror (15)
+    ci: "-"
+  - id: openeuler
+    os: openEuler
+    releases: 24.03 LTS
+    arch: x86_64, aarch64
+    server: openSUSE Build Service
+    agent: openSUSE Build Service
+    ci: "-"
+  - id: azurelinux
+    os: Azure Linux
+    releases: "3.0"
+    arch: x86_64, aarch64
+    server: Direct download (checksum)
     agent: RPM repository on the mirror
     ci: "-"
   - id: arch
     os: Arch Linux
     releases: Rolling
-    arch: Any
+    arch: x86_64
     server: AUR
     agent: AUR
     ci: "-"
   - id: alpine
     os: Alpine Linux
-    releases: 3.21, 3.22
-    arch: Any
+    releases: 3.22, 3.23, 3.24, 3.25
+    arch: x86_64, aarch64, ppc64le, s390x, riscv64
     server: Direct download (checksum)
     agent: Direct download (checksum)
     ci: "-"
   - id: macos
     os: macOS
-    releases: Current releases
-    arch: Apple silicon, Intel
-    server: Homebrew; direct download (checksum)
-    agent: Homebrew; direct download (checksum)
+    releases: 15, 26, 27
+    arch: Apple silicon and Intel (one universal package)
+    server: Homebrew cask; .pkg download (checksum)
+    agent: Homebrew formula; .pkg download (checksum)
     ci: macOS 15
   - id: windows
     os: Windows
     releases: Current releases
     arch: x64, ARM64
     server: winget; MSI download (checksum)
-    agent: winget; installer download (checksum)
+    agent: winget; MSI or EXE download (checksum)
     ci: Windows Server 2025
   - id: freebsd
     os: FreeBSD
-    releases: "14"
-    arch: amd64
+    releases: 14.5, 15.1
+    arch: amd64, aarch64, riscv64, powerpc64le
     server: Direct download (checksum)
     agent: Direct download (checksum)
-    ci: "14.3"
+    ci: "14.5"
   - id: openbsd
     os: OpenBSD
     releases: 7.9, 8.0
-    arch: amd64
+    arch: amd64, arm64, riscv64, powerpc64
     server: Direct download (checksum)
     agent: Direct download (checksum)
     ci: "7.9"
+    notes:
+      arch: >-
+        The powerpc64 packages (64-bit POWER, big-endian), server and agent
+        alike, are built on lab hardware because no emulated build machine
+        exists for it, and are published beside the other processors.
   - id: netbsd
     os: NetBSD
-    releases: "10"
-    arch: x86_64
+    releases: 10, 11
+    arch: amd64, aarch64; riscv64 on 11
     server: Direct download (checksum)
     agent: Direct download (checksum)
     ci: "10.1"
+  # The one declared difference that shows as a row (build-targets.yaml
+  # differences: agent-flatpak; the strict snap is its reporting-only twin).
+  - id: sandboxed
+    os: Sandboxed agent builds
+    releases: Any Linux with snapd or Flatpak
+    arch: amd64 (snap), x86_64 (Flatpak)
+    server: "-"
+    agent: Snap Store (strict confinement, edge channel); SysManage Flatpak repository
+    ci: "-"
+    notes:
+      server: >-
+        No server build, by design: these sandboxed packages exist only as a
+        read-only variant of the agent, so there is nothing for a server to
+        match. The server installs from the regular packages above, on the
+        same platforms as the full agent.
+      agent: >-
+        Reporting only: the sandbox stops these builds from managing packages,
+        services or users. They are an extra option for a read-only agent; the
+        full agent installs from the regular packages above.

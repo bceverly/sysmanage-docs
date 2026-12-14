@@ -1,0 +1,99 @@
+<!DOCTYPE html>
+<html lang="en" data-i18n-title="docs.agent.images.meta_title">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title data-i18n="docs.agent.images.meta_title">Install the Agent from Your Images - SysManage</title>
+    <meta name="description" data-i18n="docs.agent.images.meta_description" data-i18n-attr="content" content="Generate cloud-init, PowerShell and shell snippets that install the SysManage agent on a machine's first boot and enroll it with your server, for the images you deploy from.">
+    <link rel="stylesheet" href="/assets/css/style.css">
+    <link rel="icon" type="image/svg+xml" href="/assets/images/favicon.svg">
+</head>
+<body data-auto-header="documentation" data-auto-footer>
+    <main class="docs-main">
+        <div class="container">
+            <div class="docs-breadcrumb"><a href="../" data-i18n="docs.agent.images.crumb_docs">Documentation</a> &gt; <a href="./" data-i18n="docs.agent.images.crumb_section">Agent</a> &gt; <span data-i18n="docs.agent.images.crumb_page">Install from Your Images</span></div>
+            <div class="docs-header">
+                <h1 data-i18n="docs.agent.images.title">Install the Agent from Your Images</h1>
+                <p data-i18n="docs.agent.images.intro">The best way to bring new machines under management is to have them arrive with the agent: put a short snippet into the images you deploy from, and every machine built from them installs the agent on its first boot and enrolls with your server, with no steps by hand and nothing pushed over SSH.</p>
+            </div>
+            <div class="docs-content">
+                <section class="docs-section">
+                    <h2 data-i18n="docs.agent.images.h_need">What you need</h2>
+                    <ul>
+                        <li data-i18n="docs.agent.images.need_server">A running server that the new machines can reach on port 443, with a certificate they trust.</li>
+                        <li data-i18n="docs.agent.images.need_role_single" data-i18n-html>On a single-tenant server, a user with the <strong>Approve Host Registration</strong> role.</li>
+                        <li data-i18n="docs.agent.images.need_role_multi" data-i18n-html>On a multi-tenant server, a user with the <strong>Manage Tenants</strong> role, the same role that manages enrollment tokens.</li>
+                        <li data-i18n="docs.agent.images.need_editions">Every edition: Community, Professional, Enterprise and multi-tenant.</li>
+                    </ul>
+
+                    <h2 data-i18n="docs.agent.images.h_generate">1. Generate the snippets</h2>
+                    <p data-i18n="docs.agent.images.generate_p" data-i18n-html>Open <strong>Fleet &gt; Hosts</strong> and choose <strong>Use in your images</strong> above the host list. On a multi-tenant server the same button is also on the <strong>Tenants</strong> page, in a tenant's <strong>Enrollment Tokens</strong> section, where it makes the token for that tenant (and fills in a token you have just generated there).</p>
+                    <ol>
+                        <li data-i18n="docs.agent.images.generate_server" data-i18n-html>Check <strong>Server address</strong>. It is filled in with the address agents connect to, the same origin as the console. Change it only if your machines reach the server under another name.</li>
+                        <li data-i18n="docs.agent.images.generate_credential">Choose what the snippets carry to join the server (see the next section).</li>
+                        <li data-i18n="docs.agent.images.generate_button" data-i18n-html>Choose <strong>Generate snippets</strong>, pick the tab for your images and choose <strong>Copy</strong>.</li>
+                    </ol>
+
+                    <h2 data-i18n="docs.agent.images.h_credential">2. Single-tenant and multi-tenant servers</h2>
+                    <p data-i18n="docs.agent.images.multi_p" data-i18n-html><strong>Multi-tenant:</strong> the snippets carry a tenant enrollment token, which decides the tenant each new host joins. Choose <strong>Generate a new enrollment token</strong> and give it a <strong>Token label</strong>, an <strong>Expires</strong> period (1, 7, 30 or 90 days, or never) and <strong>Max uses</strong>; the token is shown once, and it is already in the snippets. Or choose <strong>Use an enrollment token I already have</strong> and paste it: the server checks that the token is valid without using it up.</p>
+                    <p data-i18n="docs.agent.images.single_p" data-i18n-html><strong>Single-tenant:</strong> there are no enrollment tokens. Without anything else, the snippets carry no credential, and each new host appears on <strong>Fleet &gt; Hosts</strong> as <strong>Approval Needed</strong>, like any new agent; approve them there. With Enterprise you can paste a <strong>Registration key</strong> instead: a key with automatic approval admits each host as it enrolls (see <a href="../runbooks/onboard-many-hosts.html">Onboard a Hundred Hosts</a>).</p>
+
+                    <h2 data-i18n="docs.agent.images.h_snippets">3. Put a snippet into your images</h2>
+                    <p data-i18n="docs.agent.images.snippets_p">Each snippet writes the agent configuration first, installs the agent from the same per-system recipes SysManage uses when it provisions machines itself, then enables and starts the agent. Run it once, as root or as an administrator.</p>
+
+                    <h3 data-i18n="docs.agent.images.h_linux">Linux (cloud-init)</h3>
+                    <p data-i18n="docs.agent.images.linux_p" data-i18n-html>Paste the <strong>Linux (cloud-init)</strong> snippet as the user data of a cloud image, a virtual machine template or an autoinstall configuration. One snippet serves every distribution: it reads <code>/etc/os-release</code> and installs from the right repository for Ubuntu, Debian, Fedora, Red Hat Enterprise Linux, Rocky Linux, AlmaLinux, Oracle Linux, CentOS Stream, Amazon Linux, openSUSE Leap, SUSE Linux Enterprise Server and Alpine Linux, and it also works on FreeBSD images that run cloud-init. The configuration goes to <code>/etc/sysmanage-agent.yaml</code> through <code>write_files</code>; the install script runs once from <code>runcmd</code> and then deletes itself.</p>
+
+                    <h3 data-i18n="docs.agent.images.h_windows">Windows (PowerShell)</h3>
+                    <p data-i18n="docs.agent.images.windows_p" data-i18n-html>The <strong>Windows (PowerShell)</strong> snippet writes the configuration to <code>C:\ProgramData\SysManage\sysmanage-agent.yaml</code>, readable only by SYSTEM and the Administrators group, downloads the agent MSI for the machine's processor from repo.sysmanage.org, refuses it unless its SHA-256 matches the published checksum, and installs it silently. Save it in the image, for example as <code>C:\Windows\Setup\Scripts\sysmanage-agent.ps1</code>, and start it once from <code>SetupComplete.cmd</code> or an unattend.xml <code>FirstLogonCommands</code> entry. It deletes itself when it has run.</p>
+<pre><code class="language-bat">powershell.exe -NoProfile -ExecutionPolicy Bypass -File C:\Windows\Setup\Scripts\sysmanage-agent.ps1</code></pre>
+
+                    <h3 data-i18n="docs.agent.images.h_shell">Shell script (BSD, macOS, kickstart)</h3>
+                    <p data-i18n="docs.agent.images.shell_p" data-i18n-html>The <strong>Shell script</strong> snippet is plain POSIX <code>sh</code>, for images without cloud-init: FreeBSD, OpenBSD and NetBSD install hooks, a macOS deployment tool (it installs the signed package from repo.sysmanage.org after checking its SHA-256), and the post-install step of a Linux installer. In a kickstart file, paste it into the <code>%post</code> section:</p>
+<pre><code class="language-bash">%post --log=/root/sysmanage-agent-firstboot.log
+# paste the shell script here
+%end</code></pre>
+
+                    <h2 data-i18n="docs.agent.images.h_safe">Keep the snippets safe</h2>
+                    <ul>
+                        <li data-i18n="docs.agent.images.safe_secret">The snippets contain a secret: anyone who has them can join a machine to your server. Keep them out of public images, version control and tickets.</li>
+                        <li data-i18n="docs.agent.images.safe_shortlived">For images, use a token that expires soon or allows a limited number of uses, and revoke it when the image is retired. A new token for each image build is easy, since generating the snippets makes the token at the same time.</li>
+                        <li data-i18n="docs.agent.images.safe_userdata" data-i18n-html>cloud-init keeps the user data on the machine (readable by root only, under <code>/var/lib/cloud/instance/</code>); a short-lived or single-use token makes that copy worthless.</li>
+                        <li data-i18n="docs.agent.images.safe_audit">Each generation and each copy is recorded in the audit log, with who did it, the server address and whether a token was made. The token itself is never recorded.</li>
+                        <li data-i18n="docs.agent.images.safe_pq" data-i18n-html>The configuration carries the fingerprint of the server's post-quantum identity key (<code>server_pq_key_sha256</code>), so a new agent trusts that key from its first connection instead of learning it over the network. See <a href="../security/pq-channel.html">The Post-Quantum Agent Channel</a>.</li>
+                        <li data-i18n="docs.agent.images.safe_mtls" data-i18n-html>Nothing extra is needed for mutual TLS: once enrolled, the agent requests its own client certificate. See <a href="../security/mtls.html">Agent Certificates and TLS</a>.</li>
+                    </ul>
+
+                    <h2 data-i18n="docs.agent.images.h_recipes">Where the install commands come from</h2>
+                    <p data-i18n="docs.agent.images.recipes_proplus" data-i18n-html>With Professional+, the Linux and BSD commands come from the provisioning engine, the same recipes it uses for the machines it builds, and they use the private mirrors set under <strong>Settings &gt; Air-Gap &amp; Mirroring &gt; Agent Install Mirrors</strong> (see <a href="../professional-plus/air-gap-deployment.html">Air-gapped deployment</a>), so an air-gapped site installs from its own repository.</p>
+                    <p data-i18n="docs.agent.images.recipes_community" data-i18n-html>In Community, they come from the server's own distribution list, the one it uses for child hosts. Windows and macOS always install the signed release from repo.sysmanage.org after checking its SHA-256.</p>
+
+                    <h2 data-i18n="docs.agent.images.h_trouble">If a machine does not arrive</h2>
+                    <table class="data-table">
+                        <thead><tr><th data-i18n="docs.agent.images.t_symptom">What you see</th><th data-i18n="docs.agent.images.t_fix">What to do</th></tr></thead>
+                        <tbody>
+                            <tr><td data-i18n="docs.agent.images.t1_s">Nothing appears on the Hosts page</td><td data-i18n="docs.agent.images.t1_f" data-i18n-html>On Linux, read <code>/var/log/cloud-init-output.log</code>: the script ends with "agent installed and started" or says which step failed. Then check the agent log and that the machine reaches the server on port 443.</td></tr>
+                            <tr><td data-i18n="docs.agent.images.t2_s">"no agent install recipe for this system"</td><td data-i18n="docs.agent.images.t2_f" data-i18n-html>The system is not one the snippet recognizes. Install the agent from the <a href="installation.html">Agent Installation Guide</a> instead.</td></tr>
+                            <tr><td data-i18n="docs.agent.images.t3_s">Registration is refused with "Invalid or expired enrollment token"</td><td data-i18n="docs.agent.images.t3_f">The token was revoked, has expired or has reached its maximum number of uses. Generate the snippets again with a new token and update the image.</td></tr>
+                            <tr><td data-i18n="docs.agent.images.t4_s">The host waits as Approval Needed</td><td data-i18n="docs.agent.images.t4_f">The snippets carried no credential, or a registration key without automatic approval. Approve the host on the Hosts page.</td></tr>
+                            <tr><td data-i18n="docs.agent.images.t5_s">Windows stops with "checksum mismatch, not installed"</td><td data-i18n="docs.agent.images.t5_f">The download was damaged or altered on the way. Nothing was installed; check the machine's proxy or network and run the script again.</td></tr>
+                        </tbody>
+                    </table>
+
+                    <h2 data-i18n="docs.agent.images.h_next">Related pages</h2>
+                    <ul>
+                        <li data-i18n="docs.agent.images.next_install" data-i18n-html><a href="installation.html">Agent Installation Guide</a></li>
+                        <li data-i18n="docs.agent.images.next_config" data-i18n-html><a href="configuration.html">Agent Configuration</a></li>
+                        <li data-i18n="docs.agent.images.next_multitenancy" data-i18n-html><a href="../deployment/multi-tenancy.html">Deploying Multi-Tenancy</a></li>
+                        <li data-i18n="docs.agent.images.next_onboard" data-i18n-html><a href="../runbooks/onboard-many-hosts.html">Onboard a Hundred Hosts</a></li>
+                    </ul>
+                </section>
+            </div>
+        </div>
+    </main>
+    <script src="/assets/js/components.js"></script>
+    <script src="/assets/js/i18n.js"></script>
+    <script src="/assets/js/navbar.js"></script>
+    <script src="/assets/js/main.js"></script>
+</body>
+</html>

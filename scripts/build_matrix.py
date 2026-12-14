@@ -16,10 +16,11 @@ this script writes every table that shows it, between markers:
 
 NAME is ``editions`` (capability x edition, with availability),
 ``platforms`` (capability x operating system), ``releases`` (operating
-system x release x architecture x install method) or ``edition-summary``
-(a short count per edition for marketing pages).  Every label carries a
-``data-i18n`` key under ``matrix.*``, so `make i18n-resync` and `make
-translate` handle the words like any other page.
+system x release x architecture x install method), ``edition-summary``
+(a short count per edition for marketing pages) or ``parity`` (the agent's
+features on every platform, from data/parity.yaml -- see build_parity.py).
+Every label carries a ``data-i18n`` key under ``matrix.*`` (``parity.*``
+for the last), so `make i18n-resync` handles the words like any other page.
 
 ``--check`` writes nothing and fails when a page's table no longer matches
 the data (run by `make matrix-check`).
@@ -33,6 +34,9 @@ import sys
 from pathlib import Path
 
 import yaml
+
+sys.path.insert(0, str(Path(__file__).resolve().parent))
+import build_parity  # noqa: E402  pylint: disable=wrong-import-position
 
 REPO = Path(__file__).resolve().parent.parent
 DATA = REPO / "data" / "capabilities.yaml"
@@ -126,28 +130,66 @@ def platforms_table(data: dict) -> str:
 
 
 RELEASE_COLUMNS = [
-    ("releases", "Releases"), ("arch", "Architectures"), ("server", "Server"),
-    ("agent", "Agent"), ("ci", "Tested in CI on"),
+    ("releases", "Releases"), ("arch", "Processors (server and agent)"),
+    ("server", "Server"), ("agent", "Agent"), ("ci", "Tested in CI on"),
 ]
+# Column heading keys.  "arch" and "server"/"agent" changed meaning on
+# 2026-12-14 (one processor list for both products, a native mark in each
+# product's column), so they carry their own keys.
+RELEASE_HEAD_KEYS = {"arch": "matrix.col.rel_procs", "server": "matrix.col.rel_server_native",
+                     "agent": "matrix.col.rel_agent_native"}
+RELEASE_HEAD_TEXT = {"server": "Server (native)", "agent": "Agent (native)"}
+# The two product columns sit side by side: a check mark and how it installs,
+# or "No" (with a footnote saying why) where a product is not built.
+PRODUCT_FIELDS = ("server", "agent")
+
+
+def _product_cell(row: dict, field: str, mark: str) -> str:
+    value = str(row[field])
+    if value == "-":
+        return f'<td class="pf pf-no">{span("matrix.value.no", "No")}{mark}</td>'
+    return (f'<td class="pf pf-yes"><span class="mk" aria-hidden="true">&#10003;</span> '
+            f'{span("matrix.rel." + row["id"] + "." + field, value)}{mark}</td>')
 
 
 def releases_table(data: dict) -> str:
+    """Operating system x release x processors, with the server and the agent
+    side by side: every row is built for both, on the same releases and
+    processors (sysmanage/build-targets.yaml, its parity rule).  A row's
+    ``notes`` ({field: text}) become numbered footnotes; they are kept for the
+    differences build-targets.yaml declares, with their reason."""
     out = ['<div class="matrix-wrap"><table class="matrix-table releases">', "<thead><tr>",
            f'<th scope="col">{span("matrix.col.os", "Operating system")}</th>']
     for field, label in RELEASE_COLUMNS:
-        out.append(f'<th scope="col">{span("matrix.col.rel_" + field, label)}</th>')
+        key = RELEASE_HEAD_KEYS.get(field, "matrix.col.rel_" + field)
+        out.append(f'<th scope="col">{span(key, RELEASE_HEAD_TEXT.get(field, label))}</th>')
     out.append("</tr></thead><tbody>")
+    notes = []
     for row in data["releases"]:
         out.append(f'<tr><th scope="row">{span("matrix.rel." + row["id"] + ".os", row["os"])}</th>')
         for field, _ in RELEASE_COLUMNS:
+            note = (row.get("notes") or {}).get(field)
+            mark = ""
+            if note:
+                notes.append((row, field, note))
+                mark = f'<sup><a href="#rn-{row["id"]}-{field}">{len(notes)}</a></sup>'
             value = str(row[field])
+            if field in PRODUCT_FIELDS:
+                out.append(_product_cell(row, field, mark))
             # A bare number or "-" needs no translation.
-            if re.fullmatch(r"[-0-9.]+", value):
-                out.append(f"<td>{esc(value)}</td>")
+            elif re.fullmatch(r"[-0-9.]+", value):
+                out.append(f"<td>{esc(value)}{mark}</td>")
             else:
-                out.append(f'<td>{span("matrix.rel." + row["id"] + "." + field, value)}</td>')
+                out.append(f'<td>{span("matrix.rel." + row["id"] + "." + field, value)}{mark}</td>')
         out.append("</tr>")
     out.append("</tbody></table></div>")
+    if notes:
+        out.append('<ol class="matrix-notes">')
+        for row, field, note in notes:
+            out.append(f'<li id="rn-{row["id"]}-{field}"><strong>'
+                       f'{span("matrix.rel." + row["id"] + ".os", row["os"])}</strong>: '
+                       f'{span("matrix.rel." + row["id"] + ".note_" + field, note)}</li>')
+        out.append("</ol>")
     return "\n".join(out)
 
 
@@ -171,6 +213,8 @@ def edition_summary(data: dict) -> str:
 BUILDERS = {
     "editions": editions_table, "platforms": platforms_table,
     "releases": releases_table, "edition-summary": edition_summary,
+    # The agent's features on every platform, from data/parity.yaml.
+    "parity": build_parity.parity_tables,
 }
 
 
@@ -205,6 +249,13 @@ def validate(data: dict) -> list[str]:
         if missing or row.get("id") in rel_ids:
             errors.append(f"release {row.get('id')}: duplicate id or missing {missing}")
         rel_ids.add(row.get("id"))
+        for field in row.get("notes") or {}:
+            if field not in dict(RELEASE_COLUMNS):
+                errors.append(f"release {row.get('id')}: note on unknown column {field}")
+        for field in PRODUCT_FIELDS:
+            if str(row.get(field)) == "-" and not (row.get("notes") or {}).get(field):
+                errors.append(f"release {row.get('id')}: {field} '-' needs a note giving the "
+                              "reason (a difference sysmanage/build-targets.yaml declares)")
     return errors
 
 
@@ -213,7 +264,7 @@ def main() -> int:
     parser.add_argument("--check", action="store_true", help="fail if a page is out of date")
     args = parser.parse_args()
     data = yaml.safe_load(DATA.read_text(encoding="utf-8"))
-    errors = validate(data)
+    errors = validate(data) + build_parity.validate(build_parity.load())
     if errors:
         print(f"ERROR: {DATA.relative_to(REPO)} is not valid:")
         for line in errors:
@@ -238,6 +289,8 @@ def main() -> int:
             stale.append(str(page.relative_to(REPO)))
             if not args.check:
                 page.write_text(new, encoding="utf-8")
+    if args.check and build_parity.check_source(build_parity.AGENT_MATRIX):
+        return 1
     if args.check and stale:
         print("ERROR: these pages no longer match data/capabilities.yaml:")
         for line in stale:
