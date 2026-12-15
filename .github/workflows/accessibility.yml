@@ -36,29 +36,33 @@ jobs:
             /usr/local/.ghcup /opt/hostedtoolcache/CodeQL /usr/share/swift || true
           sudo docker image prune -af || true
           echo "Disk after:"; df -h /
+      # From the CI tools' lockfile (tools/ci, every package pinned by version
+      # and integrity hash), as make test-accessibility installs them.  No
+      # install scripts run, so puppeteer's Chrome for pa11y is fetched by
+      # its own command.
       - name: Install pa11y and http-server
-        # zizmor: ignore[adhoc-packages] -- exact versions of two CLI tools
         run: |
-          npm install -g pa11y@10.0.0 http-server@14.1.1
+          npm ci --ignore-scripts --no-audit --no-fund --prefix tools/ci
+          tools/ci/node_modules/.bin/puppeteer browsers install chrome
       - name: Start HTTP server
         run: |
-          http-server . -p 8080 &
+          tools/ci/node_modules/.bin/http-server . -p 8080 &
           sleep 5
       - name: Run accessibility tests
         run: |
           # Test main pages
-          pa11y --config .pa11yrc.json http://localhost:8080/index.html
-          pa11y --config .pa11yrc.json http://localhost:8080/docs/index.html
+          tools/ci/node_modules/.bin/pa11y --config .pa11yrc.json http://localhost:8080/index.html
+          tools/ci/node_modules/.bin/pa11y --config .pa11yrc.json http://localhost:8080/docs/index.html
 
           # Test key documentation pages (if they exist)
           if [ -f "docs/api/index.html" ]; then
-            pa11y --config .pa11yrc.json http://localhost:8080/docs/api/index.html
+            tools/ci/node_modules/.bin/pa11y --config .pa11yrc.json http://localhost:8080/docs/api/index.html
           fi
 
           if [ -f "docs/agent/index.html" ]; then
-            pa11y --config .pa11yrc.json http://localhost:8080/docs/agent/index.html
+            tools/ci/node_modules/.bin/pa11y --config .pa11yrc.json http://localhost:8080/docs/agent/index.html
           fi
 
           if [ -f "docs/server/index.html" ]; then
-            pa11y --config .pa11yrc.json http://localhost:8080/docs/server/index.html
+            tools/ci/node_modules/.bin/pa11y --config .pa11yrc.json http://localhost:8080/docs/server/index.html
           fi

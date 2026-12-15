@@ -22,10 +22,31 @@ jobs:
       - uses: actions/checkout@de0fac2e4500dabe0009e67214ff5f5447ce83dd # v6
         with:
           persist-credentials: false
-      # Vale moved from errata-ai to vale-cli (2026-10).  The old action asked
-      # the errata-ai API for "latest", which no longer redirects -> 404.
-      - uses: vale-cli/vale-action@518a9136acc6e6668ce7c00d367051e0941e87ff # v3.0.0
-        with:
-          files: docs
+      # Vale itself, pinned, with no reviewdog: vale-action piped Vale's
+      # (empty) report into reviewdog, which exited first, and the action
+      # crashed on the broken pipe (EPIPE, 2026-12-15) with nothing found.
+      # The same check as `make test-vale`: any error or warning fails.
+      # Two digests: Vale's published SHA-256 and our own SHA-512.
+      - name: Install Vale
         env:
-          GITHUB_TOKEN: ${{secrets.GITHUB_TOKEN}}
+          VALE_VERSION: "3.31.0"
+          VALE_SHA256: 78a1eb4c3ba135e90867cad31d4c3833aa14fb996a1ac1c8c15b1bdadf95c407
+          VALE_SHA512: d9bdf245e8cb8450eaa39e693411fb53af3dc0dec8371fced730cf8475d6169e8acbce5db2cc3c08faff38bfeac056614482b4375279a6ecbb9770e6182867ae
+        run: |
+          tarball="vale_${VALE_VERSION}_Linux_64-bit.tar.gz"
+          curl -fsSL --retry 3 -o "$RUNNER_TEMP/$tarball" \
+            "https://github.com/vale-cli/vale/releases/download/v${VALE_VERSION}/$tarball"
+          echo "$VALE_SHA256  $RUNNER_TEMP/$tarball" | sha256sum -c -
+          echo "$VALE_SHA512  $RUNNER_TEMP/$tarball" | sha512sum -c -
+          mkdir -p "$RUNNER_TEMP/vale"
+          tar -xzf "$RUNNER_TEMP/$tarball" -C "$RUNNER_TEMP/vale" vale
+          echo "$RUNNER_TEMP/vale" >> "$GITHUB_PATH"
+
+      - name: Check the docs' style
+        run: |
+          out=$(vale docs 2>&1) || { echo "$out"; exit 1; }
+          echo "$out"
+          if echo "$out" | grep -qE '[1-9][0-9]* (error|warning)'; then
+            echo "::error title=Vale::Vale reported errors or warnings (see above)"
+            exit 1
+          fi

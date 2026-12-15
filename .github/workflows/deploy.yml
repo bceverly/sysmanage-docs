@@ -86,6 +86,7 @@ jobs:
             --exclude 'screenshots' \
             --exclude 'scripts' \
             --exclude 'tests' \
+            --exclude '/tools' \
             --exclude 'Presentations' \
             --exclude 'SignPath' \
             --exclude 'repo' \
@@ -105,7 +106,7 @@ jobs:
         env:
           GITHUB_TOKEN: ${{ github.token }}
         run: |
-          python3 -m pip install --quiet pyyaml==6.0.4
+          python3 -m pip install --quiet --require-hashes -r scripts/requirements-deploy.txt
           rc=0
           python3 scripts/build_downloads.py --github --out _site/download/index.html \
             --state-out _site/download/state.json \
@@ -151,14 +152,16 @@ jobs:
       # The whitepapers as PDF, one per paper and language, printed from the
       # staged pages by Playwright's Chromium (scripts/build_whitepaper_pdfs.mjs;
       # make whitepaper-pdfs locally) and never committed, so a PDF always says
-      # what its page says.  Playwright is pinned to the version package.json
-      # resolves to, installed without running any package's install scripts;
-      # the Noto fonts cover Arabic, Devanagari and Chinese, Japanese and Korean.
+      # what its page says.  Playwright comes from the CI tools' lockfile
+      # (tools/ci, every package pinned by version and integrity hash),
+      # installed without running any package's install scripts and linked
+      # where the script's `import 'playwright'` looks; the Noto fonts cover
+      # Arabic, Devanagari and Chinese, Japanese and Korean.
       - name: Build the whitepaper PDFs
-        # zizmor: ignore[adhoc-packages] -- one exact version, no install scripts
         run: |
-          npm install --no-save --no-audit --no-fund --ignore-scripts playwright@1.65.1
-          npx --no-install playwright install --with-deps chromium
+          npm ci --ignore-scripts --no-audit --no-fund --prefix tools/ci
+          ln -s tools/ci/node_modules node_modules
+          tools/ci/node_modules/.bin/playwright install --with-deps chromium
           sudo apt-get install -y --no-install-recommends fonts-noto-core fonts-noto-cjk
           node scripts/build_whitepaper_pdfs.mjs --root _site --out _site/whitepapers/pdf
 

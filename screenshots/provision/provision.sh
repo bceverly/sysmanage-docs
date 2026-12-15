@@ -20,6 +20,25 @@ AGENT=/opt/sysmanage-agent
 ADMIN_USER="admin@sysmanage.org"
 ADMIN_PW="${SYSMANAGE_ADMIN_PW:-ChangeMe-Dev-Only!}"
 
+# The server's and agent's Python dependencies come from hash-locked copies of
+# their requirements files kept in this repository (provision/*.lock.txt, built
+# by `make locks`).  Each lock ends with "# input-sha256: <digest>" of the files
+# it was compiled from; a lock older than the source it is installing for would
+# install the wrong set of packages, so it stops here and says how to fix it.
+require_current_lock() {
+    lock="$1"
+    shift
+    want="$(cat "$@" | sha256sum | cut -d' ' -f1)"
+    if ! grep -qx "# input-sha256: $want" "$lock"; then
+        echo "ERROR: $(basename "$lock") is out of date: $* in $(pwd)" >&2
+        echo "       changed after the lock was built." >&2
+        echo "       To fix it, on the host:" >&2
+        echo "         1. cd sysmanage-docs && make locks" >&2
+        echo "         2. Run the screenshot target again." >&2
+        exit 1
+    fi
+}
+
 echo "=== [1/7] OS dependencies ==="
 export DEBIAN_FRONTEND=noninteractive
 
@@ -96,7 +115,7 @@ systemctl restart systemd-resolved 2>/dev/null || true
 # download failed "connect (101: Network is unreachable)" against 2620:2d:...
 # (2026-10-11).  The VM never needs IPv6 to reach a mirror.
 echo 'Acquire::ForceIPv4 "true";' > /etc/apt/apt.conf.d/99force-ipv4
-# The same trap waits for curl (NodeSource), pip and npm, which apt's setting
+# The same trap waits for curl (the Node tarball), pip and npm, which apt's setting
 # does not reach: have the resolver hand out IPv4 addresses first, system-wide.
 grep -q '^precedence ::ffff:0:0/96' /etc/gai.conf 2>/dev/null \
     || echo 'precedence ::ffff:0:0/96  100' >> /etc/gai.conf
@@ -123,22 +142,62 @@ apt-get install -y postgresql postgresql-contrib python3 python3-venv python3-pi
     gettext build-essential libpq-dev git rsync curl jq ca-certificates gnupg
 # The web UI is React + Vite, which needs Node 18+. Ubuntu's default 'nodejs' is
 # Node 12 -- Vite crashes on its optional-chaining call syntax (enableCompileCache?.()).
-# Pull Node 22 LTS from NodeSource (provides a matching npm) unless it's already
-# current. 22.22+ specifically: react-router 8 declares engines node >=22.22.0.
+# Install the pinned Node 22 LTS release tarball from nodejs.org (it carries a
+# matching npm) unless a current one is already there.  22.22+ specifically:
+# react-router 8 declares engines node >=22.22.0.
+#
+# The tarball is checked against two digests pinned here, never fetched next to
+# it: the SHA-256 nodejs.org publishes in the release's SHASUMS256.txt and our
+# own SHA-512 of the same file.  (It replaced NodeSource's setup script piped
+# into bash, which ran whatever that URL served on the day.)  To move to a
+# newer 22.x: set NODE_VERSION, copy the two linux tarballs' lines from
+# https://nodejs.org/dist/<version>/SHASUMS256.txt, and run sha512sum on each
+# downloaded tarball for the SHA-512s.
+NODE_VERSION=v22.24.0
+NODE_PREFIX=/usr/local/lib/nodejs
 if ! node -e 'const [a,b]=process.versions.node.split(".").map(Number);process.exit(a>22||(a===22&&b>=22)?0:1)' 2>/dev/null; then
-    echo "Installing Node 22 LTS from NodeSource..."
-    # Purge the distro Node 12 stack first: its libnode-dev ships headers
-    # (/usr/include/node/common.gypi) that collide with NodeSource's nodejs
-    # package and abort the dpkg unpack with an "overwrite" error.
+    case "$(uname -m)" in
+        x86_64)
+            NODE_ARCH=x64
+            NODE_SHA256=d97f6cf3dcda8aac8401ffc168b0e6b6debb387a10816752e40e4bc88de33fa2
+            NODE_SHA512=e1d50aa71e315ed29d37c7e0cbe15f8572380ace91041273b5e77a14c42e2930bc49083cfbb7ca3f904c140c38070075e84b12465da3ad0a638f04165039f87d
+            ;;
+        aarch64)
+            NODE_ARCH=arm64
+            NODE_SHA256=2c80687029b236cb3db838be270e061391b6cee0bf32ac9aa303a3f15c405152
+            NODE_SHA512=b3a1e33ed76743dc392d93e28ee4c4923ff79c0700b99c880501fab7782e21a2b68b5725250a6ca35055771337a927e48ff596e2e2973067f2053c04769ef61a
+            ;;
+        *)
+            echo "ERROR: no pinned Node $NODE_VERSION tarball for $(uname -m)." >&2
+            echo "       Add its two digests to the case statement in provision.sh." >&2
+            exit 1
+            ;;
+    esac
+    echo "Installing Node $NODE_VERSION ($NODE_ARCH) from nodejs.org..."
+    # Purge the distro Node 12 stack first so no old node or npm is left on
+    # PATH beside the new one.
     apt-get purge -y libnode-dev libnode72 nodejs npm >/dev/null 2>&1 || true
     apt-get autoremove -y >/dev/null 2>&1 || true
-    # screenshot VM provisioning, never shipped:
-    # NodeSource's setup script over pinned HTTPS (curl -f), as documented.
-    # nosemgrep: backdoor-shell-fetch-or-decode-into-interpreter
-    curl -fsSL https://deb.nodesource.com/setup_22.x | bash -
-    # --force-overwrite is a belt-and-suspenders guard against any remaining
-    # distro-vs-NodeSource file collisions.
-    apt-get install -y -o Dpkg::Options::="--force-overwrite" nodejs
+    NODE_TARBALL="node-$NODE_VERSION-linux-$NODE_ARCH.tar.xz"
+    NODE_TMP="$(mktemp -d)"
+    curl -fsSL -o "$NODE_TMP/$NODE_TARBALL" "https://nodejs.org/dist/$NODE_VERSION/$NODE_TARBALL"
+    if ! echo "$NODE_SHA256  $NODE_TMP/$NODE_TARBALL" | sha256sum -c --quiet - \
+        || ! echo "$NODE_SHA512  $NODE_TMP/$NODE_TARBALL" | sha512sum -c --quiet -; then
+        echo "ERROR: $NODE_TARBALL does not match its pinned SHA-256 and SHA-512." >&2
+        echo "       Nothing was installed.  Download it again; if it still does not" >&2
+        echo "       match, do not use it: compare with nodejs.org's SHASUMS256.txt." >&2
+        rm -rf "$NODE_TMP"
+        exit 1
+    fi
+    rm -rf "${NODE_PREFIX:?}/node-$NODE_VERSION-linux-$NODE_ARCH"
+    mkdir -p "$NODE_PREFIX"
+    tar -xJf "$NODE_TMP/$NODE_TARBALL" -C "$NODE_PREFIX"
+    rm -rf "$NODE_TMP"
+    for bin in node npm npx corepack; do
+        ln -sfn "$NODE_PREFIX/node-$NODE_VERSION-linux-$NODE_ARCH/bin/$bin" "/usr/local/bin/$bin"
+    done
+    hash -r
+    node --version
 fi
 
 echo "=== [2/7] copy working copies into /opt (never mutate the synced source) ==="
@@ -234,20 +293,21 @@ cd "$SERVER"
 # The server needs Python 3.11+, and this box (Ubuntu 22.04) ships 3.10.  Build
 # the venv from the interpreter the real server package uses: the system python3
 # when it is new enough, else the pinned python-build-standalone build the
-# server's own helper installs under /opt/sysmanage/python.  setup-venv then
-# sees the venv exists and only leaves it alone.
+# server's own helper installs under /opt/sysmanage/python.  (The server's
+# `make setup-venv` would only leave an existing venv alone, so it is not run.)
 SERVER_PY="$(sh installer/python/install-python-linux.sh)" || {
     echo "No Python 3.11+ for the server (installer/python/install-python-linux.sh failed)"; exit 1; }
 if [ ! -x .venv/bin/python ] || ! .venv/bin/python -c 'import sys; sys.exit(sys.version_info < (3, 11))'; then
     rm -rf .venv
     "$SERVER_PY" -m venv .venv
-    .venv/bin/python -m pip install --upgrade pip
 fi
-make setup-venv
-# setup-venv only creates the venv + pip; the project's Python dependencies
-# (alembic, fastapi, sqlalchemy, ...) must be installed before migrating/serving.
+# The project's Python dependencies (alembic, fastapi, sqlalchemy, ...) come
+# from the hash-locked copy of its requirements.txt kept in this repository
+# (provision/requirements-server.lock.txt), so the VM installs exactly the
+# files that lock names and pip refuses anything else.
+require_current_lock /vagrant/provision/requirements-server.lock.txt requirements.txt
 echo "Installing Python dependencies (a few minutes)..."
-.venv/bin/pip install -r requirements.txt
+.venv/bin/python -m pip install --require-hashes -r /vagrant/provision/requirements-server.lock.txt
 # [VERIFY] OpenBAO bring-up + DB migration. `make migrate` runs the migration
 # chain; on a multitenancy-enabled build this also needs OpenBAO running. For the
 # OSS/collapsed screenshot build, the default single-DB path applies.
@@ -289,7 +349,14 @@ server:
   verify_ssl: false
 YAML
 cd "$AGENT"
-[ -f Makefile ] && make setup-venv 2>/dev/null || python3 -m venv .venv && ./.venv/bin/pip install -r requirements.txt 2>/dev/null || true
+# The agent needs Python 3.11+ too, so its venv comes from the server's
+# interpreter, and its dependencies from the hash-locked copy of its
+# requirements.txt (+ constraints-test.txt, which its own setup-venv applies).
+require_current_lock /vagrant/provision/requirements-agent.lock.txt requirements.txt constraints-test.txt
+rm -rf .venv
+"$SERVER_PY" -m venv .venv
+./.venv/bin/python -m pip install --require-hashes -r /vagrant/provision/requirements-agent.lock.txt \
+    || echo "WARNING: the agent's Python dependencies did not install; the VM will have no real host (see the pip output above)."
 nohup ./.venv/bin/python main.py > /var/log/sysmanage-agent.log 2>&1 &
 
 # ---- Licensed tiers (opt-in: SYSMANAGE_PRO=1, SYSMANAGE_TIER=professional|enterprise)

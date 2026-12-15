@@ -79,7 +79,7 @@ class Fetcher:
 
 
 def vkey(version: str) -> Tuple[int, ...]:
-    """Sort key for a dotted version; unparseable text sorts first."""
+    """Sort key for a dotted version; unparsable text sorts first."""
     try:
         return tuple(int(p) for p in version.split("."))
     except (ValueError, AttributeError):
@@ -88,7 +88,7 @@ def vkey(version: str) -> Tuple[int, ...]:
 
 def is_older(version: str, than: str) -> bool:
     """Whether ``version`` sorts before ``than`` (dotted numbers; "?" and
-    other unparseable text count as older)."""
+    other unparsable text count as older)."""
     return vkey(version) < vkey(than)
 
 

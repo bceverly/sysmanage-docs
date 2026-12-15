@@ -1,0 +1,69 @@
+# Copyright (c) 2024-2026 Bryan Everly
+# Licensed under the GNU Affero General Public License v3.0 (AGPL-3.0).
+# See the LICENSE file in the project root for the full terms.
+#
+# CodeQL static analysis (SAST) on every push and pull request to main and
+# weekly, modeled on sysmanage's .github/workflows/codeql.yml.  Results go to
+# the Security tab (code scanning).  Three languages, none of which needs a
+# build: the site's JavaScript and the Node scripts, the Python tooling, and
+# the GitHub Actions workflows themselves.  Paths left out are listed, with
+# reasons, in .github/codeql/codeql-config.yml.
+#
+# If the repository's Settings -> Code security -> Code scanning shows
+# "Default" setup, switch it off: default setup and this workflow cannot both
+# upload.
+
+name: CodeQL
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+    branches: [main]
+  schedule:
+    - cron: "17 6 * * 1"   # Monday 06:17 UTC
+  workflow_dispatch:
+
+# Supersede an older run on the same branch or pull request; the newest
+# commit's run still analyzes every language.
+concurrency:
+  group: ${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: true
+
+permissions: {}
+
+jobs:
+  analyze:
+    name: Analyze (${{ matrix.language }})
+    runs-on: ubuntu-latest
+    timeout-minutes: 60
+    permissions:
+      # The CodeQL action reads this run's details.
+      actions: read
+      contents: read
+      # To upload the results to code scanning.
+      security-events: write
+
+    strategy:
+      fail-fast: false
+      matrix:
+        language: ['actions', 'javascript-typescript', 'python']
+
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@de0fac2e4500dabe0009e67214ff5f5447ce83dd # v6
+        with:
+          persist-credentials: false
+
+      - name: Initialize CodeQL
+        uses: github/codeql-action/init@915412ff23e8b7659517e607487dbeae018f2934 # v4.39.5
+        with:
+          languages: ${{ matrix.language }}
+          build-mode: none
+          queries: security-and-quality
+          config-file: ./.github/codeql/codeql-config.yml
+
+      - name: Perform CodeQL Analysis
+        uses: github/codeql-action/analyze@915412ff23e8b7659517e607487dbeae018f2934 # v4.39.5
+        with:
+          category: "/language:${{ matrix.language }}"

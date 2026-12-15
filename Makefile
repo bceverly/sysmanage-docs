@@ -115,6 +115,7 @@ help:
 	@echo "  install-browsers       - Install Playwright browsers (screenshots + link/a11y tests)"
 	@echo "  install-vm-deps        - Install screenshot VM prerequisites (Vagrant + libvirt)"
 	@echo "  setup                  - Full dev environment (install-dev + install-browsers)"
+	@echo "  locks                  - Rebuild the hash-locked requirements files and tools/ci/package-lock.json"
 	@echo "  check-deps             - Check if required build tools are installed"
 	@echo "  check-test-deps        - Check if testing tools are installed"
 	@echo "  platform-info          - Show detected platform information"
@@ -202,7 +203,7 @@ help:
 	@echo "                           New series: make release VERSION=3.6.0.0  (4 parts required)"
 	@echo "                           Refuses to run on a dirty tree or with untracked source."
 	@echo "                           Flags: DRY_RUN=1 YES=1 SKIP_LINT=1 MSG=... ALLOW_DIRTY=1 ALLOW_UNTRACKED=1"
-	@echo "  make force-release     - make release without `make lint` and past the pre-commit/pre-push hooks."
+	@echo "  make force-release     - make release without 'make lint' and past the pre-commit/pre-push hooks."
 	@echo "                           Optional VERSION=x.x.x.x; the site then deploys untested."
 	@echo ""
 	@echo "$(YELLOW)i18n / translation:$(RESET)"
@@ -242,6 +243,12 @@ check-deps:
 	@echo "$(GREEN)✓ npm found: $$($(NPM) --version)$(RESET)"
 	@echo "$(GREEN)All required tools are available$(RESET)"
 
+# The CI tools' own manifest (tools/ci/package.json + its tracked lockfile):
+# the exact pa11y, http-server and Playwright the workflows install with
+# `npm ci --ignore-scripts --prefix tools/ci`.  Run from here, never npx or a
+# global install, so local runs use CI's versions.
+CI_TOOLS_BIN := tools/ci/node_modules/.bin
+
 # Install development dependencies (screenshots + all testing tools)
 install-dev: check-deps
 	@echo "$(BLUE)Installing development dependencies...$(RESET)"
@@ -251,15 +258,26 @@ install-dev: check-deps
 		echo "$(YELLOW)Initializing package.json...$(RESET)"; \
 		$(NPM) init -y; \
 	fi
-	@echo "$(YELLOW)Installing Playwright...$(RESET)"
-	@$(NPM) install playwright@^1.55.0
-	@echo "$(GREEN)✓ Playwright installed$(RESET)"
+	@# package.json's dependencies (Playwright for the screenshot scripts) and
+	@# devDependencies (eslint, stylelint) as package.json names them.
+	@# --ignore-scripts: no package's install script runs (browsers come from
+	@# install-browsers).
+	@echo "$(YELLOW)Installing Playwright, eslint and stylelint (package.json)...$(RESET)"
+	@$(NPM) install --ignore-scripts
+	@echo "$(GREEN)✓ Playwright, eslint and stylelint installed$(RESET)"
+	@echo ""
+	@# --- CI tools (tools/ci: pa11y, http-server, Playwright for the PDFs) ---
+	@# The exact versions and lockfile the accessibility and deploy workflows
+	@# install, so a local run uses what CI uses.  Never global, never sudo.
+	@echo "$(YELLOW)Installing the CI tools (tools/ci: pa11y, http-server)...$(RESET)"
+	@$(NPM) ci --ignore-scripts --no-audit --no-fund --prefix tools/ci
+	@echo "$(GREEN)✓ CI tools installed in tools/ci/node_modules$(RESET)"
 	@echo ""
 	@# --- npm global tools ---
 	@# `npm install -g` writes under the system-managed prefix
 	@# (/usr/local/lib/node_modules on Linux), which requires elevated
 	@# privileges.  Wrap with sudo when the prefix isn't writable.
-	@echo "$(YELLOW)Installing npm global tools (markdownlint-cli2, pa11y, http-server)...$(RESET)"
+	@echo "$(YELLOW)Installing npm global tools (markdownlint-cli2)...$(RESET)"
 	@NPM_PREFIX=$$($(NPM) prefix -g 2>/dev/null); \
 	if [ -w "$$NPM_PREFIX/lib" ] || [ -w "$$NPM_PREFIX" ]; then \
 		SUDO=""; \
@@ -267,9 +285,7 @@ install-dev: check-deps
 		SUDO="sudo"; \
 		echo "$(YELLOW)(npm prefix $$NPM_PREFIX is not user-writable; using sudo)$(RESET)"; \
 	fi; \
-	command -v markdownlint-cli2 >/dev/null 2>&1 && echo "$(GREEN)✓ markdownlint-cli2 already installed$(RESET)" || $$SUDO $(NPM) install -g markdownlint-cli2; \
-	command -v pa11y >/dev/null 2>&1 && echo "$(GREEN)✓ pa11y already installed$(RESET)" || $$SUDO $(NPM) install -g pa11y || echo "$(YELLOW)⊘ pa11y unavailable (no OpenBSD Chrome) -- skipping$(RESET)"; \
-	command -v http-server >/dev/null 2>&1 && echo "$(GREEN)✓ http-server already installed$(RESET)" || $$SUDO $(NPM) install -g http-server
+	command -v markdownlint-cli2 >/dev/null 2>&1 && echo "$(GREEN)✓ markdownlint-cli2 already installed$(RESET)" || $$SUDO $(NPM) install -g markdownlint-cli2
 	@echo "$(GREEN)✓ npm global tools installed$(RESET)"
 	@echo ""
 	@# pa11y bundles puppeteer-core, which needs a Chrome binary downloaded
@@ -278,12 +294,12 @@ install-dev: check-deps
 	@# from `make install-browsers` lives in a different cache dir and isn't
 	@# discoverable by puppeteer-core.
 	@echo "$(YELLOW)Installing puppeteer Chrome for pa11y...$(RESET)"
-	@if ! command -v pa11y >/dev/null 2>&1; then \
-		echo "$(YELLOW)⊘ pa11y not installed (no OpenBSD Chrome) -- skipping puppeteer Chrome$(RESET)"; \
+	@if [ ! -x $(CI_TOOLS_BIN)/pa11y ]; then \
+		echo "$(YELLOW)⊘ pa11y not installed -- skipping puppeteer Chrome$(RESET)"; \
 	elif [ -d "$$HOME/.cache/puppeteer/chrome" ] && [ -n "$$(ls -A $$HOME/.cache/puppeteer/chrome 2>/dev/null)" ]; then \
 		echo "$(GREEN)✓ puppeteer Chrome already installed in ~/.cache/puppeteer$(RESET)"; \
 	else \
-		$(NPX) puppeteer browsers install chrome || echo "$(YELLOW)⊘ puppeteer Chrome install failed -- skipping (accessibility tests will skip)$(RESET)"; \
+		$(CI_TOOLS_BIN)/puppeteer browsers install chrome || echo "$(YELLOW)⊘ puppeteer Chrome install failed (no Chrome build for this OS, e.g. OpenBSD) -- accessibility tests will skip$(RESET)"; \
 	fi
 	@echo ""
 	@# --- Cargo tools (typos, lychee) ---
@@ -314,13 +330,8 @@ install-dev: check-deps
 	@# --- Python lint tooling (pylint + bandit) for ``make lint`` ---
 	@echo "$(YELLOW)Installing Python lint tools (pylint, bandit) into $(LINT_VENV)...$(RESET)"
 	@$(MAKE) --no-print-directory ensure-lint-tools \
-		|| echo "$(YELLOW)⊘ lint venv bootstrap failed -- see requirements-dev.txt for 'make lint'$(RESET)"
+		|| echo "$(YELLOW)⊘ lint venv bootstrap failed -- see requirements-dev.lock.txt for 'make lint'$(RESET)"
 	@echo "$(GREEN)✓ Python lint tools step complete$(RESET)"
-	@echo ""
-	@# --- JS lint tooling (eslint flat config) for ``make lint`` ---
-	@echo "$(YELLOW)Installing eslint (devDependency) for lint-js...$(RESET)"
-	@$(NPM) install --save-dev eslint@^9 @eslint/js@^9
-	@echo "$(GREEN)✓ eslint installed$(RESET)"
 	@echo ""
 	@# --- Screenshot VM prerequisites (Vagrant + libvirt) ---
 	@$(MAKE) install-vm-deps
@@ -1209,12 +1220,15 @@ check-test-deps:
 	@echo "$(BLUE)Checking testing dependencies...$(RESET)"
 	@MISSING=0; \
 	command -v markdownlint-cli2 >/dev/null 2>&1 && echo "$(GREEN)✓ markdownlint-cli2 found$(RESET)" || { echo "$(RED)✗ markdownlint-cli2 not found (install: npm install -g markdownlint-cli2)$(RESET)"; MISSING=1; }; \
-	command -v http-server >/dev/null 2>&1 && echo "$(GREEN)✓ http-server found$(RESET)" || { echo "$(RED)✗ http-server not found (install: npm install -g http-server)$(RESET)"; MISSING=1; }; \
-	for t in typos vale pa11y lychee; do \
+	for t in pa11y http-server; do \
+		if [ -x $(CI_TOOLS_BIN)/$$t ]; then echo "$(GREEN)✓ $$t found (tools/ci)$(RESET)"; \
+		else echo "$(YELLOW)○ $$t not installed yet -- test-accessibility installs it into tools/ci$(RESET)"; fi; \
+	done; \
+	for t in typos vale lychee; do \
 		if command -v $$t >/dev/null 2>&1; then echo "$(GREEN)✓ $$t found$(RESET)"; \
 		else echo "$(YELLOW)○ $$t not found -- its checks will be skipped (no build for this platform, e.g. OpenBSD)$(RESET)"; fi; \
 	done; \
-	if [ $$MISSING -ne 0 ]; then echo ""; echo "$(YELLOW)Required tools (markdownlint-cli2, http-server) missing -- install them before 'make test'.$(RESET)"; exit 1; fi
+	if [ $$MISSING -ne 0 ]; then echo ""; echo "$(YELLOW)Required tool markdownlint-cli2 missing -- install it before 'make test'.$(RESET)"; exit 1; fi
 	@echo "$(GREEN)Testing dependency check complete (browser/Rust tools optional)$(RESET)"
 
 # Spell checking (mirrors .github/workflows/spellcheck.yml)
@@ -1255,10 +1269,17 @@ test-vale:
 #      and trap cleanup so this run never leaves a zombie either.
 test-accessibility:
 	@echo "$(BLUE)=== Accessibility Check ===$(RESET)"
-	@command -v pa11y >/dev/null 2>&1 || { echo "$(YELLOW)⊘ pa11y/Chrome not available -- skipping accessibility (no OpenBSD browser)$(RESET)"; exit 0; }; \
+	@if [ ! -x $(CI_TOOLS_BIN)/pa11y ] || [ ! -x $(CI_TOOLS_BIN)/http-server ]; then \
+		echo "$(YELLOW)pa11y/http-server missing -- installing tools/ci (the versions CI uses)...$(RESET)"; \
+		$(NPM) ci --ignore-scripts --no-audit --no-fund --prefix tools/ci; \
+	fi; \
 	if [ ! -d "$$HOME/.cache/puppeteer/chrome" ] || [ -z "$$(ls -A $$HOME/.cache/puppeteer/chrome 2>/dev/null)" ]; then \
 		echo "$(YELLOW)puppeteer Chrome missing -- installing...$(RESET)"; \
-		$(NPX) puppeteer browsers install chrome; \
+		$(CI_TOOLS_BIN)/puppeteer browsers install chrome || { \
+			case "$(PLATFORM)" in \
+				linux|macos|windows) echo "$(RED)puppeteer could not install Chrome for pa11y$(RESET)"; exit 1 ;; \
+				*) echo "$(YELLOW)⊘ no Chrome for pa11y on $(PLATFORM) -- skipping accessibility$(RESET)"; exit 0 ;; \
+			esac; }; \
 	fi; \
 	PORT_HOLDER=$$(lsof -ti :8087 2>/dev/null); \
 	if [ -n "$$PORT_HOLDER" ]; then \
@@ -1266,26 +1287,26 @@ test-accessibility:
 		kill $$PORT_HOLDER 2>/dev/null; \
 		sleep 1; \
 	fi; \
-	http-server . -p 8087 -s >/dev/null 2>&1 & \
+	$(CI_TOOLS_BIN)/http-server . -p 8087 -s >/dev/null 2>&1 & \
 	SERVER_PID=$$!; \
 	trap "kill $$SERVER_PID 2>/dev/null || true" EXIT INT TERM; \
 	sleep 2; \
 	FAIL=0; \
 	echo "$(YELLOW)Testing index.html...$(RESET)"; \
-	pa11y --config .pa11yrc.json http://localhost:8087/index.html || FAIL=1; \
+	$(CI_TOOLS_BIN)/pa11y --config .pa11yrc.json http://localhost:8087/index.html || FAIL=1; \
 	echo "$(YELLOW)Testing docs/index.html...$(RESET)"; \
-	pa11y --config .pa11yrc.json http://localhost:8087/docs/index.html || FAIL=1; \
+	$(CI_TOOLS_BIN)/pa11y --config .pa11yrc.json http://localhost:8087/docs/index.html || FAIL=1; \
 	if [ -f "docs/api/index.html" ]; then \
 		echo "$(YELLOW)Testing docs/api/index.html...$(RESET)"; \
-		pa11y --config .pa11yrc.json http://localhost:8087/docs/api/index.html || FAIL=1; \
+		$(CI_TOOLS_BIN)/pa11y --config .pa11yrc.json http://localhost:8087/docs/api/index.html || FAIL=1; \
 	fi; \
 	if [ -f "docs/agent/index.html" ]; then \
 		echo "$(YELLOW)Testing docs/agent/index.html...$(RESET)"; \
-		pa11y --config .pa11yrc.json http://localhost:8087/docs/agent/index.html || FAIL=1; \
+		$(CI_TOOLS_BIN)/pa11y --config .pa11yrc.json http://localhost:8087/docs/agent/index.html || FAIL=1; \
 	fi; \
 	if [ -f "docs/server/index.html" ]; then \
 		echo "$(YELLOW)Testing docs/server/index.html...$(RESET)"; \
-		pa11y --config .pa11yrc.json http://localhost:8087/docs/server/index.html || FAIL=1; \
+		$(CI_TOOLS_BIN)/pa11y --config .pa11yrc.json http://localhost:8087/docs/server/index.html || FAIL=1; \
 	fi; \
 	if [ $$FAIL -ne 0 ]; then echo "$(RED)Accessibility tests failed$(RESET)"; exit 1; fi; \
 	echo "$(GREEN)✓ Accessibility tests passed$(RESET)"
@@ -1378,14 +1399,63 @@ endif
 # Ensure the lint venv exists and has pylint+bandit before the gating targets
 # run, so ``make lint`` just works on a fresh checkout without a separate
 # ``make install-dev`` -- matching the sibling repos' on-demand bootstrap.
+# Installs from the hash-locked requirements-dev.lock.txt (compiled from
+# requirements-dev.txt by `make locks`), exactly as the supply-chain workflow
+# does, so a local venv and CI's hold the same files.
+DEV_LOCK := requirements-dev.lock.txt
 ensure-lint-tools:
 	@$(LINT_PY_BIN)/python -c "import pylint, bandit" 2>/dev/null || { \
-		echo "Bootstrapping lint venv (pylint, bandit) from requirements-dev.txt..."; \
+		echo "Bootstrapping lint venv (pylint, bandit) from $(DEV_LOCK)..."; \
 		test -x $(LINT_PY_BIN)/python || $(PYTHON) -m venv $(LINT_VENV); \
-		$(LINT_PY_BIN)/python -m pip install --quiet --upgrade pip >/dev/null 2>&1 || true; \
-		$(LINT_PY_BIN)/python -m pip install --quiet -r requirements-dev.txt \
-			|| { echo "$(RED)lint venv bootstrap failed -- see requirements-dev.txt$(RESET)"; exit 1; }; \
+		$(LINT_PY_BIN)/python -m pip install --quiet --require-hashes -r $(DEV_LOCK) \
+			|| { echo "$(RED)lint venv bootstrap failed -- see $(DEV_LOCK) (make locks rebuilds it from requirements-dev.txt)$(RESET)"; exit 1; }; \
 	}
+
+# Recompiles every hash-locked requirements file and the CI tools' npm
+# lockfile from their human-edited inputs.  Run it after editing an input, or
+# when sysmanage / sysmanage-agent change their requirements.txt (the
+# screenshot VM refuses a stale lock and names this target).  Every pin moves
+# to the newest version the input allows, so review the diff.
+#   requirements-dev.txt                 -> requirements-dev.lock.txt
+#   scripts/requirements-deploy.in       -> scripts/requirements-deploy.txt
+#   requirements-locktools.in            -> requirements-locktools.txt (uv itself)
+#   $(SYSMANAGE_SRC)/requirements.txt    -> screenshots/provision/requirements-server.lock.txt
+#   $(SYSMANAGE_AGENT_SRC)/requirements.txt (+ constraints-test.txt)
+#                                        -> screenshots/provision/requirements-agent.lock.txt
+#   tools/ci/package.json                -> tools/ci/package-lock.json
+# Universal locks (every platform, Python 3.11+), so one file serves CI,
+# every developer OS and the screenshot VM.  Linux/macOS/BSD only.
+SYSMANAGE_SRC ?= ../sysmanage
+SYSMANAGE_AGENT_SRC ?= ../sysmanage-agent
+LOCKS_VENV := .venv-locks
+LOCKS_UV := $(LOCKS_VENV)/bin/uv pip compile --quiet --universal --generate-hashes \
+	--python-version 3.11 --custom-compile-command "make locks"
+SERVER_LOCK := screenshots/provision/requirements-server.lock.txt
+AGENT_LOCK := screenshots/provision/requirements-agent.lock.txt
+# "# input-sha256: <SHA-256 of the named files, concatenated>" -- the same
+# digest provision.sh computes with sha256sum (Python here: no sha256sum on
+# OpenBSD).
+LOCKS_INPUT_SHA := $(LOCKS_VENV)/bin/python -c "import hashlib, sys; print('\# input-sha256: ' + hashlib.sha256(b''.join(open(f, 'rb').read() for f in sys.argv[1:])).hexdigest())"
+
+$(LOCKS_VENV)/.installed: requirements-locktools.txt
+	@test -x $(LOCKS_VENV)/bin/python || $(PYTHON) -m venv $(LOCKS_VENV)
+	@$(LOCKS_VENV)/bin/python -m pip install --quiet --require-hashes -r requirements-locktools.txt
+	@touch $@
+
+locks: $(LOCKS_VENV)/.installed
+	@test -f $(SYSMANAGE_SRC)/requirements.txt || { echo "$(RED)No $(SYSMANAGE_SRC)/requirements.txt. Check out sysmanage beside this repository, or run: make locks SYSMANAGE_SRC=<path>$(RESET)"; exit 1; }
+	@test -f $(SYSMANAGE_AGENT_SRC)/requirements.txt || { echo "$(RED)No $(SYSMANAGE_AGENT_SRC)/requirements.txt. Check out sysmanage-agent beside this repository, or run: make locks SYSMANAGE_AGENT_SRC=<path>$(RESET)"; exit 1; }
+	$(LOCKS_UV) requirements-locktools.in -o requirements-locktools.txt
+	$(LOCKS_UV) requirements-dev.txt -o $(DEV_LOCK)
+	$(LOCKS_UV) scripts/requirements-deploy.in -o scripts/requirements-deploy.txt
+	$(LOCKS_UV) $(SYSMANAGE_SRC)/requirements.txt -o $(SERVER_LOCK)
+	@# The VM compares this line with the requirements.txt it was given.
+	@$(LOCKS_INPUT_SHA) $(SYSMANAGE_SRC)/requirements.txt >> $(SERVER_LOCK)
+	$(LOCKS_UV) $(SYSMANAGE_AGENT_SRC)/requirements.txt -c $(SYSMANAGE_AGENT_SRC)/constraints-test.txt -o $(AGENT_LOCK)
+	@$(LOCKS_INPUT_SHA) $(SYSMANAGE_AGENT_SRC)/requirements.txt $(SYSMANAGE_AGENT_SRC)/constraints-test.txt >> $(AGENT_LOCK)
+	$(NPM) install --package-lock-only --ignore-scripts --no-audit --no-fund --prefix tools/ci
+	@echo "$(GREEN)Locks rebuilt.  Review the diff before committing.$(RESET)"
+.PHONY: locks
 
 # Python lint -- pylint against the first-party utility code, using .pylintrc
 # (baseline consistent with the sibling sysmanage repos: cosmetic/complexity
@@ -1484,7 +1554,7 @@ docs-version-sync: $(VENV_ACTIVATE)
 # docs version sync.  Offline: every service is faked.
 test-scripts: ensure-lint-tools
 	@$(LINT_PY_BIN)/python -c "import pytest" 2>/dev/null || \
-		$(LINT_PY_BIN)/python -m pip install --quiet -r requirements-dev.txt
+		$(LINT_PY_BIN)/python -m pip install --quiet --require-hashes -r $(DEV_LOCK)
 	@$(LINT_PY_BIN)/python -m pytest -q tests
 .PHONY: test-scripts
 
