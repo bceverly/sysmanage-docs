@@ -1094,7 +1094,15 @@
     "overview": {
       "description": "SysManage proporciona una API REST completa construida con FastAPI, ofreciendo acceso programático completo a todas las características de la plataforma. La API soporta estándares modernos incluyendo especificación OpenAPI 3.0, autenticación JWT y comunicación WebSocket en tiempo real.",
       "features_title": "Características de la API",
-      "title": "Descripción general"
+      "title": "Descripción general",
+      "language": {
+        "title": "Idioma de las respuestas",
+        "intro": "El servidor responde en el idioma que indica el encabezado de solicitud <code>Accept-Language</code> cuando es uno de los 14 idiomas que incluye SysManage (por ejemplo <code>de</code>, <code>fr-FR</code>, <code>zh-CN</code> o <code>zh-TW</code>). Sin el encabezado, o cuando no indica ningún idioma incluido, la respuesta está en inglés. La interfaz web envía el idioma elegido en su selector de idioma, no el del navegador.",
+        "detail": "El texto legible para las personas se traduce: el texto <code>detail</code> de un error (o el <code>message</code> dentro de un <code>detail</code> estructurado) y los mensajes de confirmación.",
+        "codes": "Los valores legibles por máquina no: los nombres de campo y códigos como <code>code</code> y <code>reason</code> en un <code>detail</code> de error estructurado son iguales en todos los idiomas. Los scripts deben comprobar esos valores y no el texto del mensaje.",
+        "api_keys": "Las solicitudes hechas con una clave de API nunca cambian el idioma de correo recordado de un usuario; solo lo hace la propia sesión iniciada del usuario.",
+        "agent": "El tráfico entre el servidor y sus agentes nunca se traduce."
+      }
     },
     "section_title": "Referencia de API",
     "title": "Referencia de API - SysManage"
@@ -3054,12 +3062,13 @@
           "enroll_3": "El usuario escanea el código QR de la pantalla con su aplicación de autenticación o, en su lugar, escribe la clave que aparece debajo. El código se genera en el navegador, por lo que el secreto nunca llega a terceros.",
           "enroll_4": "El usuario ingresa el primer código de 6 dígitos que muestra su aplicación; Si tiene éxito, el servidor emite 10 códigos de respaldo de un solo uso que se muestran <em>exactamente una vez</em>.",
           "enroll_5": "El usuario guarda los códigos de respaldo en un lugar seguro, marca el reconocimiento y queda completamente inscrito.",
+          "reenroll": "Para sustituir el autenticador más adelante, el usuario pulsa <em>Configurar un nuevo autenticador</em> en la misma tarjeta e introduce su contraseña actual; una contraseña incorrecta cuenta como un inicio de sesión fallido para la limitación por dirección y el bloqueo de cuenta. El autenticador anterior y los códigos de respaldo siguen funcionando hasta que un código del nuevo autenticador confirma el cambio, lo que además emite un nuevo conjunto de códigos de respaldo. Desactivar MFA también pide la contraseña, y una contraseña incorrecta allí cuenta igualmente para el bloqueo de cuenta.",
           "enroll_title": "Flujo de registro del usuario",
           "intro": "SysManage incluye una implementación de autenticación multifactor (MFA) de código abierto. La MFA es opcional de forma predeterminada, y un interruptor global \"obligatoria por el administrador\" (con un período de gracia configurable) permite a los administradores forzar la inscripción en toda la flota.",
           "login_1": "El usuario envía nombre de usuario + contraseña como de costumbre.",
-          "login_2": "Si están inscritos, el servidor devuelve <code>{mfa_required: true, pending_token: \"...\"}</code> en lugar de un token de sesión. El token pendiente tiene una duración corta (5 minutos).",
-          "login_3": "La interfaz de usuario de inicio de sesión solicita un código de verificación, ya sea un código TOTP actual o uno de los códigos de respaldo (en formato <code>XXXX-XXXX</code>, pero el guión es opcional).",
-          "login_4": "El cliente publica código de token pendiente + en <code>/api/auth/mfa/verify</code>; Si tiene éxito, recibe un token de sesión normal.",
+          "login_2": "Si están inscritos, el servidor devuelve <code>{mfa_required: true, pending_token: \"...\"}</code> en lugar de un token de sesión. El token pendiente tiene una duración corta (5 minutos). Permite como máximo 5 intentos de código y un único inicio de sesión correcto; después, el usuario vuelve a iniciar sesión con su contraseña.",
+          "login_3": "La interfaz de usuario de inicio de sesión solicita un código de verificación: un código TOTP actual, uno de los códigos de respaldo (en formato <code>XXXX-XXXX</code>, pero el guion es opcional) o un código recibido por correo electrónico al elegir <em>Enviarme un código por correo electrónico en su lugar</em>.",
+          "login_4": "El cliente publica código de token pendiente + en <code>/api/auth/mfa/verify</code>; Si tiene éxito, recibe un token de sesión normal. Un código incorrecto cuenta como una contraseña incorrecta, para la limitación por dirección (HTTP 429 tras 5 fallos en 5 minutos, un bloqueo de una hora tras 10 en una hora) y para el bloqueo de cuenta (5 fallos por defecto, luego 15 minutos). Cada código del autenticador se acepta una sola vez.",
           "login_title": "Inicio de sesión con MFA",
           "method_backup": "<strong>Códigos de respaldo:</strong> códigos de recuperación de un solo uso con hash Argon2 (10 de forma predeterminada) emitidos en el momento de la inscripción para cuando el usuario pierde el acceso a su autenticador.",
           "method_totp": "<strong> TOTP (OTP basada en tiempo): </strong> Cualquier aplicación de autenticación RFC 6238: Google Authenticator, Authy, 1Password, Bitwarden, etc.",
@@ -3067,7 +3076,7 @@
           "recovery_admin": "<strong>Controlado por el administrador:</strong> elimine la fila <code>user_mfa_enrollment</code> del usuario directamente (o a través de la página de administración de Usuarios): el usuario puede iniciar sesión con su contraseña y volver a inscribirse en el siguiente inicio de sesión.",
           "recovery_title": "Recuperación",
           "recovery_user": "<strong>Dirigido por el usuario:</strong> inicie sesión con un código de respaldo y luego vuelva a inscribirse desde la página de perfil (esto rota el secreto y emite un nuevo conjunto de códigos de respaldo).",
-          "roadmap": "<em>Hoja de ruta:</em> SMS/código de correo electrónico alternativo, FIDO2/WebAuthn: seguimiento en las tareas de seguimiento 10.3.",
+          "method_email": "<strong>Código por correo electrónico:</strong> para el usuario que no puede acceder a su aplicación de autenticación. En el paso del código, la página de inicio de sesión ofrece <em>Enviarme un código por correo electrónico en su lugar</em>, y el servidor envía un código de 6 dígitos a la dirección de correo electrónico de la cuenta. El código se introduce en el mismo campo que un código de la aplicación de autenticación, se puede usar una sola vez y caduca a los 10 minutos; volver a solicitarlo reemplaza el código anterior. Se envían como máximo 3 códigos por token pendiente, no más de uno por minuto por cuenta, y el código comparte con todos los demás los 5 intentos del token pendiente y el bloqueo de la cuenta. Requiere la configuración de correo electrónico del servidor; si falta, la página de inicio de sesión indica que no se pudo enviar el código.",
           "setting_admin_required": "<code>admin_required</code>: cuando es <em>true</em>, los usuarios que pasan el período de gracia sin inscribirse son bloqueados al iniciar sesión hasta que se inscriban.",
           "setting_backup_count": "<code>backup_code_count</code>: códigos emitidos por inscripción/regeneración (predeterminado 10; 0 desactiva los códigos de respaldo por completo).",
           "setting_grace": "<code>grace_period_days</code>: días desde la creación de la cuenta durante los cuales un usuario puede iniciar sesión sin MFA incluso cuando <code>admin_required</code> está activado (predeterminado 14).",
@@ -14867,15 +14876,15 @@
             "tok_revoke": "<strong>Cerrar la sesión de todos:</strong> los tokens no se almacenan en el servidor, por lo que un token individual no se puede revocar antes de que caduque. Cambiar <code>security.jwt_secret</code> invalida todos los tokens a la vez.",
             "tok_apikey": "<strong>Claves de API:</strong> para automatización, un usuario puede crear claves de API. Una clave comienza con <code>smk_</code>, se envía en el mismo <code>Authorization: Bearer</code> encabezado que un token, y actúa como ese usuario. Solo se almacena un hash SHA-256 de la clave, por lo que solo se muestra una vez al crearla. Una clave de API no puede utilizarse para crear más claves de API.",
             "mfa_intro": "Los usuarios se registran desde su página de perfil. Después del registro, el inicio de sesión solicita un segundo factor, que puede ser cualquiera de los siguientes:",
-            "mfa_totp": "<strong>Aplicación de autenticación (TOTP):</strong> funciona con Google Authenticator, Microsoft Authenticator y otras aplicaciones TOTP. De forma predeterminada, los códigos son de 6 dígitos y cambian cada 30 segundos (configurable entre 6 y 8 dígitos y entre 15 y 120 segundos). El secreto compartido se almacena cifrado en la base de datos, con una clave tomada de <code>security.mfa_encryption_key</code> o, si no está definida, derivada del secreto JWT.",
+            "mfa_totp": "<strong>Aplicación de autenticación (TOTP):</strong> funciona con Google Authenticator, Microsoft Authenticator y otras aplicaciones TOTP. De forma predeterminada, los códigos son de 6 dígitos y cambian cada 30 segundos (configurable entre 6 y 8 dígitos y entre 15 y 120 segundos). El secreto compartido se almacena cifrado en la base de datos, con una clave tomada de <code>security.mfa_encryption_key</code> o, si no está definida, derivada del secreto JWT. Cada código se acepta una sola vez: después de usar un código, ese código y cualquier otro más antiguo se rechazan. Sustituir el autenticador de una cuenta que ya tiene uno requiere la contraseña actual del usuario, y el autenticador anterior sigue funcionando hasta que un código del nuevo confirma el cambio.",
             "mfa_backup": "<strong>Códigos de respaldo:</strong> generados al confirmarse la inscripción (10 por defecto), mostrados una vez, almacenados como hashes Argon2 y cada uno utilizable solo una vez. Los usuarios pueden regenerarlos.",
-            "mfa_email": "**<strong>Código de correo electrónico:</strong>** un código de 6 dígitos válido por 10 minutos y utilizable solo una vez. Solicitar un nuevo código invalida cualquier código anterior sin usar. El punto final de solicitud devuelve la misma respuesta independientemente de si la cuenta está registrada, por lo que no se puede utilizar para descubrir cuentas.",
+            "mfa_email": "<strong>Código por correo electrónico:</strong> cuando la aplicación de autenticación no está disponible, la página de inicio de sesión ofrece <em>Enviarme un código por correo electrónico en su lugar</em>, que envía un código de 6 dígitos a la dirección de correo electrónico de la propia cuenta. El código es válido durante 10 minutos y se puede usar una sola vez, y solicitar un código nuevo invalida cualquier código anterior sin usar. Solo quien acaba de introducir la contraseña de la cuenta puede solicitar un código. Se envían como máximo 3 códigos por inicio de sesión con contraseña, no más de uno por minuto por cuenta, y un código incorrecto cuenta para los mismos límites de intentos y el mismo bloqueo que un código incorrecto de la aplicación de autenticación. La configuración de correo electrónico del servidor debe estar definida; si el correo no se puede enviar, la página de inicio de sesión lo indica.",
             "mfa_required": "Un administrador puede requerir autenticación multifactor para cada usuario en la configuración de MFA. Un usuario que no se haya registrado antes del final del período de gracia (14 días después de la creación de la cuenta, por defecto) no podrá iniciar sesión hasta que se registre.",
             "pw_intro": "La política de contraseña se establece en el bloque <code>security.password_policy</code> de <code>sysmanage.yaml</code>; una configuración <code>password_policy</code> almacenada en la base de datos (para el servidor o para un inquilino) anula la anterior. Las reglas disponibles y sus predeterminados:",
             "th_setting": "Configuración",
             "th_default": "Predeterminado",
             "lockout_title": "Bloqueo y limitación de cuentas",
-            "lockout": "Una cuenta se bloquea después de <code>security.max_failed_logins</code> intentos fallidos de inicio de sesión (por defecto 5) durante <code>security.account_lockout_duration</code> minutos (por defecto 15). El servidor también limita los intentos repetidos desde una dirección de cliente. Un usuario con el rol <em>Desbloquear Usuario</em> puede desbloquear una cuenta anticipadamente. Los intentos de inicio de sesión, exitosos o no, se registran con la dirección del cliente.",
+            "lockout": "Una cuenta se bloquea tras <code>security.max_failed_logins</code> inicios de sesión fallidos (5 por defecto) durante <code>security.account_lockout_duration</code> minutos (15 por defecto). El servidor también limita los intentos fallidos desde una misma dirección de cliente: tras 5 fallos en 5 minutos responde HTTP 429, y tras 10 fallos en una hora bloquea la dirección durante una hora. Un código incorrecto del segundo factor cuenta exactamente como una contraseña incorrecta, para ambos límites. Los recuentos por dirección se guardan en la memoria de cada proceso del servidor; el bloqueo de cuenta se guarda en la base de datos. Un usuario con el rol <em>Desbloquear Usuario</em> puede desbloquear una cuenta antes de tiempo. Los intentos de inicio de sesión, correctos o no, se registran con la dirección del cliente.",
             "recovery_title": "Administrador de recuperación",
             "recovery": "Las configuraciones <code>security.admin_userid</code> y <code>security.admin_password</code> definen una cuenta de recuperación para el primer inicio de sesión o para volver a acceder cuando no haya otro administrador disponible. La contraseña se lee desde OpenBAO si está disponible. Una contraseña de marcador nunca es aceptada. Una vez que existan cuentas reales de administrador, elimine estas configuraciones; el servidor muestra una advertencia de seguridad mientras estén presentes.",
             "rbac": "Lo que un usuario autenticado puede hacer se decide por los roles de seguridad asignados a él; el servidor verifica el rol requerido en cada solicitud protegida y responde con HTTP 403 cuando falta. Ver <a href=\"rbac.html\">Control de Acceso Basado en Roles</a>.",
@@ -16819,7 +16828,7 @@
           "134": "Soporte Multilingúa",
           "135": "Características de Localización",
           "136": "Cambio Dinámico de Idioma: Cambios de idioma en tiempo real sin recargar",
-          "137": "Compatibilidad RTL: Soporte para idiomas de derecha a izquierda para el Árabe e hebreo",
+          "137": "Compatibilidad con RTL: diseño de derecha a izquierda para el árabe",
           "138": "Formato Fecha/Hora: Formateo específico del idioma para fechas, horas y números",
           "139": "Moneda y unidades: visualización localizada de monedas y unidades de medida",
           "140": "Adaptación Cultural",
@@ -17398,7 +17407,7 @@
           "title": "Perfil y cuenta"
         },
         "language": {
-          "description": "Selector de idioma de la interfaz de usuario: admite árabe, alemán, inglés, español, francés, hindi, italiano, japonés, coreano, holandés, portugués, ruso, chino simplificado y chino tradicional. La preferencia se guarda en el registro del usuario para que persista en todos los navegadores/sesiones.",
+          "description": "Elija su idioma en el selector de idioma de la barra de navegación superior; las páginas de inicio de sesión, restablecimiento de contraseña e invitación también tienen uno. SysManage habla árabe, alemán, inglés, español, francés, hindi, italiano, japonés, coreano, neerlandés, portugués, ruso, chino simplificado y chino tradicional. El cambio se aplica de inmediato, y los mensajes del servidor (confirmaciones y errores) lo siguen en lugar del idioma de su navegador. La interfaz web guarda su elección en este navegador; el servidor también la recuerda para los correos electrónicos que le envía, de modo que los restablecimientos de contraseña, los códigos de inicio de sesión y los avisos de copia de seguridad le llegan en su idioma.",
           "title": "Idioma"
         },
         "meta_description": "Página de perfil por usuario: cambie la contraseña, configure MFA, administre tokens API, cambie el idioma de la interfaz de usuario.",
@@ -19204,7 +19213,8 @@
         "profile": "Su contraseña, el inicio de sesión multifactor y los tokens de API",
         "post_quantum": "Planificar el paso a la criptografía poscuántica",
         "pq_channel": "El canal poscuántico del agente",
-        "fips": "Modo FIPS y criptografía poscuántica"
+        "fips": "Modo FIPS y criptografía poscuántica",
+        "how_we_build": "Cómo se compila SysManage"
       },
       "integrate": {
         "title": "Integrar y extender",
@@ -20129,6 +20139,18 @@
         "outdated": "<strong>Actualice el agente: esta versión del agente no puede actualizar este sistema operativo</strong> -- el agente del host es anterior a las actualizaciones de versión por host y no conoce el método de este sistema operativo. Actualice primero el agente.",
         "image": "<strong>Un host en modo imagen: actualice la imagen del sistema operativo en su lugar</strong> -- un host bootc u OSTree, que cambia de versión con una imagen nueva (consulte <a href=\"../professional-plus/image-mode-hosts.html\">Hosts en modo imagen</a>).",
         "priv": "El agente no tiene acceso root o se ejecuta en un entorno aislado -- consulte <a href=\"../agent/capabilities.html#privilege\">Capacidades del Agente</a>."
+      }
+    },
+    "server_lang": {
+      "webui": {
+        "change_language": "<strong>Cambiar su idioma:</strong> use el selector de idioma de la barra de navegación superior; los mensajes del servidor y los correos electrónicos que SysManage le envía lo siguen (consulte <a href=\"profile-and-account.html#language\">Idioma</a>)"
+      },
+      "features": {
+        "server_messages": "<strong>Mensajes del servidor en su idioma:</strong> las confirmaciones y los mensajes de error del servidor llegan en el idioma elegido en el selector de idioma de SysManage, no en el idioma del navegador",
+        "emails": "<strong>Correos electrónicos en el idioma de cada usuario:</strong> SysManage recuerda el idioma de cada usuario y le escribe en él los correos de cuenta, de inicio de sesión y de copias de seguridad (consulte <a href=\"configuration.html#email-language\">Idioma de los correos electrónicos</a>)"
+      },
+      "users": {
+        "setup_email": "Cuando crea una cuenta sin contraseña y el correo electrónico está habilitado, SysManage envía al nuevo usuario un enlace para establecerla. El correo está en su idioma, ya que el nuevo usuario nunca ha iniciado sesión; en cuanto use SysManage, se recordará su propio idioma para los correos posteriores. Consulte <a href=\"../server/configuration.html#email-language\">Idioma de los correos electrónicos</a>."
       }
     }
   },
@@ -26489,7 +26511,19 @@
         },
         "title": "Configuración SMTP"
       },
-      "title": "Configuración de Email"
+      "title": "Configuración de Email",
+      "language": {
+        "title": "Idioma de los correos electrónicos",
+        "intro": "SysManage escribe los correos de cuenta, de inicio de sesión y de copias de seguridad en el idioma de la persona que los lee, en cualquiera de sus 14 idiomas. El idioma de un usuario es el que eligió por última vez en el selector de idioma de SysManage, y se recuerda cada vez que usa SysManage con la sesión iniciada. Cuando no se conoce ningún idioma del destinatario, el correo está en inglés.",
+        "list_intro": "Qué idioma usa cada correo electrónico:",
+        "reset_self": "<strong>Restablecimiento de contraseña solicitado por el usuario:</strong> el idioma de la página desde la que lo pidió; si no, su idioma recordado",
+        "reset_admin": "<strong>Restablecimiento de contraseña enviado por un administrador:</strong> el idioma recordado del usuario; si no, el del administrador",
+        "new_account": "<strong>Invitaciones y configuración de cuentas nuevas:</strong> el idioma del administrador, ya que la persona nunca ha iniciado sesión",
+        "mfa": "<strong>Código de inicio de sesión por correo electrónico (MFA):</strong> el idioma de la página de inicio de sesión",
+        "backup": "<strong>Notificaciones de copias de seguridad:</strong> el idioma recordado de cada destinatario",
+        "smtp_test": "<strong>Correo de prueba SMTP:</strong> el idioma del administrador que lo envía",
+        "custom": "Los correos que personaliza en <code>email.templates</code> dentro de <code>sysmanage.yaml</code> se envían exactamente como están escritos y nunca se traducen. Puede reemplazar el <code>subject</code>, el <code>text_body</code> o el <code>html_body</code> de los correos <code>password_reset</code>, <code>initial_setup</code> e <code>invitation</code>; el cuerpo indica el enlace con un marcador de posición, como en el ejemplo siguiente. Una parte que no reemplace conserva el texto integrado, traducido como se indica arriba."
+      }
     },
     "environment": {
       "description": "La configuración también se puede establecer mediante variables de entorno (anula el archivo YAML):",
@@ -28144,7 +28178,8 @@
       "freebsd": {
         "intro": "FreeBSD 14 instala el paquete desde el espejo:",
         "intro_checksum": "FreeBSD 14 y 15 (amd64, aarch64, riscv64 y powerpc64le) instalan desde el espejo el paquete de su versión. En procesadores distintos de amd64, los comandos añaden al nombre del archivo el procesador que muestra <code>uname -p</code>. El paquete no está firmado, así que compare su suma de verificación antes de instalarlo:",
-        "install_note": "Ejecute estos comandos como root -- un FreeBSD recién instalado no tiene <code>sudo</code> hasta que el paquete del agente lo instala. Use <code>pkg install</code>, no <code>pkg add</code>: obtiene las dependencias del paquete del repositorio de FreeBSD, mientras que <code>pkg add</code> se detiene en \"Missing dependency\". El paquete de FreeBSD 14 incluye su propio Python con OpenSSL 3.5, porque el Python de FreeBSD 14 no puede negociar el intercambio de claves poscuántico; el de FreeBSD 15 usa el propio Python 3.12 de FreeBSD, que sí puede, y lo obtiene junto con sus módulos. El paquete sin número de versión es el de FreeBSD 14 y se conserva para scripts antiguos."
+        "install_note": "Ejecute estos comandos como root -- un FreeBSD recién instalado no tiene <code>sudo</code> hasta que el paquete del agente lo instala. Use <code>pkg install</code>, no <code>pkg add</code>: obtiene las dependencias del paquete del repositorio de FreeBSD, mientras que <code>pkg add</code> se detiene en \"Missing dependency\". El paquete de FreeBSD 14 incluye su propio Python con OpenSSL 3.5, porque el Python de FreeBSD 14 no puede negociar el intercambio de claves poscuántico; el de FreeBSD 15 usa el propio Python 3.12 de FreeBSD, que sí puede, y lo obtiene junto con sus módulos. El paquete sin número de versión es el de FreeBSD 14 y se conserva para scripts antiguos.",
+        "no_repo_note": "En riscv64 y powerpc64le, FreeBSD no publica ningún repositorio de paquetes, así que <code>pkg install</code> no tiene de dónde descargar. Instale primero nuestra compilación de <code>pkg</code>, y después el agente con <code>pkg add</code>, como describe <a href=\"../security/how-we-build.html#pkg\">Cómo se compila SysManage</a>. El paquete del agente para estos procesadores lleva todo lo que necesita, incluido su propio <code>sudo</code>."
       },
       "openbsd": {
         "intro": "Se publica un paquete precompilado para OpenBSD 7.9 y 8.0 en amd64, arm64, riscv64 y powerpc64; no necesita compilador. Los comandos eligen el paquete de su versión con <code>uname -r</code> y el de su procesador con <code>uname -m</code>: los paquetes amd64 están en el directorio de la versión y los demás en un subdirectorio con el nombre del procesador. El paquete no está firmado por el proyecto OpenBSD, así que compruebe su suma de verificación e instálelo con <code>-D unsigned</code>:",
@@ -30019,6 +30054,124 @@
       "title": "Restauración",
       "intro": "Restaure en un directorio nuevo que contenga <code>compose.yaml</code> y <code>setup.sh</code> del paquete y sus copias de <code>.env</code> y <code>secrets/</code>, antes de que esa pila se haya iniciado nunca. Copie también allí el directorio <code>backup</code>:",
       "after": "OpenBAO se desella con la clave restaurada, y el servidor conserva su configuración, su autoridad de certificación para los agentes y sus datos."
+    }
+  },
+  "security_build": {
+    "meta_description": "Qué compila SysManage para cada plataforma y procesador, dónde y cómo se compila, qué incluyen los paquetes y por qué, y cómo comprobarlo usted mismo.",
+    "crumb": "Cómo se compila SysManage",
+    "title": "Cómo se compila SysManage",
+    "lead": "Qué compilamos para cada plataforma y procesador, dónde se compila, cómo, y qué llevan los paquetes además del propio SysManage, para que pueda decidir si está cómodo ejecutándolo. Cuando algo está previsto, o aún no lo ha demostrado una versión publicada, esta página lo indica.",
+    "status": "<strong>Estado:</strong> esta página describe la compilación tal como está el código hoy. La compilación cruzada es nueva: los paquetes del agente para FreeBSD y NetBSD en procesadores distintos de amd64 son los primeros paquetes compilados de esta forma, y todavía no los ha demostrado de principio a fin una versión publicada en cada procesador.",
+    "where": {
+      "title": "Dónde se compila cada parte",
+      "p1": "El servidor y el agente se compilan mediante los flujos de trabajo de publicación de sus repositorios de código abierto, en ejecutores alojados por GitHub. Cada ejecución parte del código fuente etiquetado, y los archivos de flujo de trabajo son públicos: <code>.github/workflows/build-and-release.yml</code> en <code>sysmanage</code> y en <code>sysmanage-agent</code>.",
+      "p2": "Para algunas distribuciones de Linux subimos un paquete fuente, y el propio servicio de compilación de la distribución lo compila en sus propias máquinas: Launchpad para los PPA de Ubuntu, Fedora Copr para Fedora, EPEL, CentOS Stream y Amazon Linux, y openSUSE Build Service para openSUSE, SLES y openEuler. Antes de cada subida, y de nuevo después en un ejecutor limpio, el archivo tar fuente se compara archivo por archivo con el código fuente etiquetado.",
+      "p3": "Los motores de Professional+ se compilan en nuestras propias máquinas, no en las de GitHub: un servidor de compilación Linux x86_64 compila los motores de Linux y, en máquinas virtuales, los de BSD; un Mac compila los motores de macOS; y un portátil con Windows on ARM compila los motores de Windows. Su código fuente no es público. Cada paquete de motor se firma con una clave Ed25519 y con una clave ML-DSA-87, y un servidor rechaza un paquete que no esté firmado."
+    },
+    "how": {
+      "title": "Cómo se compila para cada procesador",
+      "intro": "Un paquete se compila de una de seis formas. La tabla indica las plataformas y los procesadores que usan cada una hoy.",
+      "th_how": "Cómo",
+      "th_what": "Qué se compila de esta forma",
+      "native_label": "De forma nativa, en ese procesador",
+      "native_detail": "Los paquetes de Linux para x86_64 y aarch64 (el <code>.deb</code> de Ubuntu y Debian, los RPM para EL 8, EL 9 y Azure Linux 3, y Alpine), en los ejecutores x86_64 de GitHub y en sus ejecutores ARM, que son máquinas ARM reales. Los paquetes de macOS, en los ejecutores macOS de GitHub. Los instaladores de Windows del servidor, en los ejecutores Windows x64 y ARM64 de GitHub; los instaladores x64 y ARM64 del agente se ensamblan en su ejecutor Windows x64 a partir de la compilación fijada de Python para cada procesador. El snap y el flatpak, solo para x86_64.",
+      "vm_label": "En una máquina virtual de la versión",
+      "vm_detail": "El Python privado de BSD para amd64, y los paquetes de OpenBSD para amd64. Cada uno se compila dentro de una máquina virtual que ejecuta esa versión en los ejecutores x86_64 de GitHub, de modo que lo compilan el propio compilador y las propias bibliotecas de la versión, en el mismo procesador. Los propios paquetes de FreeBSD y NetBSD se ensamblan después en Linux a partir de lo compilado.",
+      "service_label": "Mediante el servicio de compilación de la distribución",
+      "service_detail": "Launchpad compila los paquetes PPA de Ubuntu para amd64, arm64, riscv64, ppc64el y s390x. Fedora Copr y openSUSE Build Service compilan los suyos para los procesadores que habilita cada proyecto. Los compiladores de Launchpad no pueden descargar nada, así que el paquete fuente lleva los paquetes wheel de Python para riscv64, ppc64el y s390x que compilamos de antemano bajo emulación.",
+      "cross_label": "Compilación cruzada en x86_64",
+      "cross_detail": "El Python privado del agente para FreeBSD 14 y 15 en aarch64, riscv64 y powerpc64le, para NetBSD 10 en aarch64, y para NetBSD 11 en aarch64 y riscv64 (FreeBSD 15 en aarch64 usa el propio Python de FreeBSD, así que no se compila nada para él). El propio <code>sudo</code> del agente, y nuestra compilación de <code>pkg(8)</code>, para FreeBSD riscv64 y powerpc64le. Todo en los ejecutores x86_64 de GitHub, sin emulador; la sección siguiente explica cómo.",
+      "emulated_label": "Bajo emulación (QEMU), hoy",
+      "emulated_detail": "El <code>.deb</code> del agente para ppc64el y s390x, y para riscv64 en Debian 13; los paquetes Alpine del servidor y del agente para ppc64le, s390x y riscv64; el <code>sysmanage-nginx</code> del servidor para Linux ppc64le, s390x y riscv64; el Python privado del servidor para FreeBSD y NetBSD en procesadores distintos de amd64; los paquetes OpenBSD arm64 y riscv64 del servidor y del agente; y los paquetes wheel de Python mencionadas arriba. Se ejecutan en ejecutores x86_64 que emulan el procesador de destino, y están pasando a la compilación cruzada.",
+      "lab_label": "En nuestro propio hardware",
+      "lab_detail": "Los paquetes OpenBSD powerpc64 del servidor y del agente. No existe ninguna imagen de máquina virtual para esa plataforma en la integración continua, por lo que se compilan en nuestro propio hardware POWER9 y se suben a mano.",
+      "engines_label": "Motores de Professional+",
+      "engines_detail": "En nuestro servidor de compilación Linux x86_64: Linux y Alpine para x86_64 en contenedores; Linux y Alpine para aarch64, riscv64, ppc64le y s390x bajo emulación; los BSD en amd64 en máquinas virtuales; y los BSD en otros procesadores en máquinas virtuales emuladas. En nuestro Mac: arm64 de forma nativa y x86_64 mediante compilación cruzada. En nuestro portátil con Windows on ARM: ARM64 de forma nativa y x64 mediante la propia emulación x64 de Windows. Está previsto pasar las compilaciones emuladas de los motores a la compilación cruzada.",
+      "missing": "Una compilación emulada o cruzada que falla o se queda sin tiempo nunca retiene una versión: ese paquete falta en la versión, y la ejecución de publicación indica qué falta. Los mismos scripts de compilación pueden entonces compilarlo en nuestro propio hardware."
+    },
+    "cross": {
+      "title": "La compilación cruzada, en palabras sencillas",
+      "p1": "La compilación cruzada consiste en compilar, en un tipo de máquina (aquí Linux en x86_64), programas que se ejecutan en otro tipo, como FreeBSD en riscv64. Tarda minutos donde un emulador tardaba horas. Pero nada compilado así puede ejecutarse en la máquina de compilación, por lo que cada paso siguiente está ahí para detectar lo que una compilación nativa habría detectado por sí sola.",
+      "sysroot": "<strong>Los propios archivos del sistema operativo.</strong> El compilador es clang, con el enlazador lld. Aquello contra lo que compila (los encabezados, la biblioteca de C y las bibliotecas del sistema) es el sistema base publicado por el propio sistema operativo: el <code>base.txz</code> de FreeBSD, y los conjuntos <code>base</code> y <code>comp</code> de NetBSD. Usamos la versión menor compatible más antigua de cada versión mayor (FreeBSD 14.5 y 15.1, NetBSD 10.1 y 11.0), porque un programa compilado para ella también se ejecuta en las versiones menores posteriores de esa versión mayor.",
+      "pins": "<strong>Cada descarga de código fuente se comprueba con dos resúmenes.</strong> La compilación se detiene salvo que una descarga coincida con los dos resúmenes escritos en el repositorio: el que publica su proyecto de origen y nuestro propio SHA-512 de los mismos bytes. Para el <code>base.txz</code> de FreeBSD, el resumen de origen es el SHA-256 del <code>MANIFEST</code> de la versión; NetBSD publica SHA-512 para sus conjuntos, así que allí nuestro propio resumen es un SHA-256. El SHA-256 de CPython viene de python.org, y el de OpenSSL solo se acepta con una firma OpenPGP válida de una de las claves de publicación de OpenSSL. El SHA-256 de libffi es el que GitHub publica para el archivo de la versión. SQLite y libyaml no publican ninguno, así que calculamos el suyo (el de SQLite tras comprobar su SHA3-256 publicado). Las herramientas de compilación de PyPI están fijadas por el SHA-256 de PyPI y nuestro SHA-512; <code>--require-hashes</code> de pip acepta un archivo cuando coincide cualquiera de los dos, así que la compilación los descarga, comprueba ella misma ambos resúmenes y solo entonces los instala, sin conexión. La cadena de herramientas de Rust es una versión nightly fijada que rustup comprueba con su manifiesto. La excepción son los paquetes de Python que necesita el propio agente: se descargan de PyPI por HTTPS al compilar el entorno de ejecución, en las versiones más recientes que permiten sus requisitos, sin una suma de comprobación fijada.",
+      "baseline": "<strong>La base de cada procesador, fijada y comprobada.</strong> A cada compilación se le indica el procesador más antiguo en el que debe ejecutarse: rv64gc para riscv64, armv8-a para aarch64 y POWER8 para powerpc64le. Nunca se deja al valor predeterminado del compilador: el clang con el que compilamos usa por defecto en riscv64 un perfil más reciente con instrucciones vectoriales, y FreeBSD 14.5 en riscv64 solo ejecuta rv64gc, así que en las pruebas la primera de esas instrucciones bloqueó el programa. Cada compilación comprueba que el compilador de C y el compilador de Rust no apunten a nada más allá de la base. En riscv64 además comprueba cada archivo binario que ha compilado y falla ante cualquier cosa fuera de rv64gc. En aarch64 y powerpc64le los binarios no se analizan, porque OpenSSL lleva allí rutas de código más rápidas que elige en tiempo de ejecución tras preguntar al procesador qué admite, y un análisis no puede distinguirlas de un error; las comprobaciones del compilador cubren todo lo que se compila.",
+      "parity": "<strong>Comparado con una compilación nativa.</strong> El resultado se compara con lo que instalaría una compilación nativa a partir de los mismos valores fijados y requisitos: los mismos módulos de Python, y cada paquete al que se resuelven los requisitos. Un paquete que falta hace fallar la compilación, y cualquier otra diferencia se enumera en el registro de compilación con su motivo.",
+      "smoke": "<strong>Ejecutado en el sistema operativo real.</strong> Después, una prueba de humo arranca la versión real para ese procesador en una máquina virtual (emulada, y limitada a 60 minutos), desempaqueta el entorno de ejecución y ejecuta su autoprueba: cada programa y biblioteca se enlaza solo con el sistema base o con el propio entorno de ejecución, se puede crear un entorno virtual, cada módulo se importa con las advertencias tratadas como errores, <code>ssl</code> y <code>cryptography</code> de Python informan ambos OpenSSL 3.5, y, donde la red lo permite, un protocolo de enlace TLS real negocia el grupo poscuántico <code>X25519MLKEM768</code>.",
+      "ppc": "<strong>FreeBSD powerpc64le: con prueba de humo a partir de esta versión.</strong> FreeBSD no publica ninguna imagen de máquina virtual para powerpc64le, pero las máquinas virtuales que usa nuestra integración continua incluyen ahora imágenes powerpc64le instaladas con el instalador oficial de FreeBSD, para 14.5, 15.1 y versiones posteriores, así que estos entornos de ejecución pasan la misma prueba de humo que cualquier otro procesador. La prueba se añadió en esta versión, y la próxima ejecución de publicación es la primera que la demuestra; las versiones anteriores distribuyeron estos entornos de ejecución solo con las comprobaciones en tiempo de compilación descritas arriba."
+    },
+    "bundle": {
+      "title": "Qué incluyen los paquetes y por qué",
+      "p1": "Un paquete incluye un componente solo cuando el del propio sistema operativo no puede hacer lo que SysManage necesita. Normalmente se trata del intercambio de claves poscuántico: necesita OpenSSL 3.5 o posterior (o LibreSSL 4.3 o posterior), y el agente y el servidor usan la biblioteca TLS con la que se compiló su Python."
+    },
+    "python": {
+      "title": "Un Python privado",
+      "linux": "<strong>Linux, macOS y Windows.</strong> Cuando el propio Python del sistema no puede hacer intercambio de claves poscuántico, o es demasiado antiguo, el agente trae una compilación fijada de python-build-standalone de Python 3.12.16 con OpenSSL 3.5.10, y el servidor trae la misma compilación en Linux. Cada una se instala solo cuando su SHA-256 coincide. En Linux y macOS esto se decide preguntando al Python del sistema, no a partir de una lista de versiones mantenida a mano, de modo que menos paquetes lo incluyen a medida que las versiones antiguas dejan de tener soporte. Los instaladores de Windows siempre lo llevan: Python 3.12.16 para el agente y Python 3.13.18 para el servidor, ambos con OpenSSL 3.5.10.",
+      "bsd": "<strong>FreeBSD y NetBSD.</strong> python-build-standalone no publica compilaciones para BSD, así que compilamos el Python privado desde el código fuente: CPython 3.12.16 con OpenSSL 3.5.10, SQLite 3.54.1 y libffi 3.8.3 enlazados, y cada paquete de Python que necesita el agente compilado para el destino. Se instala en <code>/usr/local/lib/sysmanage-agent/python</code> en FreeBSD y en <code>/usr/pkg/lib/sysmanage-agent/python</code> en NetBSD, y su archivo <code>SYSMANAGE-RUNTIME</code> registra lo que contiene.",
+      "th_release": "Versión y procesador",
+      "th_python": "Python",
+      "th_why": "Por qué",
+      "fbsd14_label": "FreeBSD 14, todos los procesadores",
+      "private": "Privado",
+      "fbsd14_why": "Su OpenSSL base es la 3.0, que no puede hacer intercambio de claves poscuántico.",
+      "fbsd15_label": "FreeBSD 15 en amd64 y aarch64",
+      "fbsd15_python": "El propio <code>python312</code> de FreeBSD",
+      "fbsd15_why": "Se enlaza con el OpenSSL 3.5 base.",
+      "fbsd15_other_label": "FreeBSD 15 en riscv64 y powerpc64le",
+      "fbsd15_other_why": "FreeBSD no publica ningún repositorio de paquetes para estos procesadores, así que no hay ningún paquete <code>python312</code> del que depender.",
+      "nbsd10_label": "NetBSD 10, todos los procesadores",
+      "nbsd10_why": "Su OpenSSL es la 3.0.",
+      "nbsd11_label": "NetBSD 11, todos los procesadores",
+      "nbsd11_why": "Su OpenSSL es la 3.5, pero ninguna variante del paquete de NetBSD usa todavía el Python del sistema. Es correcto, solo que más grande.",
+      "modules": "<strong>Qué lleva.</strong> Los módulos que importa el agente (aiohttp, aiofiles, alembic, bcrypt, cryptography, defusedxml, Mako, packaging, psutil, SQLAlchemy, websockets, PyYAML y netifaces), sus propias dependencias, y pip. Los entornos de ejecución de compilación cruzada también compilan las aceleraciones opcionales en C de websockets, aiohttp, SQLAlchemy, frozenlist, multidict, propcache y yarl, y el cargador en C de PyYAML (enlazado con libyaml 0.2.5), donde una compilación nativa instala las variantes en Python puro de esos paquetes.",
+      "noasm": "<strong>OpenSSL sin ensamblador en riscv64.</strong> En riscv64, OpenSSL se compila solo a partir de C (<code>no-asm</code>). Su ensamblador riscv64 escrito a mano contiene instrucciones vectoriales y de manipulación de bits que solo activa cuando se le indica que el procesador las tiene, y en FreeBSD y NetBSD nada se lo indica. Ese código solo podría ejecutarse si alguien lo forzara, y FreeBSD 14.5 en riscv64 simple (rv64gc) se bloquearía entonces. Compilado a partir de C, OpenSSL supera la comprobación de la base, y no medimos ninguna pérdida de velocidad en procesadores rv64gc. En aarch64 y powerpc64le, OpenSSL conserva su ensamblador, como hace una compilación nativa."
+    },
+    "sudo": {
+      "title": "Nuestro propio sudo en FreeBSD riscv64 y powerpc64le",
+      "p1": "El agente se ejecuta como su propio usuario sin privilegios y accede a los comandos privilegiados mediante <code>sudo</code> y un archivo de reglas que instala el paquete, <code>/usr/local/etc/sudoers.d/sysmanage-agent</code>. En los demás procesadores de FreeBSD el paquete depende de <code>security/sudo</code> de FreeBSD. FreeBSD no publica ningún repositorio de paquetes para riscv64 y powerpc64le, así que esa dependencia nunca podría satisfacerse allí, y el paquete del agente lleva en su lugar su propio <code>sudo</code>:",
+      "path": "Reside en su propio directorio, <code>/usr/local/lib/sysmanage-agent/sudo</code>, y nunca toca un <code>sudo</code> instalado desde los ports (<code>/usr/local/bin/sudo</code>, <code>/usr/local/etc/sudoers</code>), por lo que ambos pueden instalarse uno junto al otro.",
+      "sudoers": "Su propio archivo <code>sudoers</code> contiene un único <code>@include</code> del archivo de reglas del agente, y nada más.",
+      "built": "Es <code>sudo</code> 1.9.17p2, comprobado con la firma de publicación de su mantenedor, con el SHA-256 que registra el árbol de ports de FreeBSD y con nuestro propio SHA-512 del mismo archivo, y compilado sin carga de complementos, PAM, LDAP, SSSD, Kerberos, correo, complementos de Python ni el servidor de registros. Registra en syslog."
+    },
+    "pkg": {
+      "title": "Nuestra compilación de pkg(8) en FreeBSD riscv64 y powerpc64le",
+      "p1": "Un sistema FreeBSD recién instalado solo tiene el programa de arranque de <code>pkg</code>, que descarga el <code>pkg</code> real del repositorio de paquetes de FreeBSD. No hay ninguno para riscv64 y powerpc64le, así que nadie podría instalar allí ningún paquete, incluidos los nuestros. Por eso cada versión publica nuestro <code>pkg</code> 2.9.4 de compilación cruzada, la versión que compila el árbol de ports de FreeBSD (comprobada con el SHA-256 que registra su port y con nuestro propio SHA-512), junto a los paquetes del agente, con el nombre <code>pkg-&lt;version&gt;_freebsd&lt;major&gt;_&lt;processor&gt;.pkg</code>. Instálelo primero y después el agente, como root, por ejemplo en FreeBSD 14 riscv64:",
+      "p2": "Conserve el nombre de archivo tal como se publica: el programa de arranque instala <code>pkg</code> desde un archivo local solo cuando el nombre después de <code>pkg-</code> no tiene ningún otro guion. No comprueba ninguna firma en esa instalación local a menos que <code>SIGNATURE_TYPE</code> esté definido; si lo ha definido, ponga <code>env SIGNATURE_TYPE=none</code> delante del primer comando. Compare las sumas de comprobación de ambos archivos antes de instalarlos. El paquete del agente en estos procesadores no tiene dependencias, y por eso <code>pkg add</code> funciona con él. Estos dos pasos se probaron en un sistema FreeBSD 14.5 riscv64 recién instalado."
+    },
+    "server": {
+      "title": "Qué incluye el servidor",
+      "p1": "En Linux y los BSD, el servidor puede instalar <code>sysmanage-nginx</code>, nginx compilado con su propio OpenSSL 3.5, donde el nginx del sistema no puede hacer intercambio de claves poscuántico (consulte <a href=\"post-quantum.html\">Planificar el paso a la criptografía poscuántica</a>). En FreeBSD y NetBSD, el Python privado del servidor usa las mismas fijaciones que el del agente, pero todavía no se compila de forma cruzada: se compila en una máquina virtual de la versión (emulada en procesadores distintos de amd64) y enlaza la biblioteca cliente de PostgreSQL y libjpeg de los paquetes del sistema operativo, así que el paquete de FreeBSD del servidor depende de esos paquetes y de nginx. La publicación también compila el servidor para FreeBSD riscv64 y powerpc64le de esta forma, pero FreeBSD no tiene repositorio de paquetes para esos procesadores, así que <code>pkg</code> no puede instalar allí esas dependencias. Incluir PostgreSQL, nginx y libjpeg en esos paquetes está previsto, y todavía no está hecho."
+    },
+    "updates": {
+      "title": "Qué significa esto para las actualizaciones",
+      "p1": "Un componente incluido se actualiza con las versiones de SysManage, no con el gestor de paquetes del sistema operativo. <code>pkg audit</code>, <code>pkg upgrade</code> y los avisos de seguridad del sistema operativo no ven el Python privado, su OpenSSL ni el propio <code>sudo</code> del agente. Para obtener sus correcciones, actualice el agente o el servidor.",
+      "p2": "Para que nuestras versiones se mantengan al día, una tarea programada busca nuevas versiones varias veces al día y abre una solicitud de incorporación de cambios para que una persona la revise. Para cada nueva descarga de código fuente escribe ambos resúmenes: el del origen, comprobado con los bytes descargados, y nuestro propio SHA-512 de esos bytes. Vigila:",
+      "python": "CPython (la versión de parche más reciente de la línea 3.12 fijada), OpenSSL (la versión de parche más reciente de la línea 3.5, con su firma comprobada) y las compilaciones de python-build-standalone;",
+      "sudo": "<code>sudo</code> (con su firma de publicación comprobada) y libyaml;",
+      "pkg": "<code>pkg</code>, en la versión que compila el árbol de ports de FreeBSD, comprobado con el SHA-256 y el tamaño que registra el port, y calificado como alto cuando las notas de la versión de <code>pkg</code> mencionan una corrección de seguridad o la base de datos de vulnerabilidades de FreeBSD (VuXML) tiene un aviso sobre <code>pkg</code> que la nueva versión corrige;",
+      "tools": "las herramientas de compilación cruzada de PyPI, y la cadena de herramientas de Rust fijada, cuya actualización propone cuando es demasiado antigua.",
+      "p3": "Una corrección crítica, como un aviso de OpenSSL calificado como High o Critical, una versión de seguridad de CPython o una corrección de seguridad en <code>sudo</code> o <code>pkg</code>, también sale como versión propia en cuanto se detecta, compilada a partir de la última versión más ese único cambio de versión. Las demás actualizaciones salen como mucho una vez por semana. Las herramientas de compilación y la cadena de herramientas de Rust nunca provocan una publicación por sí solas."
+    },
+    "verify": {
+      "title": "Compruébelo usted mismo",
+      "checksums": "<strong>Sumas de comprobación.</strong> Cada archivo de la versión se publica con un archivo <code>.sha256</code> al lado, que comprueba <code>sha256sum -c</code>; nuestras compilaciones de <code>pkg</code> tienen además un archivo <code>.sha512</code>. Está previsto un archivo <code>.sha512</code> junto a cada archivo de la versión.",
+      "provenance": "<strong>Procedencia de la compilación.</strong> Cada versión del servidor y del agente lleva una atestación firmada de procedencia de compilación sobre sus archivos de versión. <code>gh attestation verify &lt;file&gt; --repo bceverly/sysmanage-agent</code> comprueba un archivo del agente, y <code>--repo bceverly/sysmanage</code> un archivo del servidor.",
+      "pins": "<strong>Las fijaciones.</strong> Cada versión y suma de comprobación que se nombra en esta página está en los repositorios del agente y del servidor: <code>installer/bsd-python/pins</code> (CPython, OpenSSL, SQLite y libffi), <code>installer/cross/pins</code> (libyaml y la cadena de herramientas de Rust), <code>installer/cross/targets</code> (el archivo del sistema base de cada destino, sus resúmenes y su línea base de procesador), <code>installer/cross/build-sudo.sh</code>, <code>installer/cross/build-pkg.sh</code>, y <code>installer/cross/tools.txt</code>, <code>build-backends.txt</code> y <code>cross-backends.txt</code> para las herramientas de compilación. Cada fijación de código fuente tiene ambos resúmenes, con un comentario que indica de dónde vino el de origen, y <code>installer/bsd-python/digests.sh</code> es la comprobación que exige a una descarga coincidir con los dos.",
+      "scripts": "<strong>La compilación en sí.</strong> Los scripts de <code>installer/cross/</code> y <code>installer/bsd-python/</code>, y el flujo de trabajo de publicación que los ejecuta, son públicos en los repositorios de código abierto, así que puede leer cada paso, o ejecutarlo usted mismo en una máquina Linux x86_64.",
+      "record": "<strong>En el sistema instalado.</strong> El archivo <code>SYSMANAGE-RUNTIME</code> del Python privado, y el archivo <code>SYSMANAGE-SUDO</code> del <code>sudo</code> privado, indican qué se compiló, a partir de qué y cómo.",
+      "engines": "Los motores de Professional+ son la excepción: su código fuente y su flujo de trabajo de compilación son privados. En lo que puede confiar en ese caso es en que un servidor solo carga paquetes de motor firmados con nuestras claves."
+    },
+    "next": {
+      "title": "Páginas relacionadas",
+      "pq": "<a href=\"post-quantum.html\">Planificar el paso a la criptografía poscuántica</a>: por qué los paquetes llevan OpenSSL 3.5, y para qué sirve <code>sysmanage-nginx</code>.",
+      "install": "<a href=\"../agent/installation.html\">Guía de instalación del agente</a>: cómo instalar el agente en cada plataforma.",
+      "platforms": "<a href=\"../getting-started/supported-platforms.html\">Plataformas admitidas</a>: todas las versiones y procesadores que admite SysManage."
+    },
+    "card": {
+      "description": "Qué compilamos para cada plataforma y procesador, dónde y cómo, y qué incluyen los paquetes, para que pueda decidir si está cómodo con ello.",
+      "where": "Los ejecutores de GitHub, los servicios de compilación de las distribuciones y nuestras propias máquinas",
+      "cross": "Compilaciones nativas, emuladas y cruzadas, y cómo se comprueba cada una",
+      "bundle": "El Python privado, OpenSSL, <code>sudo</code> y <code>pkg</code>, y cómo se actualizan",
+      "link": "Cómo se compila SysManage"
     }
   }
 }

@@ -1094,7 +1094,15 @@
     "overview": {
       "description": "SysManage 提供了使用 FastAPI 建構的全面 REST API，提供對所有平台功能的完整程式存取。 API 支援現代標準，包括 OpenAPI 3.0 規範、JWT 身份驗證和即時 WebSocket 通訊。",
       "features_title": "API 功能",
-      "title": "概述"
+      "title": "概述",
+      "language": {
+        "title": "回應語言",
+        "intro": "當要求標頭 <code>Accept-Language</code> 指定的是 SysManage 內附的 14 種語言之一（例如 <code>de</code>、<code>fr-FR</code>、<code>zh-CN</code> 或 <code>zh-TW</code>）時，伺服器以該語言回應。沒有該標頭，或其中未指定任何內附語言時，回應使用英文。Web 介面傳送的是其語言選擇器中所選的語言，而不是瀏覽器的語言。",
+        "detail": "供人閱讀的文字會被翻譯：錯誤的 <code>detail</code> 文字（或結構化 <code>detail</code> 中的 <code>message</code>）以及確認訊息。",
+        "codes": "供機器讀取的值不會被翻譯：欄位名稱以及結構化錯誤 <code>detail</code> 中的 <code>code</code>、<code>reason</code> 等代碼在每種語言中都相同。指令碼應檢查這些值，而不是訊息文字。",
+        "api_keys": "使用 API 金鑰發出的要求絕不會變更使用者記住的電子郵件語言；只有使用者本人已登入的工作階段才會變更。",
+        "agent": "伺服器與其代理程式之間的通訊絕不會被翻譯。"
+      }
     },
     "section_title": "API 參考",
     "title": "API 參考 - SysManage"
@@ -3054,12 +3062,13 @@
           "enroll_3": "使用者以驗證器應用程式掃描畫面上的 QR 碼，或改為輸入其下方顯示的金鑰。QR 碼在瀏覽器中產生，因此金鑰絕不會傳送給第三方。",
           "enroll_4": "使用者輸入應用程式顯示的第一個 6 位數代碼；成功後，伺服器會發出 10 個一次性備份代碼，顯示 <em> 一次 </em> 。",
           "enroll_5": "用戶將備份代碼保存在安全的地方，勾選確認，並完全註冊。",
+          "reenroll": "日後要更換驗證器時，使用者在同一張卡片上按一下<em>設定新的驗證器</em>並輸入目前的密碼；錯誤的密碼與登入失敗一樣，計入依位址的限制和帳戶鎖定。在新驗證器的代碼確認變更之前，舊的驗證器和備用代碼仍然有效，確認時也會核發一組新的備用代碼。關閉 MFA 同樣需要密碼，在那裡輸入錯誤的密碼也會以同樣方式計入帳戶鎖定。",
           "enroll_title": "使用者 Enrollment Flow",
           "intro": "SysManage 內含開源的多重要素驗證實作。MFA 預設為自行選擇啟用，而全域的「admin-required」切換開關（附可設定的寬限期）可讓管理員在整個主機群強制註冊。",
           "login_1": "使用者照常提交使用者名稱+密碼。",
-          "login_2": "如果使用者已註冊，伺服器會傳回 <code>{mfa_required: true, pending_token: \"...\"}</code>，而非工作階段權杖。此待處理權杖的有效期很短（5 分鐘）。",
-          "login_3": "登入 UI 會提示輸入驗證碼 -- 可以是目前的 TOTP 代碼，或其中一組備用代碼（格式為 <code>XXXX-XXXX</code>，但連字號可省略）。",
-          "login_4": "用戶端將待處理權杖與驗證碼 POST 至 <code>/api/auth/mfa/verify</code>；成功後會取得一般的工作階段權杖。",
+          "login_2": "如果使用者已註冊，伺服器會傳回 <code>{mfa_required: true, pending_token: \"...\"}</code>，而非工作階段權杖。此待處理權杖的有效期很短（5 分鐘）。它最多允許 5 次代碼嘗試和一次成功登入；之後使用者需要以密碼重新登入。",
+          "login_3": "登入 UI 會提示輸入驗證碼 -- 可以是目前的 TOTP 代碼、其中一組備用代碼（格式為 <code>XXXX-XXXX</code>，但連字號可省略），或是選擇<em>改為透過電子郵件傳送代碼給我</em>後透過電子郵件收到的代碼。",
+          "login_4": "用戶端將待處理權杖與驗證碼 POST 至 <code>/api/auth/mfa/verify</code>；成功後會取得一般的工作階段權杖。錯誤的代碼與錯誤的密碼一樣，計入依位址的限制（5 分鐘內失敗 5 次後回應 HTTP 429，1 小時內失敗 10 次後封鎖 1 小時）和帳戶鎖定（預設失敗 5 次後鎖定 15 分鐘）。每個驗證器代碼只接受一次。",
           "login_title": "Login 使用 MFA",
           "method_backup": "<strong> 備份代碼：</strong> 一次性 Argon2 哈希恢復代碼（預設為 10）在註冊時頒發，用於當使用者無法存取其身份驗證器時。",
           "method_totp": "<strong> TOTP（基於時間的 OTP）：</strong> 任何 RFC 6238 驗證器應用程式 -- Google Authenticator、Authy、1Password、Bitwarden 等。",
@@ -3067,7 +3076,7 @@
           "recovery_admin": "<strong>由管理員處理：</strong>直接（或透過使用者管理頁面）刪除該使用者的 <code>user_mfa_enrollment</code> 資料列 -- 使用者即可使用密碼登入，並在下次登入時重新註冊。",
           "recovery_title": "恢復",
           "recovery_user": "<strong>用戶主導：</strong> 使用備份碼登入，然後從設定檔頁面重新註冊（此動作會旋轉密碼並發出新的一組備份碼）。",
-          "roadmap": "<em> 路線圖：</em> SMS/電子郵件代碼回退、FIDO2/WebAuthn -- 在 10.3 後續任務中進行追蹤。",
+          "method_email": "<strong>電子郵件驗證碼：</strong>適用於無法使用驗證應用程式的使用者。在輸入代碼的步驟中，登入頁面會提供<em>改為透過電子郵件傳送代碼給我</em>，伺服器隨即將 6 位數代碼傳送至該帳戶本身的電子郵件地址。此代碼與驗證應用程式的代碼輸入在同一欄位，只能使用一次，10 分鐘後過期；再次要求會取代先前的代碼。每個待處理權杖最多傳送 3 個代碼，每個帳戶每分鐘最多一個，且此代碼與其他所有代碼共用待處理權杖的 5 次嘗試機會和帳戶鎖定。此功能需要伺服器的電子郵件設定；若未設定，登入頁面會顯示無法傳送代碼。",
           "setting_admin_required": "<code>admin_required</code> -- 當其為 <em>true</em> 時，超過寬限期仍未註冊的使用者將在登入時被阻擋，直到完成註冊為止。",
           "setting_backup_count": "<code>backup_code_count</code> -- 每次註冊/重新產生時發出的代碼（預設值 10；0 完全停用備份代碼）。",
           "setting_grace": "<code>grace_period_days</code> -- 自建立帳戶起的天數，在此期間，即使 <code>admin_required</code> 處於啟用狀態，使用者也可以在沒有 MFA 的情況下登入（預設為 14）。",
@@ -14867,15 +14876,15 @@
             "tok_revoke": "<strong>登出所有使用者：</strong>令牌未儲存在伺服器上，因此無法在到期前撤銷個別令牌。<code>security.jwt_secret</code>更改會一次性無效化所有令牌。",
             "tok_apikey": "<strong>API 密鑰：</strong>用於自動化，用戶可以創建 API 密鑰。一個密鑰以 <code>smk_</code>開頭，與令牌一起在相同 <code>Authorization: Bearer</code>標頭下傳輸，並作為該用戶的代理人。僅儲存密鑰的 SHA-256 哈希值，因此創建時只會顯示一次。API 密鑰無法用於創建其他 API 密鑰。",
             "mfa_intro": "使用者從他們的設定檔頁面註冊。註冊後，登入會要求第二因素驗證，可為以下任何一種：",
-            "mfa_totp": "<strong>身份驗證程式 (TOTP)：</strong> 支援 Google Authenticator、Microsoft Authenticator 及其他 TOTP 程式。預設為每 30 秒產生 6 位數的驗證碼（可配置為 6-8 位數，間隔 15-120 秒）。共享密鑰以加密方式儲存在資料庫中，來自 <code>security.mfa_encryption_key</code> 的密鑰，或如果未設定則從 JWT 密鑰衍生出。",
+            "mfa_totp": "<strong>身份驗證程式 (TOTP)：</strong> 支援 Google Authenticator、Microsoft Authenticator 及其他 TOTP 程式。預設為每 30 秒產生 6 位數的驗證碼（可配置為 6-8 位數，間隔 15-120 秒）。共享密鑰以加密方式儲存在資料庫中，來自 <code>security.mfa_encryption_key</code> 的密鑰，或如果未設定則從 JWT 密鑰衍生出。每個代碼只接受一次：代碼被使用後，該代碼以及任何更早的代碼都會被拒絕。為已有驗證器的帳戶更換驗證器需要使用者目前的密碼，而且在新驗證器的代碼確認變更之前，舊的驗證器仍然有效。",
             "mfa_backup": "<strong>備份碼：</strong> 在註冊確認時生成（預設為 10 個），只顯示一次，以 Argon2 哈希儲存，每個碼只能使用一次。使用者可重新生成它們。",
-            "mfa_email": "<strong>電子郵件驗證碼：</strong>一個有效的 6 位數驗證碼，有效期為 10 分鐘，只能使用一次。請求新驗證碼會使之前的未使用的驗證碼失效。請求端點無論帳戶是否註冊，都會返回相同的結果，因此無法用於發現帳戶。",
+            "mfa_email": "<strong>電子郵件驗證碼：</strong>無法使用驗證應用程式時，登入頁面會提供<em>改為透過電子郵件傳送代碼給我</em>，將 6 位數代碼傳送至該帳戶本身的電子郵件地址。此代碼有效期為 10 分鐘，只能使用一次，要求新代碼會使先前所有未使用的代碼失效。只有剛輸入該帳戶密碼的人才能要求代碼。每次密碼登入最多傳送 3 個代碼，每個帳戶每分鐘最多一個，錯誤的代碼與錯誤的驗證應用程式代碼一樣，計入相同的嘗試次數限制和鎖定。必須設定伺服器的電子郵件設定；若無法傳送電子郵件，登入頁面會加以提示。",
             "mfa_required": "管理員可以在 MFA 設定中要求每個使用者使用多因素驗證。未在到期日（帳戶建立後 14 天，預設值）內註冊的使用者將無法登入，直到他們註冊完成。",
             "pw_intro": "密碼政策設定於 <code>security.password_policy</code> 區塊內 <code>sysmanage.yaml</code> 中；儲存於資料庫中的 <code>password_policy</code> 設定（適用於伺服器或租戶）會覆寫它。可用規則及其預設值：",
             "th_setting": "設定",
             "th_default": "預設",
             "lockout_title": "帳戶鎖定和限速",
-            "lockout": "一個帳戶在失敗登入嘗試達到 <code>security.max_failed_logins</code> 次（預設值為 5）後會鎖定（鎖定時間為 <code>security.account_lockout_duration</code> 分鐘，預設值為 15）。伺服器也會限制來自單一客戶端地址的重複失敗嘗試。具 <em>解鎖使用者</em> 角色之使用者可提前解鎖帳戶。無論成功與否，登入嘗試均會根據客戶端地址進行記錄。",
+            "lockout": "登入失敗 <code>security.max_failed_logins</code> 次（預設 5 次）後，帳戶將被鎖定 <code>security.account_lockout_duration</code> 分鐘（預設 15 分鐘）。伺服器也會限制來自同一用戶端位址的失敗嘗試：5 分鐘內失敗 5 次後回應 HTTP 429，1 小時內失敗 10 次後將該位址封鎖 1 小時。錯誤的第二因素代碼與錯誤密碼完全相同，計入這兩項限制。依位址的計數保存在每個伺服器處理程序的記憶體中；帳戶鎖定保存在資料庫中。擁有<em>解鎖使用者</em>角色的使用者可以提前解鎖帳戶。登入嘗試無論成功與否，都會與用戶端位址一起記錄。",
             "recovery_title": "恢復管理員",
             "recovery": "<code>security.admin_userid</code> 和 <code>security.admin_password</code> 設定定義了一個恢復帳戶，用於首次登入或在無法登入的其他管理員時重新登入。密碼會從 OpenBAO 中讀取，如果可用。不接受預設密碼。一旦存在真實的管理員帳戶，請移除這些設定；伺服器會在存在這些設定時顯示安全警告。",
             "rbac": "登入用戶可以做什麼由分配給他們的安全角色決定；伺服器在每個受保護請求上檢查所需的角色，並在缺少時返回HTTP 403。見<a href=\"rbac.html\">角色基於訪問控制</a>。",
@@ -16819,7 +16828,7 @@
           "134": "多語言支持",
           "135": "本地化功能",
           "136": "實時語言切換：無需重新加載即可更改語言",
-          "137": "RTL 支援：阿拉伯語和希伯來語的從右到左語言支援",
+          "137": "RTL 支援：阿拉伯語的從右到左版面配置",
           "138": "日期/時間格式化：本地特定的日期、時間和數字格式化",
           "139": "貨幣及單位：本地化貨幣和測量單位顯示",
           "140": "文化適應",
@@ -17398,7 +17407,7 @@
           "title": "配置檔與帳戶"
         },
         "language": {
-          "description": "UI 語言選擇器 -- 支援阿拉伯語、德語、英語、西班牙語、法語、印地語、義大利語、日語、韓語、荷蘭語、葡萄牙語、俄語、簡體中文、繁體中文。首選項保存在使用者記錄中，因此它可以跨瀏覽器/會話持續存在。",
+          "description": "在頂端導覽列的語言選擇器中選擇語言；登入、密碼重設與邀請頁面上也有語言選擇器。SysManage 支援阿拉伯文、德文、英文、西班牙文、法文、印地文、義大利文、日文、韓文、荷蘭文、葡萄牙文、俄文、簡體中文與繁體中文。變更會立即生效，伺服器的訊息（確認與錯誤）也會依照所選語言，而不是瀏覽器的語言。Web 介面會在此瀏覽器中保存您的選擇；伺服器也會記住它，用於寄給您的電子郵件，因此密碼重設、登入驗證碼與備份通知都會以您的語言送達。",
           "title": "語言"
         },
         "meta_description": "使用者個人配置頁面：更改密碼、配置多因素驗證、管理 API 權杖、切換 UI 語言。",
@@ -19204,7 +19213,8 @@
         "profile": "您的密碼、多因素登入與 API 權杖",
         "post_quantum": "規劃移轉到後量子密碼學",
         "pq_channel": "後量子代理程式通道",
-        "fips": "FIPS 模式與後量子密碼學"
+        "fips": "FIPS 模式與後量子密碼學",
+        "how_we_build": "SysManage 的建置方式"
       },
       "integrate": {
         "title": "整合與擴展",
@@ -20129,6 +20139,18 @@
         "outdated": "<strong>請升級代理程式：此版本的代理程式無法升級此作業系統</strong> -- 該主機的代理程式早於依主機進行版本升級功能，不知道此作業系統的升級方法。請先更新代理程式。",
         "image": "<strong>映像模式主機：請改為更新作業系統映像</strong> -- bootc 或 OSTree 主機，這類主機透過新映像變更版本（請參閱<a href=\"../professional-plus/image-mode-hosts.html\">映像模式主機</a>）。",
         "priv": "代理程式沒有 root 權限，或在沙箱中執行 -- 請參閱<a href=\"../agent/capabilities.html#privilege\">代理程式能力</a>。"
+      }
+    },
+    "server_lang": {
+      "webui": {
+        "change_language": "<strong>變更語言：</strong>使用頂端導覽列中的語言選擇器；伺服器的訊息與 SysManage 寄給您的電子郵件都會依照所選語言（請參閱<a href=\"profile-and-account.html#language\">語言</a>）"
+      },
+      "features": {
+        "server_messages": "<strong>以您的語言顯示伺服器訊息：</strong>伺服器的確認訊息與錯誤訊息使用 SysManage 語言選擇器中所選的語言，而不是瀏覽器的語言",
+        "emails": "<strong>以每位使用者的語言寄送電子郵件：</strong>SysManage 會記住每位使用者的語言，並以該語言寄送帳戶、登入與備份電子郵件給對方（請參閱<a href=\"configuration.html#email-language\">電子郵件語言</a>）"
+      },
+      "users": {
+        "setup_email": "當您建立沒有密碼的帳戶且已啟用電子郵件時，SysManage 會寄給新使用者一個用來設定密碼的連結。由於新使用者從未登入過，這封郵件使用您的語言；新使用者開始使用 SysManage 後，系統會記住其自己的語言，用於之後的電子郵件。請參閱<a href=\"../server/configuration.html#email-language\">電子郵件語言</a>。"
       }
     }
   },
@@ -26489,7 +26511,19 @@
         },
         "title": "SMTP設定"
       },
-      "title": "電子郵件配置"
+      "title": "電子郵件配置",
+      "language": {
+        "title": "電子郵件語言",
+        "intro": "SysManage 以閱讀者的語言撰寫帳戶、登入與備份電子郵件，支援其 14 種語言中的任何一種。使用者的語言是其最近一次在 SysManage 語言選擇器中選擇的語言，使用者每次登入使用 SysManage 時都會記住該語言。若收件者的語言未知，郵件會使用英文。",
+        "list_intro": "每封電子郵件使用的語言：",
+        "reset_self": "<strong>使用者自行要求的密碼重設：</strong>提出要求的頁面語言，否則為記住的該使用者語言",
+        "reset_admin": "<strong>管理員寄送的密碼重設：</strong>記住的使用者語言，否則為管理員的語言",
+        "new_account": "<strong>邀請與新帳戶設定：</strong>管理員的語言，因為對方從未登入過",
+        "mfa": "<strong>以電子郵件寄送的登入驗證碼（MFA）：</strong>登入頁面的語言",
+        "backup": "<strong>備份通知：</strong>每位收件者各自記住的語言",
+        "smtp_test": "<strong>SMTP 測試郵件：</strong>寄送該郵件的管理員的語言",
+        "custom": "您在 <code>sysmanage.yaml</code> 的 <code>email.templates</code> 下自訂的電子郵件會完全依原文寄送，絕不會被翻譯。您可以取代 <code>password_reset</code>、<code>initial_setup</code> 與 <code>invitation</code> 郵件的 <code>subject</code>、<code>text_body</code> 或 <code>html_body</code>；內文以預留位置表示連結，如下例所示。您未取代的部分保留內建文字，並依上述方式翻譯。"
+      }
     },
     "environment": {
       "description": "配置也可透過環境變數設定（覆蓋YAML檔案）：",
@@ -28144,7 +28178,8 @@
       "freebsd": {
         "intro": "FreeBSD 14 從鏡像安裝套件:",
         "intro_checksum": "FreeBSD 14 和 15（amd64、aarch64、riscv64 和 powerpc64le）會從鏡像站安裝對應其版本的套件。在 amd64 以外的處理器上，指令會在檔名中加上 <code>uname -p</code> 輸出的處理器名稱。此套件未經簽署，因此請在安裝前比對其檢查碼：",
-        "install_note": "請以 root 身分執行這些指令 -- 全新安裝的 FreeBSD 沒有 <code>sudo</code>，要等代理程式套件安裝後才會有。請使用 <code>pkg install</code>，而非 <code>pkg add</code>：它會從 FreeBSD 套件庫取得套件的相依套件，而 <code>pkg add</code> 會停在 \"Missing dependency\"。FreeBSD 14 的套件自帶一個包含 OpenSSL 3.5 的獨立 Python，因為 FreeBSD 14 系統中的 Python 無法協商後量子金鑰交換；FreeBSD 15 的套件使用 FreeBSD 本身的 Python 3.12（它可以做到），並取得它及其模組。沒有版本號的套件是 FreeBSD 14 的，為相容舊指令碼而保留。"
+        "install_note": "請以 root 身分執行這些指令 -- 全新安裝的 FreeBSD 沒有 <code>sudo</code>，要等代理程式套件安裝後才會有。請使用 <code>pkg install</code>，而非 <code>pkg add</code>：它會從 FreeBSD 套件庫取得套件的相依套件，而 <code>pkg add</code> 會停在 \"Missing dependency\"。FreeBSD 14 的套件自帶一個包含 OpenSSL 3.5 的獨立 Python，因為 FreeBSD 14 系統中的 Python 無法協商後量子金鑰交換；FreeBSD 15 的套件使用 FreeBSD 本身的 Python 3.12（它可以做到），並取得它及其模組。沒有版本號的套件是 FreeBSD 14 的，為相容舊指令碼而保留。",
+        "no_repo_note": "在 riscv64 與 powerpc64le 上，FreeBSD 沒有發布套件存放庫，因此 <code>pkg install</code> 無處可取得套件。請先安裝我們建置的 <code>pkg</code>，再依照<a href=\"../security/how-we-build.html#pkg\">SysManage 的建置方式</a>中的說明，以 <code>pkg add</code> 安裝代理程式。這些處理器的代理程式套件帶有它所需的一切，包括它自己的 <code>sudo</code>。"
       },
       "openbsd": {
         "intro": "已為 OpenBSD 7.9 與 8.0 發布 amd64、arm64、riscv64 和 powerpc64 的預先建置套件；它不需要編譯器。指令透過 <code>uname -r</code> 選擇與您版本相符的套件，透過 <code>uname -m</code> 選擇與您處理器相符的套件：amd64 套件位於版本目錄中，其他的位於以處理器命名的子目錄中。此套件未經 OpenBSD 專案簽署，因此請驗證其檢查碼，並使用 <code>-D unsigned</code> 安裝：",
@@ -30019,6 +30054,124 @@
       "title": "還原",
       "intro": "在該堆疊從未啟動之前，將其還原到一個新目錄，該目錄包含套件組中的 <code>compose.yaml</code> 與 <code>setup.sh</code>，以及您保存的 <code>.env</code> 與 <code>secrets/</code>。同時將 <code>backup</code> 目錄也複製到該處：",
       "after": "OpenBAO 會以還原的金鑰解封，伺服器保留其設定、代理程式憑證授權單位與資料。"
+    }
+  },
+  "security_build": {
+    "meta_description": "SysManage 為每個平台與處理器建置什麼、在哪裡以及如何建置、套件內含了什麼及其原因，以及如何自行查核。",
+    "crumb": "SysManage 的建置方式",
+    "title": "SysManage 的建置方式",
+    "lead": "我們為每個平台與處理器建置什麼、在哪裡建置、如何建置，以及套件除了 SysManage 本身之外還帶有什麼，讓您判斷自己是否能放心執行它。凡是規劃中的內容，或尚未經已發布版本驗證的內容，本頁都會如實說明。",
+    "status": "<strong>狀態：</strong>本頁描述的是程式碼目前狀態下的建置方式。交叉編譯是新引入的：代理程式針對 amd64 以外處理器的 FreeBSD 與 NetBSD 套件，是第一批以此方式建置的套件，尚未在每種處理器上透過已發布版本進行端對端驗證。",
+    "where": {
+      "title": "各部分在哪裡建置",
+      "p1": "伺服器與代理程式由各自開放原始碼存放庫的發布工作流程建置，執行於 GitHub 代管的執行器上。每次執行都從加上標籤的原始碼開始，工作流程檔案是公開的：<code>sysmanage</code> 與 <code>sysmanage-agent</code> 中的 <code>.github/workflows/build-and-release.yml</code>。",
+      "p2": "對於部分 Linux 發行版，我們會上傳原始碼套件，由發行版自己的建置服務在其自有機器上編譯：Launchpad 負責 Ubuntu PPA，Fedora Copr 負責 Fedora、EPEL、CentOS Stream 與 Amazon Linux，openSUSE Build Service 負責 openSUSE、SLES 與 openEuler。每次上傳之前，以及上傳之後在一個乾淨的執行器上，都會將原始碼 tarball 與加上標籤的原始碼逐一檔案比對。",
+      "p3": "Professional+ 引擎在我們自己的機器上建置，而不是在 GitHub 的機器上：一台 Linux x86_64 建置伺服器建置 Linux 引擎，並在虛擬機器中建置 BSD 引擎；一台 Mac 建置 macOS 引擎；一台 ARM 版 Windows 筆記型電腦建置 Windows 引擎。它們的原始碼不公開。每個引擎套件組都同時以 Ed25519 金鑰與 ML-DSA-87 金鑰簽章，伺服器會拒絕未簽章的套件組。"
+    },
+    "how": {
+      "title": "各處理器如何建置",
+      "intro": "套件以六種方式之一建置。下表列出目前使用每種方式的平台與處理器。",
+      "th_how": "方式",
+      "th_what": "以此方式建置的內容",
+      "native_label": "在該處理器上原生建置",
+      "native_detail": "適用於 x86_64 與 aarch64 的 Linux 套件（Ubuntu 與 Debian 的 <code>.deb</code>，EL 8、EL 9 與 Azure Linux 3 的 RPM，以及 Alpine），在 GitHub 的 x86_64 執行器及其 ARM 執行器上建置，後者是真正的 ARM 機器。macOS 套件在 GitHub 的 macOS 執行器上建置。伺服器的 Windows 安裝程式在 GitHub 的 x64 與 ARM64 Windows 執行器上建置；代理程式的 x64 與 ARM64 安裝程式則在 GitHub 的 x64 Windows 執行器上，以各處理器對應的固定版本 Python 組建組裝而成。snap 與 flatpak 僅適用於 x86_64。",
+      "vm_label": "在該版本的虛擬機器中",
+      "vm_detail": "適用於 amd64 的 BSD 私有 Python，以及適用於 amd64 的 OpenBSD 套件。每一項都在 GitHub 的 x86_64 執行器上、執行該版本的虛擬機器內建置，因此由該版本自己的編譯器與程式庫在同一種處理器上建置。FreeBSD 與 NetBSD 套件本身隨後在 Linux 上以建置出的內容組裝而成。",
+      "service_label": "由發行版的建置服務建置",
+      "service_detail": "Launchpad 為 amd64、arm64、riscv64、ppc64el 與 s390x 建置 Ubuntu PPA 套件。Fedora Copr 與 openSUSE Build Service 為各專案啟用的處理器建置各自的套件。Launchpad 的建置機無法下載任何內容，因此原始碼套件帶有我們事先在模擬環境下建置的 riscv64、ppc64el 與 s390x Python wheel。",
+      "cross_label": "在 x86_64 上交叉編譯",
+      "cross_detail": "代理程式的私有 Python：適用於 aarch64、riscv64 與 powerpc64le 上的 FreeBSD 14 與 15，aarch64 上的 NetBSD 10，以及 aarch64 與 riscv64 上的 NetBSD 11（aarch64 上的 FreeBSD 15 使用 FreeBSD 自己的 Python，因此不需要為其建置任何內容）。代理程式自己的 <code>sudo</code> 以及我們建置的 <code>pkg(8)</code>，適用於 FreeBSD riscv64 與 powerpc64le。全部在 GitHub 的 x86_64 執行器上完成，不使用模擬器；下一節將說明做法。",
+      "emulated_label": "目前在模擬環境（QEMU）下",
+      "emulated_detail": "代理程式適用於 ppc64el 與 s390x 以及 Debian 13 上 riscv64 的 <code>.deb</code>；伺服器與代理程式適用於 ppc64le、s390x 與 riscv64 的 Alpine 套件；伺服器適用於 Linux ppc64le、s390x 與 riscv64 的 <code>sysmanage-nginx</code>；伺服器在 amd64 以外處理器上適用於 FreeBSD 與 NetBSD 的私有 Python；伺服器與代理程式的 OpenBSD arm64 與 riscv64 套件；以及上文提到的 Python wheel。這些在模擬目標處理器的 x86_64 執行器上執行，並且正在轉向交叉編譯。",
+      "lab_label": "在我們自己的硬體上",
+      "lab_detail": "伺服器與代理程式的 OpenBSD powerpc64 套件。持續整合中沒有該平台的虛擬機器映像檔，因此它們在我們自己的 POWER9 硬體上建置，並以手動上傳。",
+      "engines_label": "Professional+ 引擎",
+      "engines_detail": "在我們的 Linux x86_64 建置伺服器上：x86_64 的 Linux 與 Alpine 在容器中建置；aarch64、riscv64、ppc64le 與 s390x 的 Linux 與 Alpine 在模擬環境下建置；amd64 上的 BSD 在虛擬機器中建置；其他處理器上的 BSD 在模擬的虛擬機器中建置。在我們的 Mac 上：arm64 原生建置，x86_64 交叉編譯。在我們的 ARM 版 Windows 筆記型電腦上：ARM64 原生建置，x64 透過 Windows 自己的 x64 模擬建置。已規劃將模擬環境下的引擎建置改為交叉編譯。",
+      "missing": "模擬建置或交叉編譯建置若失敗或逾時，絕不會阻礙發布：該套件會在該版本中缺少，發布執行會列出缺少的內容。之後可以改用相同的建置指令碼，在我們自己的硬體上建置它。"
+    },
+    "cross": {
+      "title": "交叉編譯，淺白說明",
+      "p1": "交叉編譯是指在一種機器上（這裡是 x86_64 上的 Linux）建置在另一種機器上執行的程式，例如 riscv64 上的 FreeBSD。模擬器需要數小時，它只需幾分鐘。但以此方式建置的任何東西都無法在建置機器上執行，因此下面的每個步驟，都是為了抓出原生建置本身就會發現的問題。",
+      "sysroot": "<strong>作業系統自己的檔案。</strong>編譯器是 clang，連結器是 lld。它編譯時所依據的內容（標頭檔、C 程式庫與系統程式庫）是作業系統自己發布的基本系統：FreeBSD 的 <code>base.txz</code>，以及 NetBSD 的 <code>base</code> 與 <code>comp</code> 套組。我們使用每個主要版本中仍受支援的最舊次要版本（FreeBSD 14.5 與 15.1、NetBSD 10.1 與 11.0），因為為其建置的程式也能在該主要版本後續的次要版本上執行。",
+      "pins": "<strong>每個原始碼下載都以兩個摘要檢查。</strong>下載必須同時符合儲存庫中寫明的兩個摘要，否則建置會停止：一個是上游發布的摘要，另一個是我們自己對相同位元組計算的 SHA-512。對於 FreeBSD 的 <code>base.txz</code>，上游摘要是該版本 <code>MANIFEST</code> 中的 SHA-256；NetBSD 為其安裝集發布 SHA-512，因此在那裡我們自己的摘要是 SHA-256。CPython 的 SHA-256 來自 python.org，OpenSSL 的 SHA-256 只有在帶有 OpenSSL 某個發布金鑰的有效 OpenPGP 簽章時才會被接受。libffi 的 SHA-256 是 GitHub 為該版本檔案發布的值。SQLite 和 libyaml 不發布摘要，因此由我們自行計算（SQLite 的是在核對其發布的 SHA3-256 之後計算的）。來自 PyPI 的建置工具以 PyPI 的 SHA-256 和我們的 SHA-512 固定；pip 的 <code>--require-hashes</code> 只要其中一個符合就會接受檔案，因此建置會先下載它們，自行檢查兩個摘要，然後才離線安裝。Rust 工具鏈是一個固定的 nightly 版本，由 rustup 依據其資訊清單檢查。例外是代理程式本身需要的 Python 套件：它們在建置執行環境時透過 HTTPS 從 PyPI 下載，使用其需求所允許的最新版本，沒有固定的總和檢查碼。",
+      "baseline": "<strong>每種處理器的基準，皆已固定並經過檢查。</strong>每次編譯都會被告知它必須能執行的最舊處理器：riscv64 為 rv64gc，aarch64 為 armv8-a，powerpc64le 為 POWER8。這從不交由編譯器的預設值決定：我們用來建置的 clang 預設將 riscv64 設為帶有向量指令的較新設定檔，而 riscv64 上的 FreeBSD 14.5 只執行 rv64gc，因此在測試中，第一道這樣的指令就導致程式當機。每次建置都會檢查 C 編譯器與 Rust 編譯器的目標不超出基準。在 riscv64 上，它還會檢查自己建置的每個二進位檔，一旦發現 rv64gc 以外的內容即建置失敗。在 aarch64 與 powerpc64le 上不掃描二進位檔，因為那裡的 OpenSSL 帶有更快的程式碼路徑，會在執行時詢問處理器支援哪些功能後再做選擇，而掃描無法將這些與錯誤區分開來；編譯器檢查涵蓋了所有被編譯的內容。",
+      "parity": "<strong>與原生建置比較。</strong>建置結果會與使用相同固定值與相依需求的原生建置所安裝的內容進行比較：相同的 Python 模組，以及相依需求解析出的每個套件。缺少套件會使建置失敗，其他任何差異都會連同原因列在建置日誌中。",
+      "smoke": "<strong>在真實的作業系統上執行。</strong>接著，煙霧測試會在虛擬機器中啟動該處理器的真實發行版本（以模擬方式執行，限時 60 分鐘），解開執行階段並執行其自我測試：每個程式與程式庫只連結到基本系統或執行階段本身，可以建立虛擬環境，每個模組在警告視為錯誤的情況下都能匯入，Python 的 <code>ssl</code> 與 <code>cryptography</code> 都回報 OpenSSL 3.5，並且在網路允許時，真實的 TLS 交握會協商後量子群組 <code>X25519MLKEM768</code>。",
+      "ppc": "<strong>FreeBSD powerpc64le：從本版本起進行冒煙測試。</strong>FreeBSD 沒有發布 powerpc64le 的虛擬機器映像，但我們持續整合所用的虛擬機器現在包含以 FreeBSD 官方安裝程式安裝的 powerpc64le 映像，適用於 14.5、15.1 及更新版本，因此這些執行環境會和其他所有處理器一樣經過同樣的冒煙測試。此測試是在本版本中加入的，下一次發布執行將是第一次證明它；更早的版本發布這些執行環境時只經過了上述建置時檢查。"
+    },
+    "bundle": {
+      "title": "套件內含什麼，以及原因",
+      "p1": "只有在作業系統自己的元件無法滿足 SysManage 的需要時，套件才會內含該元件。通常原因是後量子金鑰交換：它需要 OpenSSL 3.5 或更新版本（或 LibreSSL 4.3 或更新版本），而代理程式與伺服器使用其 Python 建置時所用的 TLS 程式庫。"
+    },
+    "python": {
+      "title": "私有 Python",
+      "linux": "<strong>Linux、macOS 與 Windows。</strong>如果系統自己的 Python 無法進行後量子金鑰交換，或版本過舊，代理程式會帶上一個固定版本的 python-build-standalone 組建：Python 3.12.16 搭配 OpenSSL 3.5.10，伺服器在 Linux 上也會帶上相同的組建。每一個都只在其 SHA-256 相符時安裝。在 Linux 與 macOS 上，這是透過詢問系統的 Python 來決定，而不是依據手動維護的版本清單，因此隨著舊版本結束支援，內含它的套件會越來越少。Windows 安裝程式一律帶有它：代理程式為 Python 3.12.16，伺服器為 Python 3.13.18，兩者都搭配 OpenSSL 3.5.10。",
+      "bsd": "<strong>FreeBSD 與 NetBSD。</strong>python-build-standalone 不發布 BSD 組建，因此我們從原始碼建置私有 Python：CPython 3.12.16，連結了 OpenSSL 3.5.10、SQLite 3.54.1 與 libffi 3.8.3，並為目標平台編譯代理程式所需的每個 Python 套件。它在 FreeBSD 上安裝於 <code>/usr/local/lib/sysmanage-agent/python</code> 之下，在 NetBSD 上安裝於 <code>/usr/pkg/lib/sysmanage-agent/python</code> 之下，其 <code>SYSMANAGE-RUNTIME</code> 檔案記錄了其中包含的內容。",
+      "th_release": "版本與處理器",
+      "th_python": "Python",
+      "th_why": "原因",
+      "fbsd14_label": "FreeBSD 14，所有處理器",
+      "private": "私有",
+      "fbsd14_why": "其基本系統的 OpenSSL 為 3.0，無法進行後量子金鑰交換。",
+      "fbsd15_label": "amd64 與 aarch64 上的 FreeBSD 15",
+      "fbsd15_python": "FreeBSD 自己的 <code>python312</code>",
+      "fbsd15_why": "它連結基本系統的 OpenSSL 3.5。",
+      "fbsd15_other_label": "riscv64 與 powerpc64le 上的 FreeBSD 15",
+      "fbsd15_other_why": "FreeBSD 沒有為這些處理器發布套件存放庫，因此沒有可相依的 <code>python312</code> 套件。",
+      "nbsd10_label": "NetBSD 10，所有處理器",
+      "nbsd10_why": "其 OpenSSL 為 3.0。",
+      "nbsd11_label": "NetBSD 11，所有處理器",
+      "nbsd11_why": "其 OpenSSL 為 3.5，但 NetBSD 套件目前還沒有任何形式使用系統的 Python。這樣做是正確的，只是體積較大。",
+      "modules": "<strong>它帶有的內容。</strong>代理程式匯入的模組（aiohttp、aiofiles、alembic、bcrypt、cryptography、defusedxml、Mako、packaging、psutil、SQLAlchemy、websockets、PyYAML 與 netifaces）、它們自身的相依項目，以及 pip。交叉建置的執行階段還會編譯 websockets、aiohttp、SQLAlchemy、frozenlist、multidict、propcache 與 yarl 的選用 C 加速模組，以及 PyYAML 的 C 載入器（連結 libyaml 0.2.5），而原生建置安裝的是這些套件的純 Python 形式。",
+      "noasm": "<strong>riscv64 上不含組合語言的 OpenSSL。</strong>在 riscv64 上，OpenSSL 僅以 C 建置（<code>no-asm</code>）。其手寫的 riscv64 組合語言包含向量指令與位元操作指令，只有在被告知處理器具備這些指令時才會啟用，而在 FreeBSD 與 NetBSD 上沒有任何機制告知它。這些程式碼只有在有人強制啟用時才會執行，而那樣一來，一般 riscv64（rv64gc）上的 FreeBSD 14.5 就會當機。以 C 建置的 OpenSSL 能通過基準檢查，而且我們在 rv64gc 處理器上沒有測得任何速度損失。在 aarch64 與 powerpc64le 上，OpenSSL 保留其組合語言程式碼，與原生建置相同。"
+    },
+    "sudo": {
+      "title": "FreeBSD riscv64 與 powerpc64le 上我們自己的 sudo",
+      "p1": "代理程式以自己的非特權使用者身分執行，並透過 <code>sudo</code> 與套件安裝的規則檔 <code>/usr/local/etc/sudoers.d/sysmanage-agent</code> 執行特權命令。在其他 FreeBSD 處理器上，該套件相依於 FreeBSD 的 <code>security/sudo</code>。FreeBSD 沒有為 riscv64 與 powerpc64le 發布套件存放庫，因此這項相依在那裡永遠無法滿足，於是代理程式套件改為帶有自己的 <code>sudo</code>：",
+      "path": "它位於自己的目錄 <code>/usr/local/lib/sysmanage-agent/sudo</code> 中，從不碰觸從 ports 安裝的 <code>sudo</code>（<code>/usr/local/bin/sudo</code>、<code>/usr/local/etc/sudoers</code>），因此兩者可以並存安裝。",
+      "sudoers": "它自己的 <code>sudoers</code> 檔案只包含一行引入代理程式規則檔的 <code>@include</code>，沒有其他內容。",
+      "built": "它是 <code>sudo</code> 1.9.17p2，已依據其維護者的發布簽章、FreeBSD ports 樹記錄的 SHA-256 以及我們自己對同一檔案計算的 SHA-512 進行檢查，建置時不含外掛程式載入、PAM、LDAP、SSSD、Kerberos、郵件、Python 外掛程式或日誌伺服器。它將日誌寫入 syslog。"
+    },
+    "pkg": {
+      "title": "FreeBSD riscv64 與 powerpc64le 上我們建置的 pkg(8)",
+      "p1": "全新的 FreeBSD 系統只有 <code>pkg</code> 啟動程式，它會從 FreeBSD 的套件存放庫下載真正的 <code>pkg</code>。riscv64 與 powerpc64le 沒有這樣的存放庫，因此在那裡沒有人能安裝任何套件，包括我們的套件。所以每個版本都會在代理程式套件旁發布我們交叉建置的 <code>pkg</code> 2.9.4，也就是 FreeBSD ports 樹所建置的版本（已依據其 port 記錄的 SHA-256 以及我們自己的 SHA-512 進行檢查），名稱為 <code>pkg-&lt;version&gt;_freebsd&lt;major&gt;_&lt;processor&gt;.pkg</code>。請以 root 身分先安裝它，再安裝代理程式，例如在 FreeBSD 14 riscv64 上：",
+      "p2": "請保留發布時的檔案名稱：只有當 <code>pkg-</code> 之後的名稱不再含有連字號時，啟動程式才會從本機檔案安裝 <code>pkg</code>。對於這種本機安裝，除非設定了 <code>SIGNATURE_TYPE</code>，否則它不檢查任何簽章；如果您設定了它，請在第一道命令前加上 <code>env SIGNATURE_TYPE=none</code>。安裝前請核對這兩個檔案的檢查碼。這些處理器上的代理程式套件沒有相依項目，這就是 <code>pkg add</code> 能用於它的原因。這兩個步驟已在全新的 FreeBSD 14.5 riscv64 系統上測試過。"
+    },
+    "server": {
+      "title": "伺服器內含什麼",
+      "p1": "在 Linux 和 BSD 上，如果系統的 nginx 無法進行後量子金鑰交換，伺服器可以安裝 <code>sysmanage-nginx</code>，即以自帶 OpenSSL 3.5 建置的 nginx（請參閱<a href=\"post-quantum.html\">規劃移轉到後量子密碼學</a>）。在 FreeBSD 和 NetBSD 上，伺服器的私有 Python 使用與代理程式相同的固定版本，但還不是交叉編譯的：它在該版本的虛擬機器中建置（在 amd64 以外的處理器上為模擬），並連結作業系統套件中的 PostgreSQL 用戶端程式庫和 libjpeg，因此伺服器的 FreeBSD 套件相依於這些套件和 nginx。發布流程也以這種方式為 FreeBSD riscv64 和 powerpc64le 建置伺服器，但 FreeBSD 沒有這些處理器的套件存放庫，因此 <code>pkg</code> 無法在那裡安裝這些相依項目。在這些套件中內含 PostgreSQL、nginx 和 libjpeg 已在規劃中，尚未建置。"
+    },
+    "updates": {
+      "title": "這對更新代表什麼",
+      "p1": "內含的元件由 SysManage 版本更新，而不是由作業系統的套件管理員更新。<code>pkg audit</code>、<code>pkg upgrade</code> 以及作業系統的安全公告都看不到私有 Python、其 OpenSSL 或代理程式自己的 <code>sudo</code>。若要取得它們的修正，請更新代理程式或伺服器。",
+      "p2": "為了讓我們的版本跟上更新，一個排程工作每天多次尋找新版本，並開啟一個提取要求供人審查。對於每個新的原始碼下載，它都會寫入兩個摘要：經下載位元組核對過的上游摘要，以及我們自己對這些位元組計算的 SHA-512。它監看：",
+      "python": "CPython（固定的 3.12 系列的最新修補版本）、OpenSSL（3.5 系列的最新修補版本，並檢查其簽章）以及 python-build-standalone 組建；",
+      "sudo": "<code>sudo</code>（檢查其發布簽章）與 libyaml；",
+      "pkg": "<code>pkg</code>，採用 FreeBSD ports 樹建置的版本，依據 port 記錄的 SHA-256 和大小進行檢查；當 <code>pkg</code> 的版本說明列出安全性修正，或 FreeBSD 弱點資料庫（VuXML）中有新版本已修正的 <code>pkg</code> 公告時，評等為高；",
+      "tools": "來自 PyPI 的交叉建置工具，以及固定的 Rust 工具鏈，後者過舊時它會提議更新。",
+      "p3": "關鍵修正，例如評等為 High 或 Critical 的 OpenSSL 公告、CPython 安全性版本，或 <code>sudo</code> 或 <code>pkg</code> 中的安全性修正，一經發現也會作為單獨的版本發布，以上一個版本加上僅這一項版本變更建置。其他更新最多每週發布一次。建置工具和 Rust 工具鏈本身從不觸發發布。"
+    },
+    "verify": {
+      "title": "自行查核",
+      "checksums": "<strong>總和檢查碼。</strong>每個發布檔案旁邊都發布一個 <code>.sha256</code> 檔案，可用 <code>sha256sum -c</code> 檢查；我們的 <code>pkg</code> 建置另外還有一個 <code>.sha512</code> 檔案。計畫在每個發布檔案旁邊都提供 <code>.sha512</code> 檔案。",
+      "provenance": "<strong>建置來源證明。</strong>每個伺服器與代理程式版本都附有一份涵蓋其發布檔案的已簽章建置來源證明。<code>gh attestation verify &lt;file&gt; --repo bceverly/sysmanage-agent</code> 用於檢查代理程式檔案，<code>--repo bceverly/sysmanage</code> 則用於檢查伺服器檔案。",
+      "pins": "<strong>固定值。</strong>本頁提到的每個版本和總和檢查碼都在代理程式和伺服器的儲存庫中：<code>installer/bsd-python/pins</code>（CPython、OpenSSL、SQLite 和 libffi）、<code>installer/cross/pins</code>（libyaml 和 Rust 工具鏈）、<code>installer/cross/targets</code>（每個目標的基本系統封存檔、其摘要及其處理器基準）、<code>installer/cross/build-sudo.sh</code>、<code>installer/cross/build-pkg.sh</code>，以及建置工具所用的 <code>installer/cross/tools.txt</code>、<code>build-backends.txt</code> 和 <code>cross-backends.txt</code>。每個原始碼固定值都有兩個摘要，並附有說明上游摘要來源的註解，而 <code>installer/bsd-python/digests.sh</code> 就是要求下載同時符合兩者的檢查。",
+      "scripts": "<strong>建置本身。</strong><code>installer/cross/</code> 與 <code>installer/bsd-python/</code> 下的指令碼，以及執行它們的發布工作流程，都在開放原始碼存放庫中公開，因此您可以閱讀每個步驟，或在 Linux x86_64 機器上自行執行。",
+      "record": "<strong>在已安裝的系統上。</strong>私有 Python 的 <code>SYSMANAGE-RUNTIME</code> 檔案與私有 <code>sudo</code> 的 <code>SYSMANAGE-SUDO</code> 檔案，說明了建置了什麼、以什麼建置以及如何建置。",
+      "engines": "Professional+ 引擎是例外：它們的原始碼與建置工作流程是私有的。在這方面，您可以依靠的是：伺服器只會載入以我們的金鑰簽章的引擎套件組。"
+    },
+    "next": {
+      "title": "相關頁面",
+      "pq": "<a href=\"post-quantum.html\">規劃移轉到後量子密碼學</a>：為什麼套件帶有 OpenSSL 3.5，以及 <code>sysmanage-nginx</code> 的用途。",
+      "install": "<a href=\"../agent/installation.html\">代理程式安裝指南</a>：在各平台上安裝代理程式。",
+      "platforms": "<a href=\"../getting-started/supported-platforms.html\">支援的平台</a>：SysManage 支援的每個版本與處理器。"
+    },
+    "card": {
+      "description": "我們為每個平台與處理器建置什麼、在哪裡以及如何建置，以及套件內含什麼，讓您判斷自己是否能放心使用。",
+      "where": "GitHub 的執行器、發行版建置服務以及我們自己的機器",
+      "cross": "原生、模擬與交叉編譯建置，以及各自如何檢查",
+      "bundle": "私有 Python、OpenSSL、<code>sudo</code> 與 <code>pkg</code>，以及它們如何更新",
+      "link": "SysManage 的建置方式"
     }
   }
 }

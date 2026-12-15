@@ -55,6 +55,7 @@
                             <li data-i18n="docs.auto.administration.user-management.015">Configure account settings</li>
                             <li data-i18n="docs.auto.administration.user-management.016" data-i18n-html>Click <strong>Create</strong></li>
                         </ol>
+                        <p data-i18n="docs.server_lang.users.setup_email" data-i18n-html>When you create an account without a password and email is enabled, SysManage emails the new user a link to set one. The email is in your language, since the new user has never signed in; once they use SysManage, their own language is remembered for later emails. See <a href="../server/configuration.html#email-language">Email Language</a>.</p>
 
                         <h4 data-i18n="docs.auto.administration.user-management.017">API Example</h4>
                         <div class="code-block">
@@ -304,8 +305,8 @@
                         <ul>
                             <li data-i18n="docs.admin.users.mfa.method_totp" data-i18n-html><strong>TOTP (Time-based OTP):</strong> Any RFC 6238 authenticator app -- Google Authenticator, Authy, 1Password, Bitwarden, etc.</li>
                             <li data-i18n="docs.admin.users.mfa.method_backup" data-i18n-html><strong>Backup codes:</strong> Single-use Argon2-hashed recovery codes (10 by default) issued at enrollment for when the user loses access to their authenticator.</li>
+                            <li data-i18n="docs.admin.users.mfa.method_email" data-i18n-html><strong>Emailed code:</strong> for a user who cannot reach their authenticator app. On the code step the login page offers <em>Email me a code instead</em>, and the server sends a 6-digit code to the account's own email address. The code goes in the same field as an authenticator code, is usable once, and expires after 10 minutes; asking again replaces the previous code. At most 3 codes are sent per pending token, no more than one a minute per account, and the code shares the pending token's 5 attempts and the account lockout with every other code. It needs the server's email settings; when they are missing, the login page says the code could not be sent.</li>
                         </ul>
-                        <p data-i18n="docs.admin.users.mfa.roadmap" data-i18n-html><em>Roadmap:</em> SMS / email-code fallback, FIDO2/WebAuthn -- tracked in the 10.3 follow-up tasks.</p>
 
                         <h4 data-i18n="docs.admin.users.mfa.enroll_title" data-i18n-html>User Enrollment Flow</h4>
                         <ol>
@@ -315,13 +316,14 @@
                             <li data-i18n="docs.admin.users.mfa.enroll_4" data-i18n-html>User enters the first 6-digit code their app shows; on success the server issues 10 single-use backup codes shown <em>exactly once</em>.</li>
                             <li data-i18n="docs.admin.users.mfa.enroll_5" data-i18n-html>User saves the backup codes somewhere safe, ticks the acknowledgement, and is fully enrolled.</li>
                         </ol>
+                        <p data-i18n="docs.admin.users.mfa.reenroll" data-i18n-html>To replace the authenticator later, the user clicks <em>Set up a new authenticator</em> on the same card and enters their current password; a wrong password counts toward the per-address throttling and the account lockout like a failed sign-in. The old authenticator and backup codes keep working until a code from the new authenticator confirms the change, which also issues a fresh set of backup codes. Turning MFA off asks for the password too, and a wrong password there counts toward the lockout the same way.</p>
 
                         <h4 data-i18n="docs.admin.users.mfa.login_title" data-i18n-html>Login with MFA</h4>
                         <ol>
                             <li data-i18n="docs.admin.users.mfa.login_1" data-i18n-html>User submits username + password as usual.</li>
-                            <li data-i18n="docs.admin.users.mfa.login_2" data-i18n-html>If they're enrolled, the server returns <code>{mfa_required: true, pending_token: "..."}</code> instead of a session token. The pending token is short-lived (5 minutes).</li>
-                            <li data-i18n="docs.admin.users.mfa.login_3" data-i18n-html>The login UI prompts for a verification code -- either a current TOTP code or one of the backup codes (in <code>XXXX-XXXX</code> format, but the dash is optional).</li>
-                            <li data-i18n="docs.admin.users.mfa.login_4" data-i18n-html>The client posts pending-token + code to <code>/api/auth/mfa/verify</code>; on success it receives a normal session token.</li>
+                            <li data-i18n="docs.admin.users.mfa.login_2" data-i18n-html>If they're enrolled, the server returns <code>{mfa_required: true, pending_token: "..."}</code> instead of a session token. The pending token is short-lived (5 minutes). It allows at most 5 code attempts and one successful sign-in; after that the user signs in again with their password.</li>
+                            <li data-i18n="docs.admin.users.mfa.login_3" data-i18n-html>The login UI prompts for a verification code -- a current TOTP code, one of the backup codes (in <code>XXXX-XXXX</code> format, but the dash is optional), or a code emailed after choosing <em>Email me a code instead</em>.</li>
+                            <li data-i18n="docs.admin.users.mfa.login_4" data-i18n-html>The client posts pending-token + code to <code>/api/auth/mfa/verify</code>; on success it receives a normal session token. A wrong code counts like a wrong password, toward the per-address throttling (HTTP 429 after 5 failures in 5 minutes, a one-hour block after 10 in an hour) and the account lockout (default 5 failures, then 15 minutes). Each authenticator code is accepted once only.</li>
                         </ol>
 
                         <h4 data-i18n="docs.admin.users.mfa.settings_title" data-i18n-html>Admin Settings (<code>/api/settings/mfa</code>)</h4>
