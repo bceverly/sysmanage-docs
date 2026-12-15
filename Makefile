@@ -175,6 +175,8 @@ help:
 	@echo "  lint-python            - Run pylint over the first-party Python only"
 	@echo "  lint-security          - Run bandit (Medium+High) over the first-party Python only"
 	@echo "  lint-js                - Run eslint over the first-party JS/MJS only"
+	@echo "  docs-version-sync      - Set the docs version (all languages) to the shipped release"
+	@echo "  test-scripts           - pytest for the scripts/ tools (offline)"
 	@echo ""
 	@echo "$(GREEN)Testing targets (mirrors CI/CD):$(RESET)"
 	@echo "  test                   - Run all tests (spelling, markdown lint, style, a11y, links, i18n)"
@@ -1463,9 +1465,28 @@ lint: lint-file-length lint-license-headers lint-python lint-security lint-js li
 # The docs home names the release it describes; it said 3.12 long after 3.15
 # shipped (2026-11-23).  Fails unless it (and every locale's copy) is the
 # release release-notes.html marks "(current)".
+# With the network it also checks they name the X.Y that actually shipped
+# (scripts/current_release.py); a service that does not answer only warns.
 docs-version:
 	@python3 scripts/check_docs_version.py
 .PHONY: docs-version
+
+# Brings the source up to the shipped release, as the deploy does to the
+# published copy: DOCS_VERSION, the docs home sentence in every language and
+# the release-notes (current) marker, then records the moved translations.
+# VERSION=X.Y sets another release.
+docs-version-sync: $(VENV_ACTIVATE)
+	@$(PYTHON) scripts/docs_version_sync.py --stamp $(if $(VERSION),--version $(VERSION),)
+.PHONY: docs-version-sync
+
+# Unit tests for the scripts/ tools (tests/): the release resolver, the
+# Download page's walk-back, state and lag alerts, the issue sync and the
+# docs version sync.  Offline: every service is faked.
+test-scripts: ensure-lint-tools
+	@$(LINT_PY_BIN)/python -c "import pytest" 2>/dev/null || \
+		$(LINT_PY_BIN)/python -m pip install --quiet -r requirements-dev.txt
+	@$(LINT_PY_BIN)/python -m pytest -q tests
+.PHONY: test-scripts
 
 # Structure gate. i18n-validate asks "is the key there?", translate-check asks
 # "is it non-[TODO]?", i18n-strict asks "is it English or stale?" -- none of them
@@ -1516,9 +1537,10 @@ matrix-check: $(VENV_ACTIVATE)
 
 # The Download page (download/index.html) from data/downloads.yaml: every link
 # checked against the current server and agent releases before it goes on the
-# page.  The deploy job runs it on every push to main, every tag and once a
-# day, so the published page follows new releases; `downloads-check` is the
-# offline half that make lint runs.
+# page, falling back to the newest earlier release that answers.  It reads
+# the live site's download/state.json so a silent service keeps its rows.  The
+# deploy job runs it on every push to main, on each release's dispatch and
+# hourly; `downloads-check` is the offline half that make lint runs.
 downloads: $(VENV_ACTIVATE)
 	@$(PYTHON) scripts/build_downloads.py
 

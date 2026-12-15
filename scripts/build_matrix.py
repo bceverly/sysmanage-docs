@@ -64,7 +64,12 @@ def status_cell(row: dict) -> str:
     if status == "preview":
         return f'{span("matrix.status.preview", "Preview", "st st-preview")} {esc(row["since"])}'
     # The release only: ROADMAP phase numbers are internal, never published.
-    return f'{span("matrix.status.planned", "Planned", "st st-planned")} v{esc(row["target"])}'
+    # No target: planned with no release promised (e.g. built, but its proof
+    # on real hardware has not run yet).
+    planned = span("matrix.status.planned", "Planned", "st st-planned")
+    if not row.get("target"):
+        return planned
+    return f'{planned} v{esc(row["target"])}'
 
 
 def editions_table(data: dict) -> str:
@@ -131,7 +136,7 @@ def platforms_table(data: dict) -> str:
 
 RELEASE_COLUMNS = [
     ("releases", "Releases"), ("arch", "Processors (server and agent)"),
-    ("server", "Server"), ("agent", "Agent"), ("ci", "Tested in CI on"),
+    ("server", "Server"), ("agent", "Agent"),
 ]
 # Column heading keys.  "arch" and "server"/"agent" changed meaning on
 # 2026-12-14 (one processor list for both products, a native mark in each
@@ -232,8 +237,8 @@ def validate(data: dict) -> list[str]:
                 errors.append(f"{rid}: unknown edition {row['edition']}")
             if row["status"] in ("available", "preview") and not row.get("since"):
                 errors.append(f"{rid}: {row['status']} needs since")
-            if row["status"] == "planned" and not row.get("target"):
-                errors.append(f"{rid}: planned needs a target release")
+            if row["status"] == "planned" and "target" in row and not str(row["target"]).strip():
+                errors.append(f"{rid}: planned has an empty target (omit it when no release is promised)")
             if row.get("os"):
                 if set(row["os"]) != plat_ids:
                     errors.append(f"{rid}: os must list exactly {sorted(plat_ids)}")

@@ -33,30 +33,37 @@ on:
   workflow_run:
     workflows: ["Prune package repo on R2"]
     types: [completed]
-  # And once a day: a backstop for a release whose prune dispatch was missed.
+  # The code repositories' release workflows send this once their GitHub
+  # release and R2 uploads are done (event_type release-published, with a
+  # token that may dispatch to this repository), so a release reaches the
+  # Download page and the docs version within minutes.
+  repository_dispatch:
+    types: [release-published]
+  # And every hour, at a fixed minute that is not :00 (the busiest minute on
+  # GitHub's schedulers): channels that publish later than the release run
+  # (Launchpad, Copr, OBS, the Snap Store, Homebrew, winget) are picked up
+  # without anyone dispatching, and lag is measured hourly.
   schedule:
-    - cron: '17 6 * * *'
+    - cron: '41 * * * *'
   workflow_dispatch:
 
 permissions: {}
 
-# One in-flight deployment at a time; don't cancel a running deploy.
-concurrency:
-  group: pages
-  cancel-in-progress: false
-
 jobs:
-  deploy:
+  # Everything that reads the world: the staged site, the Download page, the
+  # docs version, the search index and the PDFs.  A newer run supersedes one
+  # still building (its result would be older anyway); a deployment already
+  # under way is never canceled (the deploy job's own group below).
+  build:
     runs-on: ubuntu-latest
     timeout-minutes: 30
+    concurrency:
+      group: pages-build
+      cancel-in-progress: true
     permissions:
       contents: read
-      pages: write
-      id-token: write
-      actions: read  # the wait step below lists this run's artifacts
-    environment:
-      name: github-pages
-      url: ${{ steps.deployment.outputs.page_url }}
+    outputs:
+      alerts: ${{ steps.alerts.outputs.alerts }}
     steps:
       - name: Checkout
         uses: actions/checkout@de0fac2e4500dabe0009e67214ff5f5447ce83dd # v6
@@ -78,6 +85,7 @@ jobs:
             --exclude 'node_modules' \
             --exclude 'screenshots' \
             --exclude 'scripts' \
+            --exclude 'tests' \
             --exclude 'Presentations' \
             --exclude 'SignPath' \
             --exclude 'repo' \
@@ -86,19 +94,52 @@ jobs:
           echo "Staged site size:"
           du -sh _site
 
-      # The Download page: every link checked against the current releases
-      # (scripts/build_downloads.py).  Exit 2 means a package service did not
-      # answer -- the page keeps the contents last committed, which were
-      # checked too, rather than dropping rows that really exist.
+      # The Download page (scripts/build_downloads.py): the current release is
+      # the newest one any official channel serves (current_release.py), each
+      # direct download falls back to the newest release whose file and
+      # checksum answer, and download/state.json -- read back from the live
+      # site first -- keeps a row whose service did not answer.  Exit 2 means
+      # nothing could be written safely: the page keeps its committed
+      # contents and state.json carries the previous one forward.
       - name: Build the Download page
+        env:
+          GITHUB_TOKEN: ${{ github.token }}
         run: |
           python3 -m pip install --quiet pyyaml==6.0.4
           rc=0
-          python3 scripts/build_downloads.py --github --out _site/download/index.html || rc=$?
+          python3 scripts/build_downloads.py --github --out _site/download/index.html \
+            --state-out _site/download/state.json \
+            --alerts-out "$RUNNER_TEMP/download-alerts.json" || rc=$?
           if [ "$rc" = 2 ]; then
-            echo "::warning::A package service did not answer; the Download page keeps its committed contents."
+            echo "::warning::The Download page was not rebuilt (see the log); it keeps its committed contents."
           elif [ "$rc" != 0 ]; then
             exit "$rc"
+          fi
+
+      # The docs name the release that shipped (scripts/docs_version_sync.py):
+      # DOCS_VERSION, the docs home sentence in every language and the
+      # release-notes "(current)" marker, set on the staged copy only.  A
+      # release with no release-notes heading yet gets an issue (issues job).
+      - name: Set the docs version to the shipped release
+        env:
+          GITHUB_TOKEN: ${{ github.token }}
+        run: |
+          rc=0
+          python3 scripts/docs_version_sync.py --root _site \
+            --alerts-out "$RUNNER_TEMP/notes-alerts.json" || rc=$?
+          if [ "$rc" != 0 ]; then
+            echo "::warning::The current release could not be found; the docs keep the version committed."
+          fi
+
+      # Handed to the issues job as one output (base64 JSON), so that job
+      # needs no artifact store and this one no write access to issues.
+      - name: Collect the alerts
+        id: alerts
+        run: |
+          shopt -s nullglob
+          files=("$RUNNER_TEMP"/download-alerts.json "$RUNNER_TEMP"/notes-alerts.json)
+          if [ "${#files[@]}" -gt 0 ]; then
+            echo "alerts=$(jq -c -s '{groups: (map(.groups) | add)}' "${files[@]}" | base64 -w0)" >> "$GITHUB_OUTPUT"
           fi
 
       # Documentation search (assets/js/search.js) reads one index per
@@ -121,9 +162,6 @@ jobs:
           sudo apt-get install -y --no-install-recommends fonts-noto-core fonts-noto-cjk
           node scripts/build_whitepaper_pdfs.mjs --root _site --out _site/whitepapers/pdf
 
-      - name: Configure Pages
-        uses: actions/configure-pages@983d7736d9b0ae728b81ab479565c72886d7745b # v5.0.0
-
       # Named per attempt: re-running a run adds this attempt's artifact
       # beside the earlier attempt's, and deploy-pages refuses a run that holds
       # two artifacts of one name ("Multiple artifacts named github-pages",
@@ -133,6 +171,26 @@ jobs:
         with:
           path: _site
           name: github-pages-${{ github.run_attempt }}
+
+  deploy:
+    needs: build
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    # One deployment at a time, and one that has started is never canceled;
+    # a newer run waiting here replaces an older one still waiting.
+    concurrency:
+      group: pages
+      cancel-in-progress: false
+    permissions:
+      pages: write
+      id-token: write
+      actions: read  # the wait step below lists this run's artifacts
+    environment:
+      name: github-pages
+      url: ${{ steps.deployment.outputs.page_url }}
+    steps:
+      - name: Configure Pages
+        uses: actions/configure-pages@983d7736d9b0ae728b81ab479565c72886d7745b # v5.0.0
 
       # deploy-pages looks the artifact up once, straight away, and GitHub's
       # artifact listing can lag a just-finished upload: on 2026-12-10 the
@@ -163,6 +221,36 @@ jobs:
           # 10 minutes is the most the action allows: it caps any larger value
           # (with a warning) at 600000. Kept explicit because on 2026-11-06 a
           # deploy spent 3.5 minutes queued while GitHub was still syncing
-          # files. The job's own limit (timeout-minutes above) is 30.
+          # files. The job's own limit (timeout-minutes above) is 20.
           timeout: 600000
           artifact_name: github-pages-${{ github.run_attempt }}
+
+  # Opens, updates and closes the automatic issues the build found: a
+  # Download row late beyond its channel's learned delay, the mirror behind
+  # the newest release, a shipped release with no release notes
+  # (scripts/github_issues.py; never a duplicate, closed when fixed).  The
+  # only job that may write issues.
+  issues:
+    needs: build
+    if: needs.build.outputs.alerts != ''
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    concurrency:
+      group: docs-issues
+      cancel-in-progress: false
+    permissions:
+      contents: read
+      issues: write
+    steps:
+      - name: Checkout
+        uses: actions/checkout@de0fac2e4500dabe0009e67214ff5f5447ce83dd # v6
+        with:
+          persist-credentials: false
+
+      - name: Bring the automatic issues up to date
+        env:
+          GITHUB_TOKEN: ${{ github.token }}
+          ALERTS: ${{ needs.build.outputs.alerts }}
+        run: |
+          printf '%s' "$ALERTS" | base64 -d > "$RUNNER_TEMP/alerts.json"
+          python3 scripts/github_issues.py --alerts "$RUNNER_TEMP/alerts.json"

@@ -91,13 +91,91 @@ async function papers(root) {
         .sort();
 }
 
-const FOOTER = `
-<div style="width:100%; font-size:8px; color:#555; padding:0 16mm; display:flex; justify-content:space-between;">
-  <span>sysmanage.org</span>
-  <span><span class="pageNumber"></span> / <span class="totalPages"></span></span>
-</div>`;
+// The letterhead.  Chromium draws the running header and footer from these
+// templates in the page margins (@page in assets/css/whitepapers.css), on
+// every page; they cannot load files, so the logo is inlined as a data URI.
+// Everything in them is language-neutral or comes from the rendered page
+// itself (the copyright line, the paper's short title, its direction), so
+// they need no words of their own.  Only the PDF gets them: the web page is
+// unchanged.
+const BRAND = '#1976d2';      // --primary-500, the logo's blue
+const INK = '#0d3d5c';        // --primary-900
+const MUTED = '#5f6b7a';
+const FONTS = "'Inter', 'Noto Sans', 'Noto Sans CJK JP', 'Noto Sans CJK SC', "
+    + "'Noto Sans Arabic', 'Noto Sans Devanagari', 'Segoe UI', Arial, sans-serif";
 
-async function printOne(browser, base, paper, lang, out) {
+function escapeHtml(text) {
+    return String(text).replace(/[&<>"']/g, (c) => ({
+        '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;'
+    })[c]);
+}
+
+async function logoUri(root) {
+    const svg = await readFile(path.join(root, 'assets', 'images', 'sysmanage-icon.svg'));
+    return `data:image/svg+xml;base64,${svg.toString('base64')}`;
+}
+
+// The templates are separate documents: each sets its own font size (the
+// default is zero), colors (no background printing otherwise) and direction.
+function templateStyle() {
+    return `<style>
+  .lh { box-sizing: border-box; width: 100%; padding: 0 16mm; font-family: ${FONTS};
+        -webkit-print-color-adjust: exact; print-color-adjust: exact; }
+  .lh-row { display: flex; align-items: center; justify-content: space-between; gap: 6mm; }
+  .lh-head { padding-top: 8mm; }
+  .lh-head .lh-row { padding-bottom: 2.2mm; border-bottom: 0.6pt solid ${BRAND}; }
+  .lh-brand { display: flex; align-items: center; gap: 2.2mm; }
+  .lh-brand img { width: 6.5mm; height: 6.5mm; display: block; }
+  .lh-name { font-size: 11px; font-weight: 700; letter-spacing: 0.02em; color: ${INK}; }
+  .lh-title { font-size: 8.5px; color: ${MUTED}; white-space: nowrap; overflow: hidden;
+              text-overflow: ellipsis; max-width: 60%; }
+  .lh-foot { padding-bottom: 7mm; }
+  .lh-foot .lh-row { display: grid; grid-template-columns: minmax(0, 1fr) auto minmax(0, 1fr); padding-top: 2mm; border-top: 0.4pt solid #c9d3de; font-size: 7.5px; color: ${MUTED}; }
+  /* One line, whatever the language: a copyright line may never wrap (the
+     Japanese one broke before its last syllable, "...禁じま / す。"). */
+  .lh-foot .lh-copy { white-space: nowrap; overflow: hidden; text-overflow: ellipsis;
+                      word-break: keep-all; line-break: strict; padding-inline-end: 3mm; }
+  .lh-foot .lh-row > :last-child { justify-self: end; }
+  .lh-foot .lh-site { color: ${BRAND}; font-weight: 600; }
+  .lh-foot .lh-page { direction: ltr; unicode-bidi: isolate; font-variant-numeric: tabular-nums; }
+</style>`;
+}
+
+function headerTemplate(logo, info) {
+    return `${templateStyle()}
+<div class="lh lh-head" dir="${info.dir}" lang="${escapeHtml(info.lang)}">
+  <div class="lh-row">
+    <span class="lh-brand"><img src="${logo}" alt=""><span class="lh-name">SysManage</span></span>
+    <span class="lh-title">${escapeHtml(info.title)}</span>
+  </div>
+</div>`;
+}
+
+function footerTemplate(info) {
+    return `${templateStyle()}
+<div class="lh lh-foot" dir="${info.dir}" lang="${escapeHtml(info.lang)}">
+  <div class="lh-row">
+    <span class="lh-copy">${escapeHtml(info.copyright)}</span>
+    <span class="lh-site">sysmanage.org</span>
+    <span class="lh-page"><span class="pageNumber"></span> / <span class="totalPages"></span></span>
+  </div>
+</div>`;
+}
+
+// What the letterhead takes from the rendered page.  The paper's date is
+// already in its title block (.wp-meta); the papers carry no release number
+// of their own, so none is added.
+function pageInfo() {
+    const text = (sel) => (document.querySelector(sel)?.textContent || '').replace(/\s+/g, ' ').trim();
+    return {
+        dir: document.documentElement.getAttribute('dir') === 'rtl' ? 'rtl' : 'ltr',
+        lang: document.documentElement.getAttribute('lang') || 'en',
+        title: text('.docs-breadcrumb [data-i18n$=".crumb"]:not([data-i18n="wp.common.crumb"])') || text('.wp-header h1'),
+        copyright: text('[data-i18n="footer.copyright"]')
+    };
+}
+
+async function printOne(browser, base, paper, lang, out, logo) {
     const context = await browser.newContext();
     await context.addInitScript((code) => {
         localStorage.setItem('sysmanage-docs-language', code);
@@ -110,14 +188,15 @@ async function printOne(browser, base, paper, lang, out) {
     await page.waitForFunction((code) => window.__wpApplied === true
         && document.documentElement.getAttribute('lang') === code, lang, { timeout: 30000 });
     await page.emulateMedia({ media: 'print' });
+    const info = await page.evaluate(pageInfo);
     const file = path.join(out, `${paper}-${lang}.pdf`);
     await page.pdf({
         path: file,
         preferCSSPageSize: true,
         printBackground: true,
         displayHeaderFooter: true,
-        headerTemplate: '<span></span>',
-        footerTemplate: FOOTER
+        headerTemplate: headerTemplate(logo, info),
+        footerTemplate: footerTemplate(info)
     });
     await context.close();
     return file;
@@ -132,12 +211,13 @@ async function main() {
     await mkdir(args.out, { recursive: true });
     const server = await serve(args.root);
     const base = `http://127.0.0.1:${server.address().port}`;
+    const logo = await logoUri(args.root);
     const browser = await chromium.launch();
     let count = 0;
     try {
         for (const lang of args.langs) {
             for (const paper of list) {
-                await printOne(browser, base, paper, lang, args.out);
+                await printOne(browser, base, paper, lang, args.out, logo);
                 count += 1;
             }
             console.log(`${lang}: ${list.length} PDF(s)`);

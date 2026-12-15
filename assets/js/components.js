@@ -6,7 +6,9 @@
 // This file contains HTML components that are dynamically injected into pages
 
 // The release these documentation pages describe (shown on every docs page).
-const DOCS_VERSION = '3.12';
+// Checked by scripts/check_docs_version.py: must be the release that
+// docs/release-notes.html marks "(current)", the same as the docs home.
+const DOCS_VERSION = '3.16';
 
 class Components {
     constructor() {
@@ -190,7 +192,9 @@ class Components {
      */
     injectVersionTag() {
         const anchor = document.querySelector('.docs-breadcrumb') || document.querySelector('.docs-header');
-        if (!anchor || document.querySelector('.docs-version-tag')) {
+        // The docs home says it in a sentence of its own (.docs-version), so
+        // the tag would show the version twice there.
+        if (!anchor || document.querySelector('.docs-version-tag') || document.querySelector('.docs-version')) {
             return;
         }
         const tag = document.createElement('p');

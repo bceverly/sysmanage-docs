@@ -7,9 +7,18 @@
 # with nothing left is dropped (and reported).  So a name here that is wrong or
 # not yet built never reaches the page as a dead link.
 #
-# {v} is the current release version, read from the mirror (the agent's
-# latest.txt, the server's APT index).  Paths are relative to
-# https://repo.sysmanage.org/.
+# {v} is a release version.  Each direct download is tried at the current
+# release first (the newest release any official channel serves: GitHub
+# releases, the Launchpad PPA, the mirror's APT index -- see
+# scripts/current_release.py and each product's `releases`), then at earlier
+# releases, newest first, up to five (the mirror keeps the last five); the
+# newest one whose file AND checksum answer is linked, with its version, and
+# marked "a newer build is in progress" when it is not the current release.
+# Paths are relative to https://repo.sysmanage.org/.
+#
+# A service that does not answer never drops a row: the row keeps what the
+# last run confirmed (https://sysmanage.org/download/state.json).  Only a
+# definitive 404 for every version tried drops it.
 #
 # Channel kinds (scripts/build_downloads.py):
 #   ppa:    Launchpad PPA <archive>, Ubuntu <series>, per processor; files:
@@ -23,13 +32,28 @@
 #   snap:   the Snap Store package <package>, channel <channel>
 #   github: hosted on GitHub (Homebrew tap, winget-pkgs); checked only with
 #           --github (the deploy job), shown as listed otherwise
+#
+# A direct download needs its .sha256 beside it; `checksum: optional` on an
+# item links it without one (say why beside it).
 
 repository: https://repo.sysmanage.org
+
+# {pkg} in a path: the version of pkg(8) the agent release ships for FreeBSD
+# riscv64 / powerpc64le (no FreeBSD package repository there), as
+# pkg-<pkg>_freebsd<major>_<arch>.pkg beside the agent's packages.  Pinned by
+# PKG_VERSION in sysmanage-agent/installer/cross/build-pkg.sh: change both
+# together, or the link drops off the page (reported as a missing download).
+pkg_tool_version: "2.9.4"
 
 products:
   - id: server
     package: sysmanage
-    version_from: {apt_packages: server/deb/dists/stable/main/binary-amd64/Packages}
+    # Where its releases are named (scripts/current_release.py): the current
+    # release is the newest one any of these serves.
+    releases:
+      github: bceverly/sysmanage
+      launchpad: {archive: sysmanage, source: sysmanage}
+      mirror: server/deb/dists/stable/main/binary-amd64/Packages
     install_page: ../docs/server/installation.html
     families:
       - id: ubuntu
@@ -102,7 +126,12 @@ products:
             channels:
               - {kind: copr, name: Fedora Copr, project: sysmanage, chroots: [epel-8-x86_64, epel-8-aarch64, epel-8-ppc64le, epel-8-s390x]}
             files:
-              - &server_rhel_nginx {label: "sysmanage-nginx x86_64", path: "server/rpm/centos/{v}/sysmanage-nginx-{v}-1.x86_64.rpm"}
+              # One sysmanage-nginx rpm per processor serves EL 8 and 9 alike
+              # (built on almalinux:8, job build-sysmanage-nginx).
+              - {label: "sysmanage-nginx x86_64", path: "server/rpm/centos/{v}/sysmanage-nginx-{v}-1.x86_64.rpm"}
+              - {label: "sysmanage-nginx aarch64", path: "server/rpm/centos/{v}/sysmanage-nginx-{v}-1.aarch64.rpm"}
+              - {label: "sysmanage-nginx ppc64le", path: "server/rpm/centos/{v}/sysmanage-nginx-{v}-1.ppc64le.rpm"}
+              - {label: "sysmanage-nginx s390x", path: "server/rpm/centos/{v}/sysmanage-nginx-{v}-1.s390x.rpm"}
           - release: "9"
             channels:
               - {kind: copr, name: Fedora Copr, project: sysmanage, chroots: [epel-9-x86_64, epel-9-aarch64, epel-9-ppc64le, epel-9-s390x, centos-stream-9-x86_64, centos-stream-9-aarch64, centos-stream-9-ppc64le, centos-stream-9-s390x]}
@@ -157,12 +186,16 @@ products:
             files:
               - &server_suse_nginx_x86 {label: "sysmanage-nginx x86_64", path: "server/rpm/opensuse/{v}/sysmanage-nginx-{v}-1.x86_64.rpm"}
               - &server_suse_nginx_arm {label: "sysmanage-nginx aarch64", path: "server/rpm/opensuse/{v}/sysmanage-nginx-{v}-1.aarch64.rpm"}
+              - &server_suse_nginx_ppc {label: "sysmanage-nginx ppc64le", path: "server/rpm/opensuse/{v}/sysmanage-nginx-{v}-1.ppc64le.rpm"}
+              - &server_suse_nginx_s390x {label: "sysmanage-nginx s390x", path: "server/rpm/opensuse/{v}/sysmanage-nginx-{v}-1.s390x.rpm"}
           - release: "16"
             channels:
               - {kind: obs, name: openSUSE Build Service, repo: "16.0", package: sysmanage, arches: [x86_64, aarch64, ppc64le, s390x]}
             files:
               - *server_suse_nginx_x86
               - *server_suse_nginx_arm
+              - *server_suse_nginx_ppc
+              - *server_suse_nginx_s390x
       - id: openeuler
         name: openEuler
         commands: |
@@ -240,7 +273,13 @@ products:
             channels:
               - {kind: github, name: Homebrew, raw: "bceverly/homebrew-tap/main/Casks/sysmanage.rb"}
             files:
-              - {label: "Apple silicon and Intel", path: "server/macos/{v}/sysmanage-{v}-macos.pkg"}
+              # No server release on the mirror has a .sha256 beside its macOS
+              # .pkg yet.  The release workflow writes .sha256 and .sha512 for
+              # it from the next server release on (2026-12-15); the checksum
+              # is linked as soon as one answers.  Keep `optional` until a
+              # release carrying it is on the mirror: without it the generator
+              # finds no release with both files and drops the download.
+              - {label: "Apple silicon and Intel", path: "server/macos/{v}/sysmanage-{v}-macos.pkg", checksum: optional}
       - id: windows
         name: Windows
         commands: |
@@ -309,7 +348,10 @@ products:
 
   - id: agent
     package: sysmanage-agent
-    version_from: {latest_txt: agent/mac/latest.txt}
+    releases:
+      github: bceverly/sysmanage-agent
+      launchpad: {archive: sysmanage-agent, source: sysmanage-agent}
+      mirror: agent/deb/dists/stable/main/binary-amd64/Packages
     install_page: ../docs/agent/installation.html
     families:
       - id: ubuntu
@@ -562,12 +604,16 @@ products:
               - {label: aarch64, path: "agent/freebsd/packages/{v}/sysmanage-agent-{v}-freebsd14-aarch64.pkg"}
               - {label: riscv64, path: "agent/freebsd/packages/{v}/sysmanage-agent-{v}-freebsd14-riscv64.pkg"}
               - {label: powerpc64le, path: "agent/freebsd/packages/{v}/sysmanage-agent-{v}-freebsd14-powerpc64le.pkg"}
+              - {label: "pkg(8) riscv64", path: "agent/freebsd/packages/{v}/pkg-{pkg}_freebsd14_riscv64.pkg"}
+              - {label: "pkg(8) powerpc64le", path: "agent/freebsd/packages/{v}/pkg-{pkg}_freebsd14_powerpc64le.pkg"}
           - release: "15"
             files:
               - {label: amd64, path: "agent/freebsd/packages/{v}/sysmanage-agent-{v}-freebsd15.pkg"}
               - {label: aarch64, path: "agent/freebsd/packages/{v}/sysmanage-agent-{v}-freebsd15-aarch64.pkg"}
               - {label: riscv64, path: "agent/freebsd/packages/{v}/sysmanage-agent-{v}-freebsd15-riscv64.pkg"}
               - {label: powerpc64le, path: "agent/freebsd/packages/{v}/sysmanage-agent-{v}-freebsd15-powerpc64le.pkg"}
+              - {label: "pkg(8) riscv64", path: "agent/freebsd/packages/{v}/pkg-{pkg}_freebsd15_riscv64.pkg"}
+              - {label: "pkg(8) powerpc64le", path: "agent/freebsd/packages/{v}/pkg-{pkg}_freebsd15_powerpc64le.pkg"}
       - id: openbsd
         name: OpenBSD
         commands: |
