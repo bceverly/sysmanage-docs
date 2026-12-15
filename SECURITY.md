@@ -24,7 +24,7 @@ their own policies:
   installation less safe than they were told
 - a problem in this repository's build and deploy tooling (`scripts/`,
   `.github/workflows/`) or the package repository it publishes to
-  <https://repo.sysmanage.org>
+  (`repo.sysmanage.org`)
 
 ## Reporting a Vulnerability
 
@@ -33,7 +33,7 @@ requests.  Use either private channel:
 
 1. **GitHub private vulnerability reporting** (preferred):
    <https://github.com/bceverly/sysmanage-docs/security/advisories/new>
-2. **Email**: security@sysmanage.org
+2. **Email**: <security@sysmanage.org>
 
 <!-- PGP KEY SPOT: when the security team's public key is published, replace
      this paragraph with its fingerprint and the link
