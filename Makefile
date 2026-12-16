@@ -102,7 +102,7 @@ endif
 
 .PHONY: lint-license-headers lint-license-headers-fix release force-release help install-dev install-hooks install-vm-deps install-browsers screenshot clean check-deps platform-info ensure-lint-tools \
        test test-spelling test-markdown-lint test-vale test-accessibility test-links test-lucky13 \
-       check-test-deps website-package i18n-validate i18n-markup i18n-code i18n-html-sync no-phases i18n-markup-fix i18n-seed i18n-extract i18n-fix \
+       check-test-deps i18n-validate i18n-markup i18n-code i18n-html-sync no-phases i18n-markup-fix i18n-seed i18n-extract i18n-fix \
        translate translate-dry translate-check lint lint-file-length lint-python lint-security lint-js lint-css lint-css-fix ensure-css-lint-tools
 
 # Default target
@@ -190,7 +190,6 @@ help:
 	@echo ""
 	@echo "$(GREEN)Packaging & maintenance:$(RESET)"
 	@echo "  whitepaper-pdfs        - Print every whitepaper to PDF in all 14 languages (LANGS=en,de for some)"
-	@echo "  website-package        - Build .deb package for self-hosted sysmanage.org (nginx + certbot)"
 	@echo "  clean                  - Clean generated files and dependencies"
 	@echo "  prune-repo             - Remove stale/generated files from the working tree"
 	@echo "  prune-repo-dry         - Show what prune-repo would remove (dry run)"
@@ -1722,31 +1721,6 @@ translate-check:
 # ============================================================================
 # Packaging target - build .deb for self-hosted sysmanage.org
 # ============================================================================
-
-# Build a .deb package that installs the sysmanage.org website with nginx + certbot SSL
-# Usage: make website-package
-# Usage: VERSION=1.3.0.0 make website-package
-website-package:
-	@echo "$(BLUE)=================================================$(RESET)"
-	@echo "$(BLUE)Building sysmanage.org website .deb package$(RESET)"
-	@echo "$(BLUE)=================================================$(RESET)"
-	@echo ""
-	@CURDIR=$$(pwd); \
-	export CURDIR; \
-	if [ -n "$$VERSION" ]; then \
-		echo "Using VERSION from environment: $$VERSION"; \
-	else \
-		VERSION=$$(git describe --tags --abbrev=0 2>/dev/null | sed 's/^v//'); \
-		if [ -z "$$VERSION" ]; then \
-			VERSION="1.0.0"; \
-			echo "No git tags found, using default version: $$VERSION"; \
-		else \
-			echo "Using version from git tag: $$VERSION"; \
-		fi; \
-	fi; \
-	export VERSION; \
-	echo ""; \
-	exec sh "$$CURDIR/scripts/build-website-deb.sh"
 
 # One command to FIX a failing i18n gate, in the order that actually works.
 # The check side is already composed by `make lint`; this is the other half,

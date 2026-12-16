@@ -38,6 +38,3 @@ hook enforces every local gate CI would. In a genuine emergency the
 hook can be bypassed with `git push --no-verify`, but the next CI run
 will fail the same way so the bypass only delays the fix.
 
-> Note: the older `scripts/hooks/pre-push` (a tag-only `translate-check`
-> guard) is superseded by this hook -- `make lint` already runs
-> `translate-check` on every push.
