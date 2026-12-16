@@ -1,0 +1,129 @@
+# Copyright (c) 2024-2026 Bryan Everly
+# Licensed under the GNU Affero General Public License v3.0 (AGPL-3.0).
+# See the LICENSE file in the project root for the full terms.
+#
+# Every quick check of the docs, in ONE job on one runner (2026-12-16, Bryan).
+# They were five workflows of one short job each (MITRE Lucky 13, spelling,
+# Markdown, Vale, accessibility), and every push waited for five runners --
+# behind the sysmanage matrices during a release, 40+ minutes of queueing for
+# about three minutes of work.  Each check still reports on its own: a step
+# after a failing one still runs (``!cancelled()``), and the job fails if any
+# did.  Locally: make test-lucky13, spell-check, markdown-lint, test-vale,
+# test-accessibility.
+name: Docs checks
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+    branches: [main]
+
+# Supersede an older run on the same branch or pull request (ROADMAP 28.31);
+# the newest commit's run still runs every check.
+concurrency:
+  group: ${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: true
+
+permissions:
+  contents: read
+
+jobs:
+  checks:
+    name: Docs checks
+    runs-on: ubuntu-latest
+    timeout-minutes: 40
+    steps:
+      - uses: actions/checkout@de0fac2e4500dabe0009e67214ff5f5447ce83dd # v6
+        with:
+          persist-credentials: false
+
+      # MITRE "Lucky 13" unforgivable vulnerabilities (Steve Christey, Black
+      # Hat 2007): https://cwe.mitre.org/documents/unforgivable_vulns/unforgivable.pdf
+      # This repository's share of the checks every SysManage repository runs
+      # on every push.
+      - name: MITRE "Lucky 13" unforgivable vulnerabilities (Christey 2007)
+        run: python3 scripts/lucky13_check.py
+
+      - name: Check spelling
+        if: ${{ !cancelled() }}
+        uses: crate-ci/typos@30eea72e385d435c00a24eeba0d96f87048f42ec # master-2026-02-22
+
+      - name: Lint markdown files
+        if: ${{ !cancelled() }}
+        uses: DavidAnson/markdownlint-cli2-action@07035fd053f7be764496c0f8d8f9f41f98305101 # v22
+        with:
+          globs: 'README.md SCREENSHOTS.md'
+
+      # Vale itself, pinned, with no reviewdog: vale-action piped Vale's
+      # (empty) report into reviewdog, which exited first, and the action
+      # crashed on the broken pipe (EPIPE, 2026-12-15) with nothing found.
+      # The same check as `make test-vale`: any error or warning fails.
+      # Two digests: Vale's published SHA-256 and our own SHA-512.
+      - name: Install Vale
+        if: ${{ !cancelled() }}
+        env:
+          VALE_VERSION: "3.31.0"
+          VALE_SHA256: 78a1eb4c3ba135e90867cad31d4c3833aa14fb996a1ac1c8c15b1bdadf95c407
+          VALE_SHA512: d9bdf245e8cb8450eaa39e693411fb53af3dc0dec8371fced730cf8475d6169e8acbce5db2cc3c08faff38bfeac056614482b4375279a6ecbb9770e6182867ae
+        run: |
+          tarball="vale_${VALE_VERSION}_Linux_64-bit.tar.gz"
+          curl -fsSL --retry 3 -o "$RUNNER_TEMP/$tarball" \
+            "https://github.com/vale-cli/vale/releases/download/v${VALE_VERSION}/$tarball"
+          echo "$VALE_SHA256  $RUNNER_TEMP/$tarball" | sha256sum -c -
+          echo "$VALE_SHA512  $RUNNER_TEMP/$tarball" | sha512sum -c -
+          mkdir -p "$RUNNER_TEMP/vale"
+          tar -xzf "$RUNNER_TEMP/$tarball" -C "$RUNNER_TEMP/vale" vale
+          echo "$RUNNER_TEMP/vale" >> "$GITHUB_PATH"
+
+      - name: Check the docs' style (Vale)
+        if: ${{ !cancelled() }}
+        run: |
+          out=$(vale docs 2>&1) || { echo "$out"; exit 1; }
+          echo "$out"
+          if echo "$out" | grep -qE '[1-9][0-9]* (error|warning)'; then
+            echo "::error title=Vale::Vale reported errors or warnings (see above)"
+            exit 1
+          fi
+
+      # Accessibility last: it is the slow one (a browser download).
+      - name: Setup Node.js
+        if: ${{ !cancelled() }}
+        uses: actions/setup-node@6044e13b5dc448c55e2357c09f80417699197238 # v6
+        with:
+          node-version: '22'
+
+      - name: Free up disk space
+        if: ${{ !cancelled() }}
+        run: |
+          echo "Disk before:"; df -h /
+          # pa11y pulls puppeteer's ~400MB Chrome; ubuntu-latest's small disk
+          # (~14GB free) overflows ("ENOSPC"). Drop unused preinstalled
+          # toolchains first to make room.
+          sudo rm -rf /usr/local/lib/android /usr/share/dotnet /opt/ghc \
+            /usr/local/.ghcup /opt/hostedtoolcache/CodeQL /usr/share/swift || true
+          sudo docker image prune -af || true
+          echo "Disk after:"; df -h /
+
+      # From the CI tools' lockfile (tools/ci, every package pinned by version
+      # and integrity hash), as make test-accessibility installs them.  No
+      # install scripts run, so puppeteer's Chrome for pa11y is fetched by
+      # its own command.
+      - name: Install pa11y and http-server
+        if: ${{ !cancelled() }}
+        run: |
+          npm ci --ignore-scripts --no-audit --no-fund --prefix tools/ci
+          tools/ci/node_modules/.bin/puppeteer browsers install chrome
+
+      - name: Check accessibility (pa11y)
+        if: ${{ !cancelled() }}
+        run: |
+          tools/ci/node_modules/.bin/http-server . -p 8080 &
+          sleep 5
+          pa11y=tools/ci/node_modules/.bin/pa11y
+          "$pa11y" --config .pa11yrc.json http://localhost:8080/index.html
+          "$pa11y" --config .pa11yrc.json http://localhost:8080/docs/index.html
+          for page in docs/api/index.html docs/agent/index.html docs/server/index.html; do
+            if [ -f "$page" ]; then
+              "$pa11y" --config .pa11yrc.json "http://localhost:8080/$page"
+            fi
+          done

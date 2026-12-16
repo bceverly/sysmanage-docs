@@ -1230,19 +1230,19 @@ check-test-deps:
 	if [ $$MISSING -ne 0 ]; then echo ""; echo "$(YELLOW)Required tool markdownlint-cli2 missing -- install it before 'make test'.$(RESET)"; exit 1; fi
 	@echo "$(GREEN)Testing dependency check complete (browser/Rust tools optional)$(RESET)"
 
-# Spell checking (mirrors .github/workflows/spellcheck.yml)
+# Spell checking (mirrors a step of .github/workflows/checks.yml)
 test-spelling:
 	@echo "$(BLUE)=== Spell Check ===$(RESET)"
 	@command -v typos >/dev/null 2>&1 || { echo "$(YELLOW)⊘ typos not installed -- skipping (no OpenBSD/BSD build)$(RESET)"; exit 0; }; \
 	typos && echo "$(GREEN)✓ Spell check passed$(RESET)"
 
-# Markdown linting (mirrors .github/workflows/markdown-lint.yml)
+# Markdown linting (mirrors a step of .github/workflows/checks.yml)
 test-markdown-lint:
 	@echo "$(BLUE)=== Markdown Lint ===$(RESET)"
 	markdownlint-cli2 README.md SCREENSHOTS.md
 	@echo "$(GREEN)✓ Markdown lint passed$(RESET)"
 
-# Vale documentation style (mirrors .github/workflows/vale.yml)
+# Vale documentation style (mirrors a step of .github/workflows/checks.yml)
 test-vale:
 	@echo "$(BLUE)=== Vale Documentation Style ===$(RESET)"
 	@# Vale's exit code only reflects ERRORS; warnings (MinAlertLevel=warning in
@@ -1257,7 +1257,7 @@ test-vale:
 		fi; \
 	echo "$(GREEN)✓ Vale style check passed$(RESET)"
 
-# Accessibility testing (mirrors .github/workflows/accessibility.yml)
+# Accessibility testing (mirrors a step of .github/workflows/checks.yml)
 #
 # Self-healing on two fronts:
 #   1. pa11y bundles puppeteer-core which needs a Chrome binary in
@@ -1324,7 +1324,7 @@ test-links:
 # MITRE "Lucky 13" unforgivable vulnerabilities (Steve Christey, Black Hat
 # 2007) -- this repository's share: XSS sinks and translation markup, remote
 # script inclusion, world-writable files, weak crypto, predictable /tmp paths
-# and credentials in the tree.  Mirrors .github/workflows/lucky13.yml.
+# and credentials in the tree.  Mirrors a step of .github/workflows/checks.yml.
 test-lucky13:
 	@echo "$(BLUE)=== MITRE \"Lucky 13\" unforgivable vulnerabilities ===$(RESET)"
 	@$(PYTHON) scripts/lucky13_check.py && echo "$(GREEN)✓ Lucky 13 checks passed$(RESET)"

@@ -74,6 +74,6 @@ There is no paid bug bounty program.
 - How reports are handled and fixes reach you:
   <https://sysmanage.org/whitepapers/secure-development-lifecycle.html>
 - Scanning that runs in CI: `.github/workflows/codeql.yml`,
-  `.github/workflows/supply-chain.yml`, `.github/workflows/lucky13.yml` and
+  `.github/workflows/supply-chain.yml`, `.github/workflows/checks.yml` and
   `.github/workflows/scorecard.yml`; run the local equivalents with
   `make lint` and `make test-lucky13`.

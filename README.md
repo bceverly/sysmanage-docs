@@ -221,7 +221,7 @@ make test-lucky13      # also part of make test
 ```
 
 In CI it runs as the `MITRE "Lucky 13" unforgivable vulnerabilities (Christey 2007)`
-step of `.github/workflows/lucky13.yml`. A hit is either fixed or added to the
+step of `.github/workflows/checks.yml`. A hit is either fixed or added to the
 reviewed allow-list in `scripts/lucky13_check.py` with the reason it is safe.
 
 ## 🤝 Contributing
