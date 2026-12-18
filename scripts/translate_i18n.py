@@ -73,15 +73,6 @@ TARGET_LANGS = [
 # English because it couldn't translate safely".
 _HAS_LETTER = re.compile(r"[^\W\d_]", re.UNICODE)
 
-# Placeholder/markup tokens -- used to distinguish a placeholder-fallback
-# (identical output because the service couldn't translate a {{…}}/%s/<tag>
-# safely) from a legitimately-identical term (acronyms like URL/IPv4 or words
-# the model keeps as-is, e.g. "Details"). Only the former is held back to retry.
-_PLACEHOLDER_RE = re.compile(
-    r"\{\{.*?\}\}|\$\{[^}]+\}|\{[^{}]*\}|%\d+\$[sdfgex]|%\(\w+\)[sdfgexr]"
-    r"|%[sdfgexr%]|\$[A-Za-z_]\w*|</?[A-Za-z][^>]*>|&[a-zA-Z]+;|&#\d+;"
-)
-
 
 # ---------------------------------------------------------------------------
 # Service client

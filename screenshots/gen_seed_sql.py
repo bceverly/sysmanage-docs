@@ -210,6 +210,9 @@ def main() -> int:
             )
         out.append("")
 
+    # Only made-up demo inventory goes in here (fixture hostnames, QEMU
+    # 52:54:00 MACs, public certificate metadata); the fixture users and their
+    # passwords are seeded over the REST API by seed.py, never written to SQL.
     sql = "\n".join(out) + "\n"
     with open(os.path.join(HERE, "seed_inventory.sql"), "w", encoding="utf-8") as fh:
         fh.write(sql)

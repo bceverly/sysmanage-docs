@@ -7,8 +7,8 @@
 Add a test user to the SysManage database for screenshot purposes
 """
 
+import getpass
 import os
-import secrets
 import sqlite3
 import sys
 from datetime import datetime, timezone
@@ -25,10 +25,10 @@ def add_test_user():
 
     # User details
     userid = 'admin@sysmanage.local'
-    # No password in the source (MITRE "Lucky 13" #12, CWE-259): take it from
-    # the environment, or generate one that meets the policy and print it once.
-    password = os.environ.get("SYSMANAGE_TEST_PASSWORD") or (
-        secrets.token_urlsafe(18) + "Aa1!"
+    # No password in the source (MITRE "Lucky 13" #12, CWE-259) and none in
+    # the output (CWE-312): take it from the environment, or ask for it.
+    password = os.environ.get("SYSMANAGE_TEST_PASSWORD") or getpass.getpass(
+        f"Password for {userid}: "
     )
     first_name = 'System'
     last_name = 'Administrator'
@@ -38,8 +38,6 @@ def add_test_user():
     hashed_password = argon2_hasher.hash(password)
 
     print(f"Creating user: {userid}")
-    print(f"Password: {password}")
-    print(f"Hashed password: {hashed_password[:50]}...")
 
     try:
         # Connect to SQLite database
@@ -104,7 +102,7 @@ if __name__ == "__main__":
         print("\n🎉 Test user added successfully!")
         print("You can now login with:")
         print("  Email: admin@sysmanage.local")
-        print("  Password: AdminPassword123!")
+        print("  Password: the one from SYSMANAGE_TEST_PASSWORD or the prompt")
     else:
         print("\n❌ Failed to add test user")
         sys.exit(1)

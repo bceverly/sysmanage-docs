@@ -532,6 +532,9 @@ def _start_answerer():
         with open(ANSWERER_PID, encoding="utf-8") as handle:
             os.kill(int(handle.read().strip()), signal.SIGTERM)
     except (OSError, ValueError):
+        # No earlier helper to stop: no pid file yet, a stale or garbled pid,
+        # or that process has already exited. Starting a fresh one is all
+        # that matters.
         pass
     with open(ANSWERER, "w", encoding="utf-8") as handle:
         handle.write(ANSWERER_SOURCE.replace("@RESTATE@", RESTATE))

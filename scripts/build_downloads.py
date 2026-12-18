@@ -59,6 +59,7 @@ PAGE = REPO / "download" / "index.html"
 STATE_URL = "https://sysmanage.org/download/state.json"
 LAUNCHPAD = "https://api.launchpad.net/1.0/~bceverly/+archive/ubuntu/"
 COPR = "https://copr.fedorainfracloud.org/api_3/package"
+COPR_CHROOTS = "https://copr.fedorainfracloud.org/api_3/build-chroot/list"
 OBS = "https://download.opensuse.org/repositories/home:/bryaneverly/"
 AUR = "https://aur.archlinux.org/rpc/v5/info"
 SNAP = "https://api.snapcraft.io/v2/snaps/info/"
@@ -185,14 +186,32 @@ class Checker:
         return {}
 
     def _copr(self, chan: dict) -> Dict[str, str]:
+        """Each listed chroot's newest built version.  Copr calls a build
+        failed when any one chroot fails (ppc64le, s390x, riscv64 often do), so
+        the last wholly succeeded build can be releases behind: a chroot that
+        built in the latest build counts from it, the rest from that one."""
         query = urllib.parse.urlencode({
             "ownername": "bceverly", "projectname": chan["project"],
-            "packagename": chan["project"], "with_latest_succeeded_build": "True"})  # fmt: skip
-        body = json.loads(self.fetch.get(f"{COPR}?{query}") or b"{}")
-        build = (body.get("builds") or {}).get("latest_succeeded") or {}
-        version = base_version((build.get("source_package") or {}).get("version", ""))
-        return {c.rsplit("-", 1)[-1]: version for c in build.get("chroots", [])
-                if c in chan["chroots"]}  # fmt: skip
+            "packagename": chan["project"], "with_latest_succeeded_build": "True",
+            "with_latest_build": "True"})  # fmt: skip
+        builds = json.loads(self.fetch.get(f"{COPR}?{query}") or b"{}").get("builds") or {}
+        found: Dict[str, str] = {}
+        for build, chroots in ((builds.get("latest") or {}, self._copr_built),
+                               (builds.get("latest_succeeded") or {}, None)):  # fmt: skip
+            version = base_version((build.get("source_package") or {}).get("version", ""))
+            names = chroots(build) if chroots else build.get("chroots", [])
+            for chroot in names:
+                if chroot in chan["chroots"] and version:
+                    found.setdefault(chroot.rsplit("-", 1)[-1], version)
+        return found
+
+    def _copr_built(self, build: dict) -> List[str]:
+        """The chroots that succeeded in one Copr build ([] if unknown)."""
+        if not build.get("id"):
+            return []
+        body = self.fetch.get(f"{COPR_CHROOTS}?build_id={int(build['id'])}")
+        items = json.loads(body or b"{}").get("items") or []
+        return [item.get("name", "") for item in items if item.get("state") == "succeeded"]
 
     def _obs(self, chan: dict) -> Dict[str, str]:
         found = {}

@@ -18,7 +18,7 @@
 // deploy job (.github/workflows/deploy.yml) for the published site.
 
 import { createServer } from 'node:http';
-import { mkdir, readdir, readFile, stat } from 'node:fs/promises';
+import { mkdir, open, readdir } from 'node:fs/promises';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { chromium } from 'playwright';
@@ -69,11 +69,23 @@ function serve(root) {
                 rel += 'index.html';
             }
             const file = path.resolve(root, `.${rel}`);
-            if (!file.startsWith(root + path.sep) || !(await stat(file)).isFile()) {
+            if (!file.startsWith(root + path.sep)) {
                 throw new Error('not found');
             }
+            // One open, then stat and read through that same handle, so the
+            // file checked is the file served (no check-then-use race).
+            const handle = await open(file, 'r');
+            let body;
+            try {
+                if (!(await handle.stat()).isFile()) {
+                    throw new Error('not found');
+                }
+                body = await handle.readFile();
+            } finally {
+                await handle.close();
+            }
             res.writeHead(200, { 'Content-Type': TYPES[path.extname(file)] || 'application/octet-stream' });
-            res.end(await readFile(file));
+            res.end(body);
         } catch {
             res.writeHead(404);
             res.end();

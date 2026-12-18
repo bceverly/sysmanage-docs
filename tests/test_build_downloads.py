@@ -168,3 +168,23 @@ def test_issue_titles_tell_a_download_from_a_repository(kind, word):
 def test_unreachable_is_never_absent():
     with pytest.raises(Unreachable):
         FakeFetch(default=Unreachable("x")).get("https://a")
+
+
+def test_copr_counts_the_chroots_that_built_in_a_partly_failed_build():
+    # Copr marks a build failed when any chroot fails; the chroots that built
+    # carry the new release, the rest keep the last wholly succeeded build.
+    package = {"builds": {
+        "latest": {"id": 7, "state": "failed", "source_package": {"version": "3.16.1.13-1"},
+                   "chroots": ["epel-9-x86_64", "epel-9-aarch64"]},
+        "latest_succeeded": {"id": 3, "source_package": {"version": "3.11.0.14-0"},
+                             "chroots": ["epel-9-x86_64", "epel-9-aarch64"]}}}
+    chroots = {"items": [{"name": "epel-9-x86_64", "state": "succeeded"},
+                         {"name": "epel-9-aarch64", "state": "failed"}]}
+    check, _ = checker({
+        "https://copr.fedorainfracloud.org/api_3/build-chroot/list?build_id=7":
+            json.dumps(chroots).encode(),
+        "https://copr.fedorainfracloud.org/api_3/package*": json.dumps(package).encode(),
+    })
+    found = check._copr({"project": "sysmanage-agent",  # pylint: disable=protected-access
+                         "chroots": ["epel-9-x86_64", "epel-9-aarch64"]})
+    assert found == {"x86_64": "3.16.1.13", "aarch64": "3.11.0.14"}

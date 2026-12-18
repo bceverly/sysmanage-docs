@@ -459,9 +459,9 @@ def main():
                 install_path="/usr/bin/clamscan", version=ver,
                 enabled=enabled, last_updated=NOW - timedelta(hours=6),
             ))
-        if "win11-ws-01.corp.northstar.io" in hosts:
+        if (win11 := hosts.get("win11-ws-01.corp.northstar.io")) is not None:
             session.add(CommercialAntivirusStatus(
-                host_id=hosts["win11-ws-01.corp.northstar.io"].id,
+                host_id=win11.id,
                 product_name="Microsoft Defender", product_version="4.18.24010",
                 service_enabled=True, antivirus_enabled=True,
                 realtime_protection_enabled=True, antispyware_enabled=True,
