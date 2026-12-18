@@ -1,0 +1,83 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Security Architecture - SysManage Security</title>
+    <meta name="description" data-i18n="security_arch.meta_description" data-i18n-attr="content" content="The path from a click in SysManage to a change on a managed host, every check along the way, what each one defends against, and where the trust boundaries are.">
+    <link rel="stylesheet" href="/assets/css/style.css">
+    <link rel="icon" type="image/svg+xml" href="/assets/images/favicon.svg">
+</head>
+<body data-auto-header="documentation" data-auto-footer>
+    <!-- Header injected automatically by components.js -->
+
+    <main class="docs-main">
+        <div class="container">
+            <div class="docs-breadcrumb">
+                <a href="../" data-i18n="docs.auto.security.authentication.001">Documentation</a> > <a href="./" data-i18n="docs.auto.security.authentication.002">Security</a> > <span data-i18n="security_arch.crumb" data-i18n-html>Security Architecture</span>
+            </div>
+
+            <div class="docs-header">
+                <h1 data-i18n="security_arch.title" data-i18n-html>Security Architecture</h1>
+                <p data-i18n="security_arch.lead" data-i18n-html>The path a change takes from a click in the web interface to a program running on a managed host, every check on the way, and what each check defends against.</p>
+            </div>
+
+            <div class="docs-content">
+                <section class="docs-section">
+                    <h2 data-i18n="security_arch.why.title" data-i18n-html>Why This Matters</h2>
+                    <p data-i18n="security_arch.why.p1" data-i18n-html>The agent runs on every managed host with the power to install software, change configuration and restart services. That is the product, and it is also the most dangerous property a systems management tool has. The design goal is that only the right person, through the right server, can make an agent do only what that host allows, and that the compromise of any one piece is contained instead of spreading to the whole fleet.</p>
+                    <p data-i18n="security_arch.why.p2" data-i18n-html>This page follows one action end to end. The <a href="threat-model.html">threat model</a> then takes each attacker in turn and says what these checks stop and what they do not.</p>
+                </section>
+
+                <section class="docs-section">
+                    <h2 data-i18n="security_arch.path.title" data-i18n-html>From a Click to a Change on a Host</h2>
+                    <div class="diagram-wrap">
+                        <img src="/assets/images/security-command-path.svg" class="concept-diagram" data-i18n="security_arch.path.alt" data-i18n-attr="alt" alt="The eight steps from a signed-in user to a change on a managed host: session, authorization, optional four-eyes approval and the signed queue on the server; delivery over TLS, the agent's checks, the privileged step and the audit trail on the host.">
+                        <p class="diagram-note" data-i18n="security_arch.path.caption" data-i18n-html>The server side (top) and the host side (bottom). The dashed box is optional; every other step applies to every command.</p>
+                    </div>
+                    <ol>
+                        <li data-i18n="security_arch.path.session" data-i18n-html><strong>The user's session.</strong> A person signs in with a password (stored as an Argon2 hash) and, where it is set up or required, a second factor; single sign-on users sign in through their identity provider. Each sign-in is a session the server can end: signing out ends it, and a password change, a change of second factor, or an account being locked, disabled or deleted ends every session of that account. An API key is stored only as a hash, and a key with the <code>read</code> scope can only read. <em>Defends against:</em> guessed and stolen passwords, and a token that outlives the person's right to use it.</li>
+                        <li data-i18n="security_arch.path.roles" data-i18n-html><strong>The API's authorization.</strong> Every route that can send a command to a host checks a role for that specific action (more than a hundred granular roles, in every edition) and looks the host up only in the caller's own tenant. A check in the build fails when a new route that sends commands checks no role, and generated tests prove that a user missing the route's role is refused and that a user of another tenant cannot name the host. <em>Defends against:</em> a signed-in user doing more than their job needs, and one tenant reaching another.</li>
+                        <li data-i18n="security_arch.path.four_eyes" data-i18n-html><strong>A second person, for fleet-wide power (Enterprise).</strong> When four-eyes approval is on, an action aimed at more hosts than the tenant's threshold, or a run of single-host commands from one person that adds up to more than it within a time window, waits for a second person who holds the same role. Approval carries out exactly the stored request. It is off by default. <em>Defends against:</em> one stolen administrator account, or one mistake, reaching the whole fleet at once.</li>
+                        <li data-i18n="security_arch.path.queue" data-i18n-html><strong>The queue, and the signature.</strong> The server never talks to an agent from the code that handles a request. It writes the command into a message queue in its database, and signs it at that moment with both Ed25519 and ML-DSA-87. The signature covers the command and its parameters, the one host it is for, when it was issued, when it expires and a random nonce. A row written straight into the queue table carries no signature. <em>Defends against:</em> someone who can write to the database, relay messages or replay old ones, but does not hold the server's signing keys.</li>
+                        <li data-i18n="security_arch.path.transport" data-i18n-html><strong>Delivery.</strong> The agent opens the connection, outbound to port 443, and nothing connects in to it. TLS 1.2 or later protects it, with post-quantum hybrid key exchange where both ends support it. The agent pins its server's certificate authority and key, so a server or proxy presenting another key is refused even when a trusted authority issued its certificate. The agent presents a client certificate of its own, which a new installation requires from its first start. Inside TLS the agent and server run a post-quantum channel of their own. See <a href="mtls.html">Agent Certificates and TLS</a> and <a href="pq-channel.html">The Post-Quantum Agent Channel</a>. <em>Defends against:</em> eavesdropping, a man in the middle, and a forged or wrongly issued certificate.</li>
+                        <li data-i18n="security_arch.path.agent" data-i18n-html><strong>The agent's own checks.</strong> Before any handler runs, the agent checks the signature against the server's command keys, which it accepts only under the server identity it pinned: the command must be for this host, unexpired, and carry a nonce it has not seen before. An agent that does not hold the command keys yet, during an upgrade, runs unsigned commands with a warning unless its configuration sets <code>security.require_signed_commands: true</code>; once it holds them it never goes back. It then checks the host's own command policy, the classes of command this host accepts at all. The handler validates every field against a strict grammar (package names, service names, paths, addresses) and passes arguments as a list, never through a shell. Scripts and shell commands also need <code>script_execution.enabled</code> in the host's own configuration file, which is off by default. <em>Defends against:</em> forged, replayed and misdirected commands, and input crafted to smuggle in an option, a path or a second command.</li>
+                        <li data-i18n="security_arch.path.privilege" data-i18n-html><strong>The privileged step.</strong> On Debian, Ubuntu, Red Hat, SUSE and Arch Linux, FreeBSD and NetBSD, the agent runs as the unprivileged <code>sysmanage-agent</code> account. It reaches root only through its sudoers file and a small root-owned helper, <code>sysmanage-agent-helper</code>, which accepts only the shapes of command the agent builds and checks the server's signature again for deployment steps. The helper reads its rules from a root-owned file the agent cannot change. On Alpine Linux, OpenBSD and macOS the agent runs as root, and on Windows as SYSTEM: there the signature, the command policy and the input checks are the gates. See <a href="../agent/privileged-execution.html">Privileged Execution</a>. <em>Defends against:</em> a bug or a takeover of the agent process turning into full control of the host.</li>
+                        <li data-i18n="security_arch.path.audit" data-i18n-html><strong>The result, and the audit trail on both sides.</strong> The agent reports the result. The server records every change made through its API in its audit log, and seals the log into a keyed hash chain that shows an edited, deleted or reordered entry. The agent logs every command's type and the names of its parameters (secrets are redacted), logs every refusal, and the root helper writes one line to the system log for every decision it makes. A command refused by the host's policy shows on the host's page in SysManage. <em>Defends against:</em> actions nobody can account for afterwards.</li>
+                    </ol>
+                </section>
+
+                <section class="docs-section">
+                    <h2 data-i18n="security_arch.boundaries.title" data-i18n-html>Trust Boundaries</h2>
+                    <p data-i18n="security_arch.boundaries.intro" data-i18n-html>A trust boundary is a place where data crosses from something less trusted to something more trusted, so it is checked there. A SysManage installation has these:</p>
+                    <ul>
+                        <li data-i18n="security_arch.boundaries.network" data-i18n-html><strong>The network and nginx.</strong> nginx is the only process that listens on the network. The application and OpenBAO listen on the loopback interface. Asked to listen on every interface, the application listens on the loopback interface instead and says so, unless its configuration acknowledges the choice with <code>api.allow_public_bind</code>.</li>
+                        <li data-i18n="security_arch.boundaries.app" data-i18n-html><strong>The application and its stores.</strong> The application holds the database credentials and its own token for OpenBAO. That token is a least-privilege token, not OpenBAO's root token. Secrets that must stay in the database, such as the Ubuntu Pro key and the NVD API key, are encrypted there.</li>
+                        <li data-i18n="security_arch.boundaries.agent_link" data-i18n-html><strong>Server and agent.</strong> Everything an agent reports is treated as untrusted: every message may only touch its own host, its fields are checked and bounded before they are stored, and a flooding agent slows only its own connection. Everything the server sends must carry a valid signature for that host.</li>
+                        <li data-i18n="security_arch.boundaries.host" data-i18n-html><strong>The agent account and root.</strong> On hosts where the agent runs unprivileged, its configuration file belongs to root, so nothing running as the agent can turn on script execution or widen the command policy. The sudoers file and the helper's rules are root's alone.</li>
+                        <li data-i18n="security_arch.boundaries.tenants" data-i18n-html><strong>Tenant and tenant.</strong> With multi-tenancy on, every tenant has its own database, reached with credentials leased from OpenBAO, so there is no shared table to filter by mistake. See <a href="multi-tenancy.html">Multi-Tenant Security</a>.</li>
+                        <li data-i18n="security_arch.boundaries.federation" data-i18n-html><strong>Controller and site.</strong> In a federation, each request between a controller and a site is signed and checked against the other side's certificate pinned at enrollment. A site's reports can touch only that site's own records.</li>
+                        <li data-i18n="security_arch.boundaries.supply" data-i18n-html><strong>The vendor and your server.</strong> Licensed engines are native code loaded into the server, so each bundle must carry valid signatures from a key compiled into the server; anything else is not loaded. Agent and server packages come from signed repositories, and the agent never installs a package from a URL the server names.</li>
+                    </ul>
+                </section>
+
+                <section class="next-steps">
+                    <h2 data-i18n="security_arch.next.title" data-i18n-html>Related Pages</h2>
+                    <ul>
+                        <li data-i18n="security_arch.next.threat" data-i18n-html><a href="threat-model.html">Threat Model and Blast Radius</a>: each attacker, what stops it, and what a compromise of each component gives.</li>
+                        <li data-i18n="security_arch.next.agent" data-i18n-html><a href="agent-capabilities.html">What the Agent Can and Cannot Do</a>: the command classes, the deliberately powerful features and their switches.</li>
+                        <li data-i18n="security_arch.next.keys" data-i18n-html><a href="keys.html">Trust and Keys</a>: every key, who holds it and what it opens.</li>
+                        <li data-i18n="security_arch.next.harden" data-i18n-html><a href="hardening.html">Hardening Guide</a>: a checklist from installation to production.</li>
+                    </ul>
+                </section>
+            </div>
+        </div>
+    </main>
+
+    <!-- Footer injected automatically by components.js -->
+    <script src="/assets/js/components.js"></script>
+    <script src="/assets/js/i18n.js"></script>
+    <script src="/assets/js/main.js"></script>
+    <script src="/assets/js/navbar.js"></script>
+</body>
+</html>

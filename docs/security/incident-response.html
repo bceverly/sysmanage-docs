@@ -1,0 +1,91 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>If Something Is Compromised - SysManage Security</title>
+    <meta name="description" data-i18n="security_ir.meta_description" data-i18n-attr="content" content="What to do when a SysManage server, a managed host, an enrollment token, an API key or a signing key is compromised or lost: what to revoke, what to rotate, and what to check.">
+    <link rel="stylesheet" href="/assets/css/style.css">
+    <link rel="icon" type="image/svg+xml" href="/assets/images/favicon.svg">
+</head>
+<body data-auto-header="documentation" data-auto-footer>
+    <!-- Header injected automatically by components.js -->
+
+    <main class="docs-main">
+        <div class="container">
+            <div class="docs-breadcrumb">
+                <a href="../" data-i18n="docs.auto.security.authentication.001">Documentation</a> > <a href="./" data-i18n="docs.auto.security.authentication.002">Security</a> > <span data-i18n="security_ir.crumb" data-i18n-html>If Something Is Compromised</span>
+            </div>
+
+            <div class="docs-header">
+                <h1 data-i18n="security_ir.title" data-i18n-html>If Something Is Compromised</h1>
+                <p data-i18n="security_ir.lead" data-i18n-html>What to revoke, what to rotate and what to check, for each thing that can be lost or stolen. Read it before you need it, and follow your own incident process alongside it.</p>
+            </div>
+
+            <div class="docs-content">
+                <div class="warning-box">
+                    <p data-i18n="security_ir.first" data-i18n-html><strong>Before you change anything,</strong> copy what you will need to find out what happened: the server's database and logs, and the logs you forward from the server and the hosts. Rotating keys and rebuilding machines destroys evidence.</p>
+                </div>
+
+                <section class="docs-section">
+                    <h2 data-i18n="security_ir.server.title" data-i18n-html>A Compromised Server</h2>
+                    <p data-i18n="security_ir.server.assume" data-i18n-html>Assume the attacker has everything the server held: the command-signing keys, the identity key and certificate authority, the session-signing secret, OpenBAO and every secret in it, the database credentials, and the hosts' tokens, which the server stores as they are.</p>
+                    <ol>
+                        <li data-i18n="security_ir.server.isolate" data-i18n-html><strong>Cut it off.</strong> Stop the SysManage service or take the machine off the network. Agents keep trying to reconnect and run nothing while the server is gone.</li>
+                        <li data-i18n="security_ir.server.rebuild" data-i18n-html><strong>Build a clean server</strong> on a new machine, with new secrets: a fresh installation, not a restore of the compromised one. Restore data only from a backup you know predates the compromise, and even then do not reuse its certificates directory, configuration secrets or OpenBAO.</li>
+                        <li data-i18n="security_ir.server.hosts" data-i18n-html><strong>Move each host to the new server.</strong> With the old server unreachable, reset the agent's pins and certificate (<code>sudo .venv/bin/python -m src.security.pin_reset --certificate</code> from <code>/opt/sysmanage-agent</code>), point it at the new server if its address changed, restart it, and approve it on the new server (or enroll it with an enrollment token or registration key from the new server). An agent with its pins reset trusts the first server it reaches, which is why the old one must be gone first.</li>
+                        <li data-i18n="security_ir.server.people" data-i18n-html><strong>Reset people's credentials.</strong> Every user sets a new password and a new second factor, because the second-factor secrets were stored on the server, and every API key is replaced. Single sign-on users are covered by your identity provider.</li>
+                        <li data-i18n="security_ir.server.secrets" data-i18n-html><strong>Rotate every secret the server held</strong>: the SSH keys, certificates and credentials stored in OpenBAO and deployed to hosts, database passwords, third-party keys such as the Ubuntu Pro and NVD keys, and federation tokens. Backups encrypted under keys the server held must be treated as readable: rotate the backup keys and take new backups.</li>
+                        <li data-i18n="security_ir.server.check" data-i18n-html><strong>Find out what it did.</strong> Each agent's log lists every command it received and every command it refused, and the root helper's lines in each host's system log list what it ran as root, so the copies you forwarded show what reached each host even if the server's own records were changed. Each host's command policy and switches bound what it could have accepted; hosts that accept everything should be checked as if anything was run on them.</li>
+                    </ol>
+                </section>
+
+                <section class="docs-section">
+                    <h2 data-i18n="security_ir.host.title" data-i18n-html>A Compromised Managed Host</h2>
+                    <ol>
+                        <li data-i18n="security_ir.host.remove" data-i18n-html><strong>Remove it.</strong> Delete the host in SysManage: its token and certificate stop working at once. Revoking its certificate alone also cuts it off while mutual TLS is enforced.</li>
+                        <li data-i18n="security_ir.host.rebuild" data-i18n-html><strong>Rebuild it</strong> and enroll it again as a new host.</li>
+                        <li data-i18n="security_ir.host.sent" data-i18n-html><strong>Review what it could have sent.</strong> A host can report only about itself, so treat its recent inventory and results as untrusted. Rotate anything deployed to it: SSH keys, certificates and secrets.</li>
+                        <li data-i18n="security_ir.host.storage" data-i18n-html><strong>If it stored backups for other hosts,</strong> treat the unencrypted ones as read, check every repository on it, and rely on the off-site copy for anything it may have changed. If it ran virtual machines, check its guests.</li>
+                    </ol>
+                </section>
+
+                <section class="docs-section">
+                    <h2 data-i18n="security_ir.tokens.title" data-i18n-html>A Leaked Enrollment Token, Registration Key or API Key</h2>
+                    <ul>
+                        <li data-i18n="security_ir.tokens.enroll" data-i18n-html><strong>Enrollment token or registration key:</strong> revoke it. Reject any pending host you do not recognize. A registration key that approved hosts automatically may have admitted machines you do not own: check the hosts that registered since the leak and delete any you do not recognize. A leaked token cannot take over an existing host.</li>
+                        <li data-i18n="security_ir.tokens.api" data-i18n-html><strong>API key:</strong> revoke it on its owner's profile, then check the audit log for that user's changes since the key may have leaked.</li>
+                        <li data-i18n="security_ir.tokens.session" data-i18n-html><strong>A stolen session:</strong> change the account's password, which ends every session of that account, or lock the account. Then check its entries in the audit log.</li>
+                    </ul>
+                </section>
+
+                <section class="docs-section">
+                    <h2 data-i18n="security_ir.keys.title" data-i18n-html>A Lost or Stolen Key</h2>
+                    <ul>
+                        <li data-i18n="security_ir.keys.command" data-i18n-html><strong>Command-signing keys:</strong> on the server, run <code>python -m backend.security.command_keys --replace</code> with the server's Python from its installation directory. A new key signs at once, the old one is withdrawn, and agents fetch the new one the first time they see it. If the identity key may have gone with it, treat it as a compromised server.</li>
+                        <li data-i18n="security_ir.keys.ca" data-i18n-html><strong>Certificate authority or identity key, lost:</strong> restore them from the server's backup. Without a backup, reset the pins on every agent as described above.</li>
+                        <li data-i18n="security_ir.keys.jwt" data-i18n-html><strong>Session-signing secret, leaked:</strong> replace <code>security.jwt_secret</code> and restart the server; every session ends. See <a href="keys.html">Trust and Keys</a> for what else it keys.</li>
+                        <li data-i18n="security_ir.keys.backup" data-i18n-html><strong>Backup secret key, leaked:</strong> rotate the backup policy's key; new backups use the new key, and the backups written under the old one stay readable to whoever holds it. Lost with no exported copy: the backups written under it cannot be restored.</li>
+                        <li data-i18n="security_ir.keys.vendor" data-i18n-html><strong>A vendor key</strong> (engine signing, package repository): the vendor ships a server release with new keys and publishes the new repository key, and says so in the release notes. Report a suspected vendor compromise as described in <a href="reporting.html">Reporting a Vulnerability</a>.</li>
+                    </ul>
+                </section>
+
+                <section class="next-steps">
+                    <h2 data-i18n="security_arch.next.title" data-i18n-html>Related Pages</h2>
+                    <ul>
+                        <li data-i18n="security_ir.next.threat" data-i18n-html><a href="threat-model.html">Threat Model and Blast Radius</a>: what each compromise gives an attacker.</li>
+                        <li data-i18n="security_ir.next.backup" data-i18n-html><a href="../administration/backup.html">Backing Up and Recovering the Server</a>: rebuilding a server from its backup.</li>
+                        <li data-i18n="security_ir.next.certs" data-i18n-html><a href="../runbooks/rotate-certificates.html">Renew the Server Certificate</a>: replacing the certificate nginx serves.</li>
+                    </ul>
+                </section>
+            </div>
+        </div>
+    </main>
+
+    <!-- Footer injected automatically by components.js -->
+    <script src="/assets/js/components.js"></script>
+    <script src="/assets/js/i18n.js"></script>
+    <script src="/assets/js/main.js"></script>
+    <script src="/assets/js/navbar.js"></script>
+</body>
+</html>

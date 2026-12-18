@@ -2020,7 +2020,7 @@
         "config": {
           "title": "Setting the server role",
           "summary": "Set the role from the web UI -- no config-file editing required. Go to <strong>Settings → Server Role</strong> and pick one of three options, each shown with an explanation of what it means and how it's used:",
-          "validation": "The role is also exposed via the unauthenticated <code>GET /api/v1/server-info</code> endpoint, which the web UI uses to render a chip in the header bar so operators can see at a glance which half of an air-gap pair they're looking at. The authenticated <code>GET</code>/<code>PUT /api/v1/server-role</code> endpoints back the Settings screen.",
+          "validation": "The role is also reported by <code>GET /api/v1/server-info</code> to signed-in users and API keys; the web UI uses it to render a chip in the header bar so operators can see at a glance which half of an air-gap pair they're looking at. Before sign-in that endpoint returns only the product name. The authenticated <code>GET</code>/<code>PUT /api/v1/server-role</code> endpoints back the Settings screen.",
           "degraded_chip": "If the role is set to Collector or Repository but the corresponding Pro+ engine isn't loaded (typically a license problem), the chip turns red and a tooltip explains what's missing. The server keeps running in degraded mode so you can fix the license without losing access to the rest of the UI.",
           "opt_standard": "<strong>Standard (no air gap)</strong> -- the default; manages hosts directly over the network. Leave every ordinary server here.",
           "opt_collector": "<strong>Air-Gap Collector (online side)</strong> -- the internet-connected half that mirrors upstream repos and builds the signed ISO media.",
@@ -3984,7 +3984,8 @@
       "profile": {
         "api_tokens": {
           "description": "Long-lived API keys for scripted access to <code>/api/*</code> endpoints. Create one with a name and optional expiry; the secret (prefixed <code>smk_</code>) is shown once at creation time, then never again. Keys carry the same permissions as your user; revocation is immediate. Use as <code>Authorization: Bearer &lt;key&gt;</code> on API calls.",
-          "title": "API Tokens"
+          "title": "API Tokens",
+          "lifetime": "A key lives at most one year: leave the expiry empty and it gets exactly one year. Keys that had no expiry before the upgrade that added this limit are marked <em>Set by upgrade</em>, with an expiry a year from the upgrade date; create replacements before then."
         },
         "audit": {
           "description": "Per-user filtered view of the audit log: every action your account has taken (login, password change, host edits, role assignments, etc.). Useful for verifying recent activity or building a compliance trail.",
@@ -4597,7 +4598,10 @@
           "issuer": "<code>oidc_issuer_url</code> -- the IdP's HTTPS root, e.g. <code>https://login.example.com</code>.",
           "redirect": "<code>oidc_redirect_uri</code> -- the URL the IdP bounces the browser to after the user signs in. Typically <code>https://your-sysmanage.example.com/api/auth/oidc/{provider_id}/callback</code>.",
           "scopes": "<code>oidc_scopes</code> -- space-separated, default <code>openid profile email</code>. Add <code>groups</code> (or your IdP's group claim scope) when you want role mapping.",
-          "title": "OIDC"
+          "title": "OIDC",
+          "https": "The issuer URL, and the discovery URL when you set one, must start with <code>https://</code>. Saving a provider with an <code>http://</code> address is refused with an error that says so, and a provider saved earlier with an <code>http://</code> issuer cannot start a sign-in until it is changed to <code>https://</code>.",
+          "verify": "SysManage checks every ID token before it trusts it. The signature must verify against a signing key the provider publishes (the <code>jwks_uri</code> in its discovery document), with an algorithm the provider lists in <code>id_token_signing_alg_values_supported</code>, or <code>RS256</code> when it lists none. Only asymmetric algorithms are accepted: <code>RS256</code>, <code>RS384</code>, <code>RS512</code>, <code>PS256</code>, <code>PS384</code>, <code>PS512</code>, <code>ES256</code>, <code>ES384</code>, <code>ES512</code> and <code>EdDSA</code>. A token signed with <code>none</code> or with an HMAC algorithm is refused. The issuer, the audience (and the authorized party, <code>azp</code>, when the token names several audiences), the expiry and a nonce chosen for each sign-in must all match. The discovery document, the token endpoint and the key set must be served over <code>https://</code> as well.",
+          "keys": "Signing keys are cached for an hour. A token signed with a key the cache does not hold makes SysManage fetch the key set again, at most once a minute, so routine key rotation at the provider needs no action."
         },
         "overview": {
           "intro": "The <code>external_idp_engine</code> Pro+ module performs the actual authentication -- an LDAP bind+search for AD/LDAP providers, or an OIDC authorization-code exchange. The OSS server holds the configuration tables, the Settings UI, and the routes that 402 without the engine loaded; the engine is stateless and never touches the database directly.",
@@ -4631,7 +4635,8 @@
           "intro": "Single sign-on leaves multi-factor authentication to the identity provider, and SysManage accepts the token the IdP returns. Turn on <strong>Require multi-factor sign-in</strong> on an OIDC or SAML provider and SysManage refuses a sign-in whose token does not say the user signed in with more than one factor, so a misconfigured or bypassed IdP policy no longer goes unnoticed. It is off by default; turn it on for any console reachable from the internet.",
           "oidc": "<strong>OIDC:</strong> the ID token's <code>amr</code> claim must contain <code>mfa</code> (RFC 8176). Microsoft Entra ID sets it in v1.0 tokens only; its v2.0 tokens carry no <code>amr</code> at all, so use the v1.0 endpoints (see the Microsoft 365 walkthrough below). For an IdP that expresses assurance through <code>acr</code> instead, list the accepted values in <code>oidc_acr_values</code>; they are also requested at sign-in.",
           "saml": "<strong>SAML:</strong> the assertion's <code>AuthnContextClassRef</code> must be one of <code>saml_mfa_authn_contexts</code>, one per line; empty means Microsoft Entra ID's <code>http://schemas.microsoft.com/claims/multipleauthn</code>. The AuthnRequest asks the IdP for that context.",
-          "refused": "A refused sign-in lands on the login page with \"Your identity provider did not confirm multi-factor sign-in\", and the server log records the provider and what the token said instead."
+          "refused": "A refused sign-in lands on the login page with \"Your identity provider did not confirm multi-factor sign-in\", and the server log records the provider and what the token said instead.",
+          "local": "Users who sign in through OIDC or SAML are not asked for SysManage's own second factor: the identity provider's multi-factor policy applies, and <strong>Require multi-factor sign-in</strong> is how SysManage insists on it. LDAP users sign in through SysManage's sign-in form, so SysManage's own multi-factor authentication applies to them."
         },
         "m365": {
           "title": "Walkthrough: Microsoft 365 / Entra ID",
@@ -4644,6 +4649,11 @@
           "jit": "<strong>Just-in-time accounts:</strong> set the provider's Tenant ID and add the users' email domain to that tenant's email domains. The login page then offers this provider to every address in that domain.",
           "mfa": "<strong>Multi-factor sign-in:</strong> enforce it in Entra (security defaults or a Conditional Access policy) and turn on <strong>Require multi-factor sign-in</strong>, so SysManage also refuses any token that does not show it.",
           "public_url": "<strong>The console's address:</strong> set <code>webui.public_url</code> to the address users sign in from. If the redirect URI's host differs from it, the sign-in hand-off never reaches the console and users see \"The single sign-on session has expired\" right after signing in; the server log names both hosts."
+        },
+        "scim": {
+          "title": "SCIM Provisioning",
+          "intro": "With SCIM turned on for a provider, the identity provider creates, updates and deactivates SysManage users itself through <code>/api/scim/v2/{provider_id}/Users</code>, authenticating with the provider's SCIM bearer token. Provisioned users are linked to the provider, so their first single sign-on finds them.",
+          "linking": "SCIM links accounts by email address. When the identity provider creates a user whose <code>userName</code> (the email address) matches an existing local SysManage account, SysManage links that account to the provider instead of creating a second one. Connect SCIM only to an identity provider you trust to assert email addresses. SysManage never links an administrator account, an account already linked to another provider, or an account a local administrator disabled: SCIM gets HTTP 409 for those. Just-in-time sign-in follows the same rules."
         }
       },
       "mirror": {
@@ -4880,7 +4890,7 @@
           "step3": "Drops the cached license public key into <code>/var/lib/sysmanage/license/public_key.pem</code>. Without this, the license validator would try to phone-home and fail.",
           "step4": "Edits <code>/etc/sysmanage.yaml</code> via the SysManage venv's PyYAML: writes <code>license.key</code> (the JWT carried in the bundle), and disables <code>geo_lookup.enabled</code> + <code>geo_lookup.ipapi_fallback_enabled</code> so no DNS queries leave the enclave for IP-geolocation lookups.",
           "step5": "Populates the <code>proplus_module_cache</code> table in the SysManage database with a row per engine <code>.so</code> file (module code, platform, architecture, Python version, file path, SHA-512 hash). The module loader queries this table on startup to decide which engines to load -- without these rows it would try to download them from <code>license.sysmanage.org</code> and fail on air-gap.",
-          "verify": "The installer then runs <code>systemctl restart sysmanage</code> and prints commands to verify the activation. Confirm with <code>curl -ks http://localhost:3000/api/v1/server-info | python3 -m json.tool</code> -- you should see <code>license_tier: enterprise</code> (or whatever tier the JWT carries) and <code>role_engine_loaded: true</code>. The navbar role chip in the web UI turns green after a hard refresh.",
+          "verify": "The installer then runs <code>systemctl restart sysmanage</code> and prints commands to verify the activation. Confirm with an API key: <code>curl -ks -H 'Authorization: Bearer &lt;api-key&gt;' http://localhost:3000/api/v1/server-info | python3 -m json.tool</code> -- you should see <code>license_tier: enterprise</code> (or whatever tier the JWT carries) and <code>role_engine_loaded: true</code>. Without a credential the endpoint returns only the product name. The navbar role chip in the web UI turns green after a hard refresh.",
           "grace_note": "<strong>About offline operation:</strong> an air-gapped server keeps its Pro+ license for as long as the license itself is valid; there is no time limit on running offline. What bounds it is the license's expiry date, plus 7 days of grace, which the server checks at every start and about once a day while it runs. When that passes, Pro+ features turn off and the server keeps running as Community. To renew, build the Pro+ overlay with the new license on the internet-connected build host and apply it on the air-gapped server. The license's <code>offline_days</code> field only sets when the server's log starts warning that it has not reached the license server; revocations and engine updates cannot reach a server that is offline."
         },
         "agentmirrors": {
@@ -15651,7 +15661,10 @@
             "tr_expired": "<strong>Frequent \"session expired\" messages:</strong> check the server and browser clocks, and the <code>jwt_auth_timeout</code> and <code>jwt_refresh_timeout</code> values.",
             "tr_totp": "<strong>TOTP codes rejected:</strong> the phone's clock is probably off; enable automatic time on the device, or use a backup code.",
             "tr_locked": "<strong>\"Account locked\":</strong> wait for the lockout period, or ask a user with the Unlock User role to unlock the account.",
-            "next_tls": "<strong><a href=\"mtls.html\">Agent Certificates and TLS</a>:</strong> How agent traffic is protected"
+            "next_tls": "<strong><a href=\"mtls.html\">Agent Certificates and TLS</a>:</strong> How agent traffic is protected",
+            "tok_apikey_life": "<strong>API key lifetime:</strong> a key lives at most one year. A key created without an expiry gets exactly one year, and a later expiry is refused. Keys that had no expiry before the upgrade that added this limit were given one a year from the upgrade date, and the <strong>API Keys</strong> page marks them <em>Set by upgrade</em>. Create replacement keys before then.",
+            "mfa_sso": "Users who sign in through an OIDC or SAML identity provider are not asked for SysManage's second factor; the identity provider's multi-factor policy applies. To have SysManage refuse a sign-in that did not use more than one factor, turn on <strong>Require multi-factor sign-in</strong> on the provider (see <a href=\"../professional-plus/external-idp.html\">External Identity Providers</a>). LDAP users sign in through the SysManage sign-in form, so SysManage's own multi-factor authentication applies to them.",
+            "lockout_apikey": "A lockout from failed sign-ins does not stop the account's API keys, because anyone who knows a user name could otherwise cause one. API keys have their own throttle instead: after 30 wrong keys within a minute from one client address, the server answers HTTP 429 for the rest of that minute. A lock set with the <em>Lock User</em> role does stop the account's API keys, as does disabling the account. That lock stays until a user with the <em>Unlock User</em> role lifts it: it does not run out after the lockout period, and a password reset does not lift it."
           }
         },
         "best-practices": {
@@ -18398,7 +18411,11 @@
         "post_quantum": "Planning the move to post-quantum cryptography",
         "pq_channel": "The post-quantum agent channel",
         "fips": "FIPS mode and post-quantum cryptography",
-        "how_we_build": "How SysManage is built"
+        "how_we_build": "How SysManage is built",
+        "architecture": "Security architecture: from a click to a change on a host",
+        "blast_radius": "Threat model and blast radius",
+        "faq": "Security FAQ for evaluators",
+        "hardening": "Hardening guide"
       },
       "integrate": {
         "title": "Integrate and extend",
@@ -18487,7 +18504,16 @@
       "r316_upgrades": "<strong>Release upgrades on every platform:</strong> each agent reports the upgrade method for its operating system, and the Operating System Upgrades page lists every host under <strong>Release upgrade by host</strong>, with an <strong>Upgrade</strong> button that says why when it is disabled. New: Debian, the RHEL family through leapp and ELevate, Amazon Linux 2023, SUSE Linux Enterprise, Alpine and NetBSD, and FreeBSD upgrades that finish by themselves after the reboot. Arch Linux, Amazon Linux 2, Macs with Apple silicon and Windows Server are refused with the reason. See <a href=\"administration/os-upgrades.html\">Operating System Upgrades</a>.",
       "r316_privilege": "<strong>Honest privileges:</strong> an agent that runs unprivileged reaches root only through <code>sudo</code> (<code>doas</code> on OpenBSD), only for the tools on its package's allowlist, and reports whether it runs as root, through sudo or with no root access. The console disables every action a host cannot take, with the reason -- no root access, a deployment plan only, or a sandboxed strict snap or Flatpak build -- instead of sending work that fails. See <a href=\"agent/capabilities.html#privilege\">Agent Capabilities</a>.",
       "r316_feeds": "<strong>Vulnerability and advisory coverage:</strong> new CVE sources for Alpine, SUSE and openSUSE, Fedora, Amazon Linux and Arch Linux, and new advisory sources for Arch Linux (ASA), Oracle Linux (ELSA) and Amazon Linux 2 (ALAS2), all on by default; OpenBSD errata are now on by default too. Debian and Oracle Linux hosts are assessed again, Red Hat data is matched per major release, so RHEL family hosts no longer read clean by mistake, and a host no source covers reads <em>not assessed</em>, never clean. See <a href=\"professional-plus/vulnerability-scanning.html\">Vulnerability Scanning</a> and <a href=\"professional-plus/advisory-management.html\">Advisory Management</a>.",
-      "r316_fixes": "Smaller fixes: restarting a Windows service stops it and starts it again, where it used to only stop it; WSL distributions are listed; OpenBSD and NetBSD report their real disks and partitions, and FreeBSD its NVMe drives; the agent's log times are in UTC; encrypted backups can be browsed and restored on macOS and Windows; a firewall whose state cannot be read shows as unknown instead of none; firewall role ports are applied with pf on FreeBSD and OpenBSD and with npf on NetBSD, where they used to report success without changing anything; packages can be uninstalled with every package manager the agent supports; Alpine hosts install packages with apk, and NetBSD hosts with pkgin or pkg_add; third-party repositories can be managed on Amazon Linux 2023, SUSE Linux Enterprise, Alpine, Arch Linux, FreeBSD, NetBSD, macOS and Windows; and Amazon Linux 2 and other hosts that have only yum report their installed packages."
+      "r316_fixes": "Smaller fixes: restarting a Windows service stops it and starts it again, where it used to only stop it; WSL distributions are listed; OpenBSD and NetBSD report their real disks and partitions, and FreeBSD its NVMe drives; the agent's log times are in UTC; encrypted backups can be browsed and restored on macOS and Windows; a firewall whose state cannot be read shows as unknown instead of none; firewall role ports are applied with pf on FreeBSD and OpenBSD and with npf on NetBSD, where they used to report success without changing anything; packages can be uninstalled with every package manager the agent supports; Alpine hosts install packages with apk, and NetBSD hosts with pkgin or pkg_add; third-party repositories can be managed on Amazon Linux 2023, SUSE Linux Enterprise, Alpine, Arch Linux, FreeBSD, NetBSD, macOS and Windows; and Amazon Linux 2 and other hosts that have only yum report their installed packages.",
+      "r31614_intro": "<strong>Upgrading to 3.16.1.14 or later:</strong> this release refuses some connections and sign-ins that earlier releases allowed. Check each point below before you upgrade; <a href=\"security/verified-connections.html\">Verified Connections</a> explains the settings.",
+      "r31614_oidc": "<strong>Single sign-on:</strong> an OpenID Connect provider whose issuer URL or discovery URL starts with <code>http://</code> no longer signs anyone in. Change both to <code>https://</code> in the provider's settings; the server no longer saves an <code>http://</code> URL there. See <a href=\"professional-plus/external-idp.html\">External Identity Providers</a>.",
+      "r31614_api_keys": "<strong>API keys:</strong> an API key now lives at most one year. Every live key that had no expiry got one, a year from the day of the upgrade, and shows <strong>Set by upgrade</strong> on the <strong>API Keys</strong> page. Create new keys for the scripts that use them before that date.",
+      "r31614_federation": "<strong>Federation:</strong> sites and their coordinator refuse requests signed only the old way, over the body alone, and a peer that has not been upgraded gets HTTP 401. Upgrade every site and the coordinator. Until a peer is upgraded, set <code>federation.accept_legacy_signatures: true</code> in <code>/etc/sysmanage.yaml</code> on the server that receives its requests (each such request is logged), and remove the setting once the peer is upgraded.",
+      "r31614_postgresql": "<strong>PostgreSQL on another machine:</strong> the server connects to a database on another machine only over verified TLS, and tenant databases follow the same rule. <code>registry.sslmode</code> defaults to <code>verify-full</code> (the certificate must chain to a trusted CA and name the host) and <code>registry.sslrootcert</code> to <code>system</code>, the operating system's trusted CAs. Before upgrading, give the database server a certificate, put a private CA's certificate file in <code>registry.sslrootcert</code>, and use <code>verify-ca</code> only where the server is reached by an address its certificate does not name. With a weaker mode the server stops at startup and names these settings. A database on the same machine (localhost, a loopback address or a Unix socket) is unchanged.",
+      "r31614_agents": "<strong>Agents with certificate checks turned off:</strong> an agent whose configuration has <code>server.verify_ssl: false</code> refuses to connect unless the server's key is pinned, by the pin it stored when it enrolled or by <code>server.server_spki_sha256</code> in its configuration. With <code>server.tls_inspection: true</code> it refuses even then. Its log says why. Before upgrading such an agent, trust the server's certificate authority with <code>server.ca_bundle</code> and set <code>server.verify_ssl</code> back to <code>true</code>, or add <code>server.server_spki_sha256</code>.",
+      "r31614_doas": "<strong>OpenBSD agents run as <code>_sysmanage</code>:</strong> doas reads only <code>/etc/doas.conf</code>, and no package changes that file. If you added SysManage's doas lines to it, replace them with the current ones from <code>installer/openbsd/files/sysmanage_agent.doas</code> in the agent's source. The old rules that granted <code>pkg_add</code>, <code>rcctl</code>, <code>syspatch</code> and other programs with any arguments are gone; the agent now reaches those programs through its root helper, which the old lines do not grant. Check the file with <code>doas -C /etc/doas.conf</code>. Hosts where the agent runs as root, as the release package installs it, need no change.",
+      "r31614_roles": "<strong>Two new roles:</strong> <strong>Manage Alerting</strong> is needed to create, edit, delete and test alert notification channels, and <strong>Manage Provisioning</strong> to see or change provisioning: install sources, the catalog, templates, compute resources, assignments, discovered hosts and bare-metal installs. The upgrade gave both roles to administrators and to every user who already held every other role. Anyone else who does this work needs them granted by a user with <strong>Edit User Security Roles</strong>. Until then, a user without <strong>Manage Provisioning</strong> sees no provisioning data, only a message that the role is needed.",
+      "r31614_script_approvals": "<strong>Script-run approvals (Enterprise):</strong> approvals of script runs are now kept in the database, so every server worker sees them and they survive a restart. A run still waiting for approval when you upgrade is not carried over: ask for it again after the upgrade. An approval that nobody decides within 24 hours expires. A run with a secret parameter keeps that secret out of the database, so approve it before the server restarts or ask for it again. A run that a second person approved is not held again by four-eyes approval."
     },
     "version_tag": "Describes SysManage",
     "version_tag_notes": "Release notes",
@@ -18694,6 +18720,7 @@
       "agents_flatpak": "<strong>Flatpak:</strong> the sandbox cannot update itself, so the agent's service runs <code>flatpak update</code> before every start, and <strong>Update Agent</strong> makes the agent exit so that systemd starts it again. An agent installed with Flatpak before agent 3.15.0.29 gets this by running <code>sysmanage-service-install.sh</code> again.",
       "agents_checkout": "An agent running from a source checkout refuses, because a package would not replace the code that is running. Update the checkout instead.",
       "agents_mirror": "<strong>Air-gapped sites:</strong> point a host at your own copy of the agent repository, with the same <code>&lt;channel&gt;/latest.txt</code> and <code>&lt;channel&gt;/packages/&lt;version&gt;/</code> layout as <code>https://repo.sysmanage.org/agent</code>, by setting <code>repository_url</code> under <code>agent_upgrade</code> in that host's agent configuration file. Only that file can name a mirror. The server never can, so a compromised server cannot make an agent install a package from a place of its choosing.",
+      "agents_mirror_identical": "<strong>A mirror must carry the same files, byte for byte.</strong> An agent that does not run as root installs the new package only when its SHA-256 matches the one the SysManage server signs, which the server reads from <code>https://repo.sysmanage.org/agent</code> itself, or, on an air-gapped server, from the agent packages it imported and checked. A rebuilt or re-signed package in a mirror is refused.",
       "agents_pq": "<strong>Agents that insist on the post-quantum channel need the server upgraded first.</strong> Such an agent has pinned the server's post-quantum key, and it polls and fetches backup keys and cloud credentials only inside the post-quantum seal. A server too old to seal leaves it without polling and without those secrets until the server is upgraded, and the agent logs <code>Not polling: the post-quantum channel is required and this server cannot seal polls (upgrade the server)</code>. See <a href=\"../security/pq-channel.html#seal\">The Post-Quantum Agent Channel</a>.",
       "agents_older_server": "<strong>Upgrade the server before its agents.</strong> An agent newer than its server works, but less securely: it sends registration and its connection token over TLS only, logs a warning that ends with <code>Upgrade the SysManage server</code>, and connects through the post-quantum channel as before. Agent 3.16.0.9 cannot register with a server older than 3.16.0.6 at all. See <a href=\"../security/pq-channel.html#seal\">The Post-Quantum Agent Channel</a>."
     },
@@ -19140,7 +19167,7 @@
       "th_effect": "What the server accepts",
       "mode_off": "Off",
       "mode_off_help": "Client certificates are ignored. Agents connect with their host token alone.",
-      "mode_optional": "Optional (the default)",
+      "mode_optional": "Optional",
       "mode_optional_help": "A certificate an agent presents must be valid for its host; an agent with none still connects on its host token. Older agents keep working.",
       "mode_enforced": "Enforced",
       "mode_enforced_help": "Every approved host must present a valid certificate. A host without a current one may still request one, and nothing else.",
@@ -19158,7 +19185,8 @@
       "cert_issue_symptom": "<strong>Symptoms:</strong> the Hosts list shows <em>Not presented</em> for a host that has a certificate",
       "cert_issue_fix": "<strong>Solutions:</strong> if the host was approved while it was connected, its certificate was issued on a connection opened without one: the agent reconnects to present it as soon as it is stored, and an agent older than that presents it after its next restart. Otherwise nginx is not asking for it. Check that <code>/etc/sysmanage/nginx/agent-mtls.conf</code> exists and that both agent locations set <code>X-SSL-Client-Cert</code>, then run <code>nginx -t</code> and reload nginx.",
       "pending_symptom": "<strong>Symptoms:</strong> the Hosts list shows the host's certificate as <em>None</em>",
-      "pending_fix": "<strong>Solutions:</strong> approve the host on the Hosts page; the agent requests its certificate as soon as it learns it is approved"
+      "pending_fix": "<strong>Solutions:</strong> approve the host on the Hosts page; the agent requests its certificate as soon as it learns it is approved",
+      "rollout_default": "A new installation starts with Enforced. A server upgraded from an earlier release keeps the mode it had, and the card recommends Enforced until it is set: follow the steps below to get there without cutting off any host. Until nginx has passed on the first agent certificate, a new installation still accepts a host that presents none, so the agents of a server whose nginx does not ask for certificates yet are not locked out."
     },
     "agentcfg2": {
       "tls_inspection_desc": "Set it to <code>true</code> only where a TLS-inspecting proxy re-signs every connection: the agent then stops pinning the server, and logs that it has. Leave it unset everywhere else, so that an agent refuses a server whose key does not match its pins. See <a href=\"../security/mtls.html\">Agent Certificates and TLS</a>."
@@ -19348,6 +19376,54 @@
       "h": "Configuration Management",
       "p1": "A configuration profile from SysManage (an Ansible playbook, a DSC document, or a Puppet, Salt or Chef run) is code that runs on the host, as root or SYSTEM where the agent has it. It is not covered by <code>script_execution.enabled</code>. Configuration management is on by default, so existing installs keep working.",
       "p2": "To switch it off on a host, set <code>enabled: false</code> under <code>config_management</code> in the host's own <code>sysmanage-agent.yaml</code> and restart the agent. The agent then refuses every configuration profile and runs nothing, and SysManage shows configuration management as turned off in the host's agent configuration file. Only the host's own file can set it: no setting or command from the server can."
+    },
+    "agent_command_policy": {
+      "h": "Command Policy",
+      "p1": "A host can narrow which kinds of command it accepts from SysManage at all. Set <code>allow</code> under <code>command_policy</code> in the host's own <code>sysmanage-agent.yaml</code> and restart the agent. The default, <code>all</code>, accepts everything your edition offers, so existing installs keep working.",
+      "p2": "A command of a class the host does not accept never runs. The agent answers it as refused by the host's command policy, not as a failure: the host's page in SysManage lists the refused commands, and SysManage shows those actions as turned off in the host's agent configuration file. Only the host's own file can set it: no setting or command from the server can, and the agent's own account cannot write the file.",
+      "inventory": "<code>inventory</code>: the read-only collection SysManage needs to work. Always accepted, listed or not.",
+      "updates": "<code>updates</code>: packages, updates, release upgrades, package sources and signing keys, agent updates and Ubuntu Pro.",
+      "system": "<code>system</code>: services, processes, reboot and shutdown, users and groups, the hostname, files, certificates, deployment plans, FIPS, swap, the clock and virtual machines.",
+      "security": "<code>security</code>: malware scans, quarantine and restore, and network discovery.",
+      "scripts": "<code>scripts</code>: scripts, shell commands, command sequences, configuration profiles and custom metrics. Most of them also need <code>script_execution.enabled</code>.",
+      "backups": "<code>backups</code>: backups, restores, cloud backups and the off-site copy.",
+      "p3": "A value the agent cannot read makes the host accept inventory commands only, and a class name it does not know is ignored. The agent logs both.",
+      "p4": "The agent's own files are protected the same way. Where the agent runs as the <code>sysmanage-agent</code> user, its configuration file is owned by root and readable only by that user's group (<code>0640</code>), its database and logs belong to the agent and no other user (<code>0750</code>), and its key directory, <code>/etc/sysmanage-agent</code>, is the agent's alone (<code>0700</code>). Where the agent runs as root (Alpine, OpenBSD, macOS), the configuration file is root's alone (<code>0600</code>). On Windows, <code>C:\\ProgramData\\SysManage</code> is limited to SYSTEM and Administrators. The packages set this on every install and upgrade."
+    },
+    "vconn": {
+      "title": "Verified Connections",
+      "meta_description": "The defaults that keep every SysManage connection verified, the settings that change them, and what each one refuses: mutual TLS on a new server, agents with verify_ssl off, Proxmox clusters, PostgreSQL, OpenTelemetry, enrollment and federation.",
+      "crumb_docs": "Documentation",
+      "crumb_security": "Security",
+      "subtitle": "Every connection SysManage makes or accepts is verified. This page lists the defaults, the settings that change them, and what each one refuses.",
+      "mtls_title": "Mutual TLS on a New Server",
+      "mtls_p1": "On a new server, once its certificate authority exists, the server asks its root restart helper to add the agent mutual TLS snippet to nginx. The helper writes the snippet only if it is not there yet, tests the nginx configuration with <code>nginx -t</code>, and reloads nginx only when the test passes. If the test fails, it puts the previous configuration back and logs why, so a mistake never stops nginx.",
+      "mtls_p2": "The helper runs as root from systemd, launchd or cron, depending on the system. Windows and snap installs do not use it: there, add the snippet by hand as described in <a href=\"mtls.html\">Agent Certificates and TLS</a>.",
+      "verify_title": "Agents with verify_ssl Turned Off",
+      "verify_p1": "An agent whose <code>server.verify_ssl</code> is <code>false</code> refuses to connect unless the server's key is pinned, because nothing else would prove that it is talking to your SysManage server. Its log then says why and what to set.",
+      "verify_p2": "Fix it in one of two ways:",
+      "verify_li1": "Trust the server's certificate authority with <code>server.ca_bundle</code> and set <code>server.verify_ssl</code> back to <code>true</code>. This is the better choice.",
+      "verify_li2": "Pin the server's key with <code>server.server_spki_sha256</code>: the SHA-256 of the server's TLS public key as 64 hex digits, or a list of them while the key is being replaced. Do not set <code>server.tls_inspection</code> together with it.",
+      "verify_p3": "To compute the value from the certificate the server presents to agents:",
+      "proxmox_title": "Proxmox Clusters with Their Own Certificates",
+      "proxmox_p1": "A Proxmox compute resource is always reached with certificate verification. When the cluster uses the certificates Proxmox made itself, paste the contents of <code>/etc/pve/pve-root-ca.pem</code> into <strong>Cluster CA certificate (PEM)</strong> when you add the resource, or send it as <code>tls_ca_pem</code> through the API. Leave it empty when a public CA signed the cluster's certificate. Anything that is not a PEM certificate is refused.",
+      "pg_title": "PostgreSQL on Another Machine",
+      "pg_p1": "A database on another machine is reached only over verified TLS. A local database (<code>localhost</code>, a loopback address or a Unix socket) is unchanged.",
+      "pg_li1": "<code>sslmode</code>: <code>verify-full</code> (the default: the certificate must chain to a trusted CA and name the host) or <code>verify-ca</code> (the chain only, for a server reached by an address its certificate does not name). A weaker mode for another machine stops the server at startup with a message that says what to set.",
+      "pg_li2": "<code>sslrootcert</code>: the CA certificate file that signed the database server's certificate. The default, <code>system</code>, means the system's trusted CAs.",
+      "pg_p2": "Both go in the <code>registry</code> section of <code>sysmanage.yaml</code>. Tenant databases on other machines, and the OpenBAO connections to them, follow the same settings.",
+      "pg_p3": "Copy the CA certificate to the server where the sysmanage user can read it. Before you upgrade a server whose database is on another machine, make sure the database offers TLS with a certificate that chains to that CA; otherwise the upgraded server does not start.",
+      "otlp_title": "OpenTelemetry Export over TLS",
+      "otlp_p1": "Collectors that SysManage deploys send metrics to the OTLP receiver on port 4317. By default this stays plaintext, as before, so receivers that do not accept TLS keep getting metrics. Turn on <strong>Send metrics over TLS</strong> on the Grafana integration card to make the collectors use TLS and check the receiver's certificate against the host's trusted CAs, or against <strong>Receiver CA certificate (PEM, optional)</strong> when a private CA signed it. Deploy OpenTelemetry again on each host to apply the change.",
+      "enroll_title": "Enrollment Tokens, Pending Hosts and Re-enrolling",
+      "enroll_li1": "<strong>Token lifetime:</strong> an enrollment token that an administrator makes expires after 30 days unless another lifetime is chosen. A token that never expires is still possible, but only when <strong>Never</strong> is chosen explicitly (<code>never_expires</code> in the API).",
+      "enroll_li2": "<strong>Pending hosts:</strong> at most 500 hosts can wait for approval at once in each database. Past that, a registration without an enrollment token or API key is refused with HTTP 429, and the refusal is logged, until hosts are approved or removed. Change the limit with <code>security.max_pending_registrations</code> in <code>sysmanage.yaml</code>; 0 turns it off.",
+      "enroll_li3": "<strong>Re-enroll Agent:</strong> for a reinstalled agent that lost its credential, <strong>Re-enroll Agent</strong> on the host's page issues a one-time code, shown once and valid for 24 hours. Put it in the agent configuration as <code>security.reenroll_code</code> and restart the agent. Only the agent that presents the code takes over the host: it gets a new host token, and the old client certificate and post-quantum identity key are forgotten. Until then the current credential keeps working, and a registration without the code gets nothing of the host.",
+      "fed_title": "Federation Signatures",
+      "fed_p1": "Sites and their coordinator refuse requests that are signed only the old way, over the body alone. A peer that has not been upgraded gets HTTP 401 with the reason. Upgrade it, or set <code>federation.accept_legacy_signatures: true</code> on the receiving server until it is upgraded.",
+      "nav_title": "Navigation",
+      "nav_prev": "← Agent Certificates and TLS",
+      "nav_next": "Network Security →"
     }
   },
   "features": {
@@ -22581,10 +22657,16 @@
         "nofix": {
           "title": "Findings with no fix yet",
           "column": "The <strong>No fix yet</strong> column, on the Vulnerabilities page, on a host's vulnerability detail and on the host card, counts the host's findings for which the vendor has not released a fixed version yet, one per vulnerability. It is red when any of them is critical and orange when the worst is high, and its tooltip breaks the count down by severity.",
-          "hostchips": "On a host's vulnerability detail, the count for each severity includes only the vulnerabilities that have a fix, the ones you can act on. Those with no fix yet are counted in <strong>No fix yet</strong> beside them, and hovering over it breaks them down by severity. Click a severity to show only its findings that have a fix; click it again to show every finding.",
+          "hostchips": "On a host's vulnerability detail, each vulnerability is counted once, at its worst severity, in exactly one of three states: <strong>Update available</strong>, a fixed version has been released and an update installs it; <strong>Fixed on reboot</strong>, the fix is already installed and takes effect when the host restarts; <strong>No fix yet</strong>, the vendor has not released a fixed version. The count for each severity, under <strong>Update available</strong>, includes only the vulnerabilities an update fixes, the ones you can act on by updating; hovering over the other two states breaks them down by severity. Click a severity to list every finding of the vulnerabilities its count includes, one row for each package a vulnerability affects, so the list matches the count. A row can show a lower severity than the one you clicked when the same vulnerability is more severe in another package. Click the severity again to show every finding.",
+          "macos": "A macOS finding fixed only in a newer major release of macOS has a fix, upgrading macOS, so it is counted under <strong>Update available</strong>, which says how many of its vulnerabilities need a macOS upgrade, for example <strong>Update available: 12 (3 need a macOS upgrade)</strong>. Each such finding is labeled <strong>Needs macOS upgrade</strong>, and the Vulnerabilities page and the host card show how many a host has under the same name. <strong>Show only findings that need a macOS upgrade</strong> lists them.",
           "grade": "The risk level still counts every finding, those with no fix included, because a critical vulnerability with no fix weighs more than a low one with no fix. Findings are only ever about software actually installed on the host, at the version installed. A security erratum not yet applied on OpenBSD always has a fix, <code>syspatch</code>, so it is never counted as no fix yet.",
           "dedupe": "When one vulnerability affects several packages built from the same source, such as one kernel CVE across nine kernel packages, it counts once in the severity totals.",
           "alerting": "Whether these findings raise alerts is your choice. <strong>Alert on vulnerabilities with no fix yet</strong>, under Settings, Alerting, is on by default, because a vulnerability with no fix is still exposure: until the vendor releases a fix, its page for the CVE often describes a mitigation, and an alert is how you hear about it. Turning it off silences alerts only: the <a href=\"alerting.html\">CVE Severity</a> alert counts only the vulnerabilities that have a fix, the <a href=\"alerting.html#unfixed-cve\">Vulnerability with no vendor fix</a> alert raises nothing, and the findings, the <strong>No fix yet</strong> column and the risk level do not change. Each alert rule for these two conditions can follow the setting, always alert on them, or never alert on them. A macOS finding fixed only in a newer major release has a fix, upgrading macOS, so it still counts. Every change to the setting or to a rule's choice is recorded in the audit log."
+        },
+        "reboot": {
+          "title": "Findings fixed on reboot",
+          "what": "When a newer kernel is already installed and the host still runs an older one, the running kernel's findings that the installed kernel fixes are marked <strong>Fixed on reboot</strong>, with the kernel that fixes them, for example <strong>Fixed on reboot (7.0.0-48 installed)</strong>. There is nothing left to update: restarting the host into the installed kernel is the fix. The host card and the host's vulnerability detail show the count beside a <strong>Reboot</strong> button, which is the host's own reboot, with its confirmation, its role and its safety checks. On the Vulnerabilities page they have their own column.",
+          "counted": "These findings still count in the severity totals, the risk level and the grade, because the vulnerable kernel is the one running. They are not counted under <strong>Update available</strong>, and clicking a severity does not show them; <strong>Show only findings fixed on reboot</strong> lists them. The first scan after the reboot no longer finds them."
         }
       },
       "coverage": {
@@ -24155,7 +24237,8 @@
         "description": "The React frontend uses the {{c1}} function to check user permissions. UI elements are conditionally rendered based on these checks:",
         "title": "Frontend Permission Checks"
       },
-      "title": "Implementation Details"
+      "title": "Implementation Details",
+      "upgrade_grants": "The upgrade that adds the <strong>Manage Alerting</strong> and <strong>Manage Provisioning</strong> roles grants both to administrators and to every user who already holds every other role, so nobody loses access they had. Grant them to anyone else in the <strong>Security Roles</strong> section of that user's page under <strong>Users</strong>."
     },
     "overview": {
       "description": "SysManage has more than 100 individual security roles, grouped by functional area, and each user holds any combination of them. Role-based access control is part of every edition, including Community; roles for features that need a license (for example secrets management) have an effect only where that feature is licensed.",
@@ -24263,7 +24346,11 @@
       "manage_report_templates": "Manage Report Templates",
       "manage_report_templates_desc": "Create, edit and delete report templates and change the report branding (name, colors and logo)",
       "manage_dynamic_secrets": "Manage Dynamic Secrets",
-      "manage_dynamic_secrets_desc": "Issue, revoke and reconcile short-lived dynamic secret leases"
+      "manage_dynamic_secrets_desc": "Issue, revoke and reconcile short-lived dynamic secret leases",
+      "manage_provisioning": "Manage Provisioning",
+      "manage_alerting": "Manage Alerting",
+      "manage_provisioning_desc": "View and change provisioning: install sources, install assignments, discovered hosts, boot media, provisioning-host readiness checks, provisioning templates and compute resources, and provision a new host. The provisioning pages are hidden from users without this role",
+      "manage_alerting_desc": "Create, edit and delete alert notification channels (email, webhook, Slack, Teams) and send a test through one. A channel is an address the server calls, and a test calls it at once. Without this role a user sees each channel's name, type and enabled state, but not its settings, such as webhook URLs and headers that can hold tokens"
     },
     "title": "Role-Based Access Control - SysManage"
   },
@@ -24731,7 +24818,21 @@
       "link": "Agent Identity →"
     },
     "whitepapers": "For a summary written for decision makers, read the whitepapers on the <a href=\"/whitepapers/architecture-trust-model.html\">architecture and trust model</a>, <a href=\"/whitepapers/post-quantum-readiness.html\">post-quantum readiness</a> and <a href=\"/whitepapers/data-privacy.html\">data privacy</a>.",
-    "sdl_whitepaper": "How a report is handled and how a fix reaches you: <a href=\"/whitepapers/secure-development-lifecycle.html\">Secure development lifecycle and vulnerability disclosure</a>."
+    "sdl_whitepaper": "How a report is handled and how a fix reaches you: <a href=\"/whitepapers/secure-development-lifecycle.html\">Secure development lifecycle and vulnerability disclosure</a>.",
+    "model": {
+      "agent": "<a href=\"agent-capabilities.html\">What the Agent Can and Cannot Do</a>",
+      "architecture": "<a href=\"architecture.html\">Security Architecture</a>: from a click to a change on a host",
+      "description": "The mechanisms that let only the right person, through the right server, make an agent do only what each host allows, with their limits and how to check them.",
+      "faq": "<a href=\"faq.html\">Security FAQ for Evaluators</a>",
+      "hardening": "<a href=\"hardening.html\">Hardening Guide</a>",
+      "ir": "<a href=\"incident-response.html\">If Something Is Compromised</a>",
+      "keys": "<a href=\"keys.html\">Trust and Keys</a>",
+      "vconn": "<a href=\"verified-connections.html\">Verified Connections</a>",
+      "link": "Start with the Security Architecture",
+      "threat": "<a href=\"threat-model.html\">Threat Model and Blast Radius</a>",
+      "title": "How Acting on Your Hosts Is Kept Safe",
+      "verify": "<a href=\"verify.html\">Verify It Yourself</a>"
+    }
   },
   "security_page": {
     "features": "Security Features",
@@ -30472,5 +30573,509 @@
         "used": "malcontent, binfmt, buildkit, cosign, semgrep and test images in CI."
       }
     }
+  },
+  "security_agentcap": {
+    "classes": {
+      "backups": "Backups, restores, cloud backups and the off-site copy. A restore writes files as root.",
+      "intro": "Every command the agent accepts belongs to exactly one class, and a test fails when a new command is added without one. A host accepts the classes listed under <code>command_policy</code> in its own configuration file (see <a href=\"../agent/configuration.html\">Agent Configuration</a>); the default, <code>all</code>, accepts every class.",
+      "inventory": "Read only: system and hardware information, installed and available packages, available updates, services, processes, users, certificates, compliance evidence, diagnostics and query packs. Always accepted, because SysManage needs it to work.",
+      "refusal": "A command of a class the host does not accept never reaches its handler. The agent answers it as refused by the host's policy, the server records that in its audit log, and the host's page lists the refused commands. If the agent cannot read the setting, it accepts <code>inventory</code> only.",
+      "scripts": "Code the server sends to run: scripts, shell commands, command sequences, configuration management profiles, custom metrics and deployment plans marked as scripts.",
+      "security": "Malware scans, quarantine and restore of files, and network discovery.",
+      "system": "Services and processes, reboot and shutdown, local users and groups, the hostname, files and certificates, deployment plans, FIPS mode, swap, the clock, and virtual machines and containers.",
+      "th_class": "Class",
+      "th_what": "What it can do on the host",
+      "title": "The Command Classes",
+      "updates": "Install, update and remove packages, release upgrades, package sources and their signing keys, agent updates and Ubuntu Pro. Package installation runs the package's own installation scripts as root."
+    },
+    "crumb": "What the Agent Can and Cannot Do",
+    "lead": "Every kind of command the agent accepts, what it runs as, which features are powerful on purpose, and the switches on the host that keep them off.",
+    "meta_description": "Every class of command the SysManage agent accepts, what it runs as, which features are deliberately powerful, the switches that keep them off, and what the agent never does.",
+    "never": {
+      "config": "<strong>Rewrite its own configuration.</strong> The only exceptions are the first start with no configuration file, when it writes one from what it discovered, and the first boot of a copy made by clone to a virtual machine. A test fails if any other code writes it.",
+      "half": "<strong>Half-apply a malformed request.</strong> Command sequences, file deployments, package source batches and service lists are refused whole when any entry is invalid.",
+      "listen": "<strong>Listen for connections.</strong> It opens no listening TCP port. It connects out to its server. It listens briefly for UDP only while it looks for a server on first start with no configuration file, and during a network discovery scan you start.",
+      "protected": "<strong>Let a command overwrite its trust.</strong> Deployments, plans, command sequences and restores are refused when they would write its configuration, its keys, its server pins or its database.",
+      "shell": "<strong>Build a shell command from a field it received</strong>, outside the script features above. Programs run with argument lists, and values that could be read as options are refused or placed after <code>--</code>.",
+      "title": "What the Agent Never Does",
+      "url": "<strong>Install a package from a URL</strong> the server names, or update itself from anywhere but the repository in its own configuration."
+    },
+    "next": {
+      "config": "<a href=\"../agent/configuration.html\">Agent Configuration</a>: the command policy, script execution and quarantine settings.",
+      "harden": "<a href=\"hardening.html\">Hardening Guide</a>: which switches to turn off, and how to check them.",
+      "verify": "<a href=\"verify.html\">Verify It Yourself</a>: read the installed sudoers file and see a refusal in the agent's log."
+    },
+    "powerful": {
+      "ca": "Certificate authority trust",
+      "ca_sw": "The command policy.",
+      "child": "Virtual machines, containers and WSL",
+      "child_sw": "The command policy. Guests are created with script execution off.",
+      "config": "Configuration management (Ansible, DSC, Puppet, Salt, Chef)",
+      "config_sw": "<code>config_management.enabled</code>, <strong>on</strong> by default so existing installs keep working. Turn it off on hosts that do not need it. The root helper runs a playbook only from inside a signed command.",
+      "intro": "Some features run code or content an administrator chose, as root or SYSTEM, because that is what they are for. Each is listed here with the switch on the host that controls it. These switches are read only from the host's own configuration file; no message from the server sets them.",
+      "metrics": "Custom metrics (Professional and above)",
+      "metrics_sw": "<code>script_execution.enabled</code>; none run under <code>require_approval</code>.",
+      "packages": "Package installation",
+      "packages_sw": "The command policy. Names are checked, and a URL or a file path given as a package name is refused.",
+      "plans": "Deployment plans and file deployment",
+      "plans_sw": "The root helper checks the server's signature on each step and file again, and each kind of step can be turned off in its rules. No plan may write the agent's own files.",
+      "repos": "Third-party package sources",
+      "repos_sw": "The command policy, and on unprivileged hosts the helper's list of directories it may write source files to. Sources that turn off signature checks are refused.",
+      "restore": "Restores, and restores onto another host or a new virtual machine",
+      "restore_sw": "The command policy. On the server, a restore of an unsigned snapshot must be acknowledged, and restores can need a second person (Enterprise). A restore never brings back the agent's own keys or configuration.",
+      "scripts": "Scripts, saved and scheduled scripts",
+      "scripts_sw": "<code>script_execution.enabled</code>, off by default. With <code>script_execution.security.require_approval: true</code> the host runs only scripts approved in SysManage.",
+      "sequences": "Command sequences",
+      "sequences_sw": "Their shell and wait steps need <code>script_execution.enabled</code>. A whole sequence is refused if any step is malformed.",
+      "shell": "Shell commands",
+      "shell_sw": "<code>script_execution.enabled</code>, off by default; refused outright under <code>require_approval</code>.",
+      "terminal": "A remote terminal is planned and not built. When it is, it will be off unless the host's own configuration turns it on.",
+      "th_class": "Class",
+      "th_feature": "Feature",
+      "th_switch": "What controls it on the host",
+      "title": "Powerful on Purpose"
+    },
+    "runs_as": {
+      "arch": "On Arch Linux the agent builds its new version itself from the AUR with <code>makepkg</code>, which checks the source files against the checksums in the PKGBUILD, and the root helper installs the result with <code>pacman -U</code>. There is no published package file for the server to vouch for, so this is the one agent upgrade without a SHA-256 signed by the server.",
+      "openbsd": "On OpenBSD the agent runs as root by default. If you run it as <code>_sysmanage</code> instead, its <code>doas.conf</code> lines grant the root helper with no arguments and a few exact commands, never a command with any arguments; the helper runs only the command forms the agent uses.",
+      "package_files": "A package file the agent downloads, such as a restate release for backups or a new version of the agent, is installed only by the root helper, and only when the server has signed the file's SHA-256, which the server reads from the publisher itself. The helper copies the file where only root can reach it, checks the copy and installs that copy.",
+      "root_how": "It already has them. The command signature, the host's command policy and the input checks are the gates.",
+      "root_platforms": "Alpine Linux, OpenBSD, macOS",
+      "services": "The agent's account can start, stop and restart ordinary services through the root helper. Code running as that account could therefore stop a service and take it offline. This is a known denial-of-service risk, accepted because it gives no administrator rights; rescue, emergency and other units that change how the host runs are refused.",
+      "th_account": "Account",
+      "th_platform": "Platform",
+      "th_root": "How it reaches administrator rights",
+      "title": "What the Agent Runs As",
+      "unpriv_how": "Through its sudoers file (<code>/etc/sudoers.d/sysmanage-agent</code> on Linux), which lists the exact commands it may run, and through the root helper <code>sysmanage-agent-helper</code>, which checks its own arguments and reads its rules from the root-owned <code>/etc/sysmanage-agent-helper.json</code>.",
+      "unpriv_platforms": "Debian and Ubuntu, Red Hat family, SUSE, Arch Linux, FreeBSD, NetBSD",
+      "windows": "Windows",
+      "windows_how": "It already has them, as on the root platforms."
+    },
+    "title": "What the Agent Can and Cannot Do"
+  },
+  "security_arch": {
+    "boundaries": {
+      "agent_link": "<strong>Server and agent.</strong> Everything an agent reports is treated as untrusted: every message may only touch its own host, its fields are checked and bounded before they are stored, and a flooding agent slows only its own connection. Everything the server sends must carry a valid signature for that host.",
+      "app": "<strong>The application and its stores.</strong> The application holds the database credentials and its own token for OpenBAO. That token is a least-privilege token, not OpenBAO's root token. Secrets that must stay in the database, such as the Ubuntu Pro key and the NVD API key, are encrypted there.",
+      "federation": "<strong>Controller and site.</strong> In a federation, each request between a controller and a site is signed and checked against the other side's certificate pinned at enrollment. A site's reports can touch only that site's own records.",
+      "host": "<strong>The agent account and root.</strong> On hosts where the agent runs unprivileged, its configuration file belongs to root, so nothing running as the agent can turn on script execution or widen the command policy. The sudoers file and the helper's rules are root's alone.",
+      "intro": "A trust boundary is a place where data crosses from something less trusted to something more trusted, so it is checked there. A SysManage installation has these:",
+      "network": "<strong>The network and nginx.</strong> nginx is the only process that listens on the network. The application and OpenBAO listen on the loopback interface. Asked to listen on every interface, the application listens on the loopback interface instead and says so, unless its configuration acknowledges the choice with <code>api.allow_public_bind</code>.",
+      "supply": "<strong>The vendor and your server.</strong> Licensed engines are native code loaded into the server, so each bundle must carry valid signatures from a key compiled into the server; anything else is not loaded. Agent and server packages come from signed repositories, and the agent never installs a package from a URL the server names.",
+      "tenants": "<strong>Tenant and tenant.</strong> With multi-tenancy on, every tenant has its own database, reached with credentials leased from OpenBAO, so there is no shared table to filter by mistake. See <a href=\"multi-tenancy.html\">Multi-Tenant Security</a>.",
+      "title": "Trust Boundaries"
+    },
+    "crumb": "Security Architecture",
+    "lead": "The path a change takes from a click in the web interface to a program running on a managed host, every check on the way, and what each check defends against.",
+    "meta_description": "The path from a click in SysManage to a change on a managed host, every check along the way, what each one defends against, and where the trust boundaries are.",
+    "next": {
+      "agent": "<a href=\"agent-capabilities.html\">What the Agent Can and Cannot Do</a>: the command classes, the deliberately powerful features and their switches.",
+      "harden": "<a href=\"hardening.html\">Hardening Guide</a>: a checklist from installation to production.",
+      "keys": "<a href=\"keys.html\">Trust and Keys</a>: every key, who holds it and what it opens.",
+      "threat": "<a href=\"threat-model.html\">Threat Model and Blast Radius</a>: each attacker, what stops it, and what a compromise of each component gives.",
+      "title": "Related Pages"
+    },
+    "path": {
+      "agent": "<strong>The agent's own checks.</strong> Before any handler runs, the agent checks the signature against the server's command keys, which it accepts only under the server identity it pinned: the command must be for this host, unexpired, and carry a nonce it has not seen before. An agent that does not hold the command keys yet, during an upgrade, runs unsigned commands with a warning unless its configuration sets <code>security.require_signed_commands: true</code>; once it holds them it never goes back. It then checks the host's own command policy, the classes of command this host accepts at all. The handler validates every field against a strict grammar (package names, service names, paths, addresses) and passes arguments as a list, never through a shell. Scripts and shell commands also need <code>script_execution.enabled</code> in the host's own configuration file, which is off by default. <em>Defends against:</em> forged, replayed and misdirected commands, and input crafted to smuggle in an option, a path or a second command.",
+      "alt": "The eight steps from a signed-in user to a change on a managed host: session, authorization, optional four-eyes approval and the signed queue on the server; delivery over TLS, the agent's checks, the privileged step and the audit trail on the host.",
+      "audit": "<strong>The result, and the audit trail on both sides.</strong> The agent reports the result. The server records every change made through its API in its audit log, and seals the log into a keyed hash chain that shows an edited, deleted or reordered entry. The agent logs every command's type and the names of its parameters (secrets are redacted), logs every refusal, and the root helper writes one line to the system log for every decision it makes. A command refused by the host's policy shows on the host's page in SysManage. <em>Defends against:</em> actions nobody can account for afterwards.",
+      "caption": "The server side (top) and the host side (bottom). The dashed box is optional; every other step applies to every command.",
+      "four_eyes": "<strong>A second person, for fleet-wide power (Enterprise).</strong> When four-eyes approval is on, an action aimed at more hosts than the tenant's threshold, or a run of single-host commands from one person that adds up to more than it within a time window, waits for a second person who holds the same role. Approval carries out exactly the stored request. It is off by default. <em>Defends against:</em> one stolen administrator account, or one mistake, reaching the whole fleet at once.",
+      "privilege": "<strong>The privileged step.</strong> On Debian, Ubuntu, Red Hat, SUSE and Arch Linux, FreeBSD and NetBSD, the agent runs as the unprivileged <code>sysmanage-agent</code> account. It reaches root only through its sudoers file and a small root-owned helper, <code>sysmanage-agent-helper</code>, which accepts only the shapes of command the agent builds and checks the server's signature again for deployment steps. The helper reads its rules from a root-owned file the agent cannot change. On Alpine Linux, OpenBSD and macOS the agent runs as root, and on Windows as SYSTEM: there the signature, the command policy and the input checks are the gates. See <a href=\"../agent/privileged-execution.html\">Privileged Execution</a>. <em>Defends against:</em> a bug or a takeover of the agent process turning into full control of the host.",
+      "queue": "<strong>The queue, and the signature.</strong> The server never talks to an agent from the code that handles a request. It writes the command into a message queue in its database, and signs it at that moment with both Ed25519 and ML-DSA-87. The signature covers the command and its parameters, the one host it is for, when it was issued, when it expires and a random nonce. A row written straight into the queue table carries no signature. <em>Defends against:</em> someone who can write to the database, relay messages or replay old ones, but does not hold the server's signing keys.",
+      "roles": "<strong>The API's authorization.</strong> Every route that can send a command to a host checks a role for that specific action (more than a hundred granular roles, in every edition) and looks the host up only in the caller's own tenant. A check in the build fails when a new route that sends commands checks no role, and generated tests prove that a user missing the route's role is refused and that a user of another tenant cannot name the host. <em>Defends against:</em> a signed-in user doing more than their job needs, and one tenant reaching another.",
+      "session": "<strong>The user's session.</strong> A person signs in with a password (stored as an Argon2 hash) and, where it is set up or required, a second factor; single sign-on users sign in through their identity provider. Each sign-in is a session the server can end: signing out ends it, and a password change, a change of second factor, or an account being locked, disabled or deleted ends every session of that account. An API key is stored only as a hash, and a key with the <code>read</code> scope can only read. <em>Defends against:</em> guessed and stolen passwords, and a token that outlives the person's right to use it.",
+      "title": "From a Click to a Change on a Host",
+      "transport": "<strong>Delivery.</strong> The agent opens the connection, outbound to port 443, and nothing connects in to it. TLS 1.2 or later protects it, with post-quantum hybrid key exchange where both ends support it. The agent pins its server's certificate authority and key, so a server or proxy presenting another key is refused even when a trusted authority issued its certificate. The agent presents a client certificate of its own, which a new installation requires from its first start. Inside TLS the agent and server run a post-quantum channel of their own. See <a href=\"mtls.html\">Agent Certificates and TLS</a> and <a href=\"pq-channel.html\">The Post-Quantum Agent Channel</a>. <em>Defends against:</em> eavesdropping, a man in the middle, and a forged or wrongly issued certificate."
+    },
+    "title": "Security Architecture",
+    "why": {
+      "p1": "The agent runs on every managed host with the power to install software, change configuration and restart services. That is the product, and it is also the most dangerous property a systems management tool has. The design goal is that only the right person, through the right server, can make an agent do only what that host allows, and that the compromise of any one piece is contained instead of spreading to the whole fleet.",
+      "p2": "This page follows one action end to end. The <a href=\"threat-model.html\">threat model</a> then takes each attacker in turn and says what these checks stop and what they do not.",
+      "title": "Why This Matters"
+    }
+  },
+  "security_faq": {
+    "a": {
+      "airgap": "Yes. Packages, updates and engines reach an air-gapped server on media, and are checked there the same way. See <a href=\"../administration/airgap-deployment.html\">Air-Gapped Deployment</a>.",
+      "audit": "Every change made through the API is in the audit log, sealed into a keyed hash chain that shows edited, deleted and reordered entries, and the agents and the root helper keep their own logs on each host. See <a href=\"verify.html\">Verify It Yourself</a>.",
+      "breach_server": "The server holds the keys that sign commands, so whoever controls it can command every connected host within what each host allows. That is true of every product of this kind; what matters is how it is bounded and how you recover. See <a href=\"threat-model.html#blast-server\">the blast radius of the server</a> and <a href=\"incident-response.html\">If Something Is Compromised</a>.",
+      "breach_vendor": "You run the server; we hold none of its keys and have no access to it. A server without a license key never contacts us. A licensed server contacts our license service to check its license and download engines, and it loads only engines whose signatures check out against keys built into it, so control of the license service alone does not get code into your server. Control of our build and signing chain would: that is the risk to weigh, and the reason an air-gapped installation takes engines and packages from media you inspect.",
+      "forge": "Not without the server's signing keys. Every command is signed for one host, with an expiry and a nonce, and agents refuse anything unsigned, misdirected, expired or replayed. The connection itself is protected by TLS, a pinned server identity, client certificates and a post-quantum channel. See <a href=\"architecture.html\">Security Architecture</a>.",
+      "phone_home": "The agent talks only to your server, and to what the host itself is set up to use: its package repositories, its backup storage, and services you turn on for it, such as Ubuntu Pro. The server connects out only for the services you use, such as the license service when it has a license key and the vulnerability feeds you enable.",
+      "port": "No. It connects out to your server on port 443 and keeps that connection open. Nothing on the network can connect to it.",
+      "root": "It can do what each host allows, and each host decides that in its own configuration file, which the server cannot change. Scripts and shell commands are off unless a host turns them on. A host can also limit the classes of command it accepts; with the default, which accepts everything your edition offers, installing a package or restoring files is a way to run code as root even with scripts off. A host set to accept inventory commands only gives the server nothing but its inventory. See <a href=\"agent-capabilities.html\">What the Agent Can and Cannot Do</a>.",
+      "stolen_admin": "A second factor at sign-in, sessions that end when the password changes, and in the Enterprise edition four-eyes approval, which makes actions on more hosts than your threshold, and runs of commands that add up to more, wait for a second person. See <a href=\"hardening.html\">Hardening Guide</a>.",
+      "tenants": "Each tenant has its own database, and the build runs tests that try every route that sends commands against another tenant's hosts. See <a href=\"multi-tenancy.html\">Multi-Tenant Security</a>."
+    },
+    "crumb": "Security FAQ",
+    "lead": "The questions security teams ask about a systems management product, answered briefly, with links to the details.",
+    "meta_description": "Short, direct answers to the questions security teams ask about a systems management product, with links to the details, and how SysManage handles vulnerability reports and ships security fixes.",
+    "process": {
+      "advisory": "<strong>Advisories:</strong> a fix is released with a security advisory, and details are published once the fix is available. There is no paid bug bounty.",
+      "gates": "<strong>Checks on every change:</strong> static analysis and dependency scanners, rules written for this code base's own dangers (a command built from a field the server received, a route without a role check, a new sudo command), property-based tests that feed malformed input to every validator, tests for the most dangerous classes of weakness, and checks of the agent's sudoers files against known escalations. A fix for a security problem comes with a test that fails if the problem comes back. See <a href=\"scanning.html\">Security Scanning</a>.",
+      "lifecycle": "<strong>The whole process</strong> is described in the whitepaper <a href=\"/whitepapers/secure-development-lifecycle.html\">Secure Development Lifecycle and Vulnerability Disclosure</a>.",
+      "report": "<strong>Reporting:</strong> use GitHub's private vulnerability reporting for the sysmanage repository, or email security@sysmanage.org. We acknowledge a report within 48 hours and give an initial assessment within 7 days. See <a href=\"reporting.html\">Reporting a Vulnerability</a>.",
+      "title": "Disclosure and How Fixes Ship",
+      "versions": "<strong>Supported versions:</strong> security fixes go into the current release line, as a new build of it. Upgrade to the newest build to get a fix. The same policy covers the agent."
+    },
+    "q": {
+      "airgap": "Can it be air-gapped?",
+      "audit": "Can we prove who did what?",
+      "breach_server": "What if our SysManage server is breached?",
+      "breach_vendor": "What if you, the vendor, are breached?",
+      "forge": "Can someone who gets into our network or our database send commands to hosts?",
+      "phone_home": "Does the agent or the server talk to anyone else?",
+      "port": "Does the agent listen on a port?",
+      "root": "Can your server run anything as root on my hosts?",
+      "stolen_admin": "What stops one stolen administrator account from wiping the fleet?",
+      "tenants": "Can one tenant reach another's hosts or data?"
+    },
+    "title": "Security FAQ for Evaluators"
+  },
+  "security_harden": {
+    "crumb": "Hardening Guide",
+    "defaults": "<strong>What is already on.</strong> A new installation generates its own secrets, requires agent certificates from its first start, signs every command, keeps the application on the loopback interface behind nginx, and ships every agent with script execution off. The items below close what the defaults leave open, and undo nothing.",
+    "hosts": {
+      "config_mgmt": "<strong>Turn configuration management off where it is not used:</strong> <code>config_management.enabled: false</code>. It is on by default so that existing installations keep working, and a configuration profile runs code as root. <em>Check:</em> <code>grep -A1 '^config_management' /etc/sysmanage-agent.yaml</code>.",
+      "files": "<strong>Check the agent's own files.</strong> <em>Check:</em> <code>ls -ld /etc/sysmanage-agent.yaml /etc/sysmanage-agent /var/lib/sysmanage-agent</code> shows the configuration owned by root and readable by the <code>sysmanage-agent</code> group only (<code>0640</code>), and the two directories closed to other users. On Windows, only SYSTEM and Administrators may open <code>C:\\ProgramData\\SysManage</code>.",
+      "helper": "<strong>Trim the root helper's rules</strong> on hosts where the agent runs unprivileged. Each section of <code>/etc/sysmanage-agent-helper.json</code> can be set to <code>false</code> (for example <code>plan_steps</code> on a host that never receives deployment plans); a feature that needs a section you turn off stops working on that host. <em>Check:</em> <code>ls -l /etc/sysmanage-agent-helper.json</code> shows it owned and writable by root alone, which the helper requires before it reads the file at all.",
+      "policy": "<strong>Narrow the command policy.</strong> A host managed elsewhere, or one you only want to watch, needs <code>command_policy: {allow: [inventory]}</code>. Others need only the classes you use; see <a href=\"agent-capabilities.html\">What the Agent Can and Cannot Do</a>. <em>Check:</em> the host's page shows the refused actions as turned off in the host's agent configuration file, and a refused command appears in its list of refused commands.",
+      "scripts": "<strong>Leave script execution off</strong> (<code>script_execution.enabled: false</code>, the default) wherever scripts are not needed. Where they are, add <code>script_execution.security.require_approval: true</code> so only approved scripts run. Command sequences are never held for script approval: they carry no approval and are built by SysManage features, not typed by a person, and their shell steps already need script execution turned on. <em>Check:</em> <code>grep -A3 '^script_execution' /etc/sysmanage-agent.yaml</code>.",
+      "title": "What Each Host Accepts"
+    },
+    "lead": "A checklist from installation to production. Each item says what to do and how to check that it is in effect.",
+    "meta_description": "A checklist for taking a SysManage installation from first install to production: TLS and pinning, second factors, least-privilege roles, narrowing what each host accepts, network placement, OpenBAO, backups and logs, each with how to check it.",
+    "next": {
+      "best": "<a href=\"best-practices.html\">Security Best Practices</a>: more guidance on secrets, accounts and hosts.",
+      "production": "<a href=\"../deployment/production-checklist.html\">Production Readiness Checklist</a>: the rest of a production deployment.",
+      "verify": "<a href=\"verify.html\">Verify It Yourself</a>: how an auditor checks these claims on a running system."
+    },
+    "people": {
+      "api": "<strong>Scope API keys.</strong> Use the <code>read</code> scope for anything that only reads, keep each key's expiry short (a year is the longest allowed), and revoke keys nobody uses. <em>Check:</em> the list of API keys on each user's profile.",
+      "four_eyes": "<strong>Turn on four-eyes approval (Enterprise)</strong> and set the number of hosts above which a second person must approve. <em>Check:</em> as a test, aim an action at more hosts than the threshold and see it wait on the <strong>Requests awaiting approval</strong> card.",
+      "mfa": "<strong>Require a second factor</strong> for every account that can change hosts, and above all for administrators. Users who sign in through single sign-on rely on their identity provider's own second factor, so require it there. <em>Check:</em> sign in as each such account and confirm the second factor is asked for; see <a href=\"authentication.html\">Authentication</a>.",
+      "recovery": "<strong>Protect the recovery administrator.</strong> It signs in without a second factor by design, from <code>/etc/sysmanage.yaml</code>. Keep its password long and unique, and keep that file readable only by root and the server. <em>Check:</em> <code>ls -l /etc/sysmanage.yaml</code> shows <code>root</code> as owner and no access for other users.",
+      "roles": "<strong>Give each person only the roles their job needs.</strong> Keep the roles that change who can do what (Edit User Security Roles), server-wide settings (Manage Server Settings) and tenants (Manage Tenants) to very few people. <em>Check:</em> review each user's roles in <strong>Users</strong>; see <a href=\"rbac.html\">Role-Based Access Control</a>.",
+      "title": "People and Accounts"
+    },
+    "server": {
+      "backup": "<strong>Back up the server, and test the restore.</strong> The certificates directory, the configuration, OpenBAO's files and the database together are the keys to your fleet: keep the backup somewhere the server cannot overwrite. See <a href=\"../administration/backup.html\">Backing Up and Recovering the Server</a>. <em>Check:</em> rebuild a test server from the backup and see the agents reconnect.",
+      "bao": "<strong>Keep OpenBAO's root token off the server's path.</strong> The server uses a least-privilege token of its own. Copy <code>/var/lib/openbao/init.json</code> to escrow away from the server, and consider unsealing OpenBAO from another key service so the unseal key does not sit beside it. <em>Check:</em> the token in <code>/etc/sysmanage/openbao-token</code> is not the root token in <code>init.json</code>.",
+      "keys": "<strong>Give stored secrets their own keys.</strong> On a new installation, before anyone signs in, set <code>security.mfa_encryption_key</code> and <code>security.at_rest_encryption_key</code> in <code>/etc/sysmanage.yaml</code>, so that replacing the session-signing secret later does not make them unreadable. See <a href=\"keys.html\">Trust and Keys</a>.",
+      "logs": "<strong>Send logs somewhere the server cannot rewrite.</strong> Forward the server's log, each agent's log and the system log of managed hosts (where the root helper writes a line for each decision) to a log collector of your own. The server logs the head of the audit chain on every sealing pass, so a copy elsewhere shows if the newest audit entries are later removed. <em>Check:</em> as a user with View Audit Log, call <code>GET /api/v1/audit-log/chain/verify</code> and compare the head it reports with your forwarded log.",
+      "network": "<strong>Keep nginx the only listener.</strong> Do not set <code>api.allow_public_bind</code>. Place the server where agents can reach port 443 and administrators can reach the web interface, and nowhere else; agents need no inbound port. <em>Check:</em> <code>ss -tlnp</code> on the server lists only nginx on public addresses, and on a managed host lists no port for the agent.",
+      "title": "The Server",
+      "update": "<strong>Keep the server and agents current.</strong> Security fixes ship in new releases; see <a href=\"faq.html#process\">how security fixes ship</a>. Upgrade the server before its agents.",
+      "otlp": "<strong>Send metrics over TLS.</strong> Collectors that SysManage deploys send metrics to the OTLP receiver (port 4317) in plaintext by default, so that receivers which do not accept TLS keep working. Once your receiver accepts TLS, turn on <strong>Send metrics over TLS</strong> on the <strong>Grafana Integration</strong> card, paste the receiver's CA certificate into <strong>Receiver CA certificate (PEM, optional)</strong> when a private CA signed its certificate, and deploy OpenTelemetry again on each host. See <a href=\"verified-connections.html#otlp-tls\">Verified Connections</a>. <em>Check:</em> on a host, the collector's configuration (for example <code>/etc/otelcol-contrib/config.yaml</code>) shows <code>insecure: false</code> under <code>tls</code> (<code>insecure = false</code> in Alloy's <code>config.alloy</code>), and the receiver still shows the host's metrics."
+    },
+    "title": "Hardening Guide",
+    "transport": {
+      "enroll": "<strong>Enroll agents with an enrollment token made by a current release of the server.</strong> It carries the fingerprint of the server's identity, so even the agent's first connection is checked instead of trusted. <em>Check:</em> the token ends in <code>.pq1.</code> followed by 64 hexadecimal characters.",
+      "mtls": "<strong>Enforce agent certificates.</strong> A server upgraded from an earlier release keeps its old mode; follow <a href=\"mtls.html\">Agent Certificates and TLS</a> to reach Enforced without cutting off a host. <em>Check:</em> the <strong>Agent certificates (mutual TLS)</strong> card in Settings shows Enforced and counts every approved host as presenting a valid certificate.",
+      "pin": "<strong>Leave pinning on.</strong> Set <code>server.tls_inspection: true</code> on an agent only where a proxy re-signs all traffic, and never turn certificate verification off. <em>Check:</em> <code>grep -E 'tls_inspection|verify_ssl' /etc/sysmanage-agent.yaml</code> shows neither set to weaken checks.",
+      "pq": "<strong>Require the post-quantum channel</strong> once every agent supports it; see <a href=\"pq-channel.html\">The Post-Quantum Agent Channel</a>. <em>Check:</em> the Settings card's count of hosts on the channel matches your fleet.",
+      "signed": "<strong>Refuse unsigned commands from the start.</strong> Set <code>security.require_signed_commands: true</code> in each agent's configuration once its server signs commands. An agent that already holds the command keys refuses unsigned commands anyway; this setting closes the window before it does. <em>Check:</em> on a test server, insert a command for a host straight into the message queue table, and see the agent refuse it in its log.",
+      "title": "Connections"
+    }
+  },
+  "security_ir": {
+    "crumb": "If Something Is Compromised",
+    "first": "<strong>Before you change anything,</strong> copy what you will need to find out what happened: the server's database and logs, and the logs you forward from the server and the hosts. Rotating keys and rebuilding machines destroys evidence.",
+    "host": {
+      "rebuild": "<strong>Rebuild it</strong> and enroll it again as a new host.",
+      "remove": "<strong>Remove it.</strong> Delete the host in SysManage: its token and certificate stop working at once. Revoking its certificate alone also cuts it off while mutual TLS is enforced.",
+      "sent": "<strong>Review what it could have sent.</strong> A host can report only about itself, so treat its recent inventory and results as untrusted. Rotate anything deployed to it: SSH keys, certificates and secrets.",
+      "storage": "<strong>If it stored backups for other hosts,</strong> treat the unencrypted ones as read, check every repository on it, and rely on the off-site copy for anything it may have changed. If it ran virtual machines, check its guests.",
+      "title": "A Compromised Managed Host"
+    },
+    "keys": {
+      "backup": "<strong>Backup secret key, leaked:</strong> rotate the backup policy's key; new backups use the new key, and the backups written under the old one stay readable to whoever holds it. Lost with no exported copy: the backups written under it cannot be restored.",
+      "ca": "<strong>Certificate authority or identity key, lost:</strong> restore them from the server's backup. Without a backup, reset the pins on every agent as described above.",
+      "command": "<strong>Command-signing keys:</strong> on the server, run <code>python -m backend.security.command_keys --replace</code> with the server's Python from its installation directory. A new key signs at once, the old one is withdrawn, and agents fetch the new one the first time they see it. If the identity key may have gone with it, treat it as a compromised server.",
+      "jwt": "<strong>Session-signing secret, leaked:</strong> replace <code>security.jwt_secret</code> and restart the server; every session ends. See <a href=\"keys.html\">Trust and Keys</a> for what else it keys.",
+      "title": "A Lost or Stolen Key",
+      "vendor": "<strong>A vendor key</strong> (engine signing, package repository): the vendor ships a server release with new keys and publishes the new repository key, and says so in the release notes. Report a suspected vendor compromise as described in <a href=\"reporting.html\">Reporting a Vulnerability</a>."
+    },
+    "lead": "What to revoke, what to rotate and what to check, for each thing that can be lost or stolen. Read it before you need it, and follow your own incident process alongside it.",
+    "meta_description": "What to do when a SysManage server, a managed host, an enrollment token, an API key or a signing key is compromised or lost: what to revoke, what to rotate, and what to check.",
+    "next": {
+      "backup": "<a href=\"../administration/backup.html\">Backing Up and Recovering the Server</a>: rebuilding a server from its backup.",
+      "certs": "<a href=\"../runbooks/rotate-certificates.html\">Renew the Server Certificate</a>: replacing the certificate nginx serves.",
+      "threat": "<a href=\"threat-model.html\">Threat Model and Blast Radius</a>: what each compromise gives an attacker."
+    },
+    "server": {
+      "assume": "Assume the attacker has everything the server held: the command-signing keys, the identity key and certificate authority, the session-signing secret, OpenBAO and every secret in it, the database credentials, and the hosts' tokens, which the server stores as they are.",
+      "check": "<strong>Find out what it did.</strong> Each agent's log lists every command it received and every command it refused, and the root helper's lines in each host's system log list what it ran as root, so the copies you forwarded show what reached each host even if the server's own records were changed. Each host's command policy and switches bound what it could have accepted; hosts that accept everything should be checked as if anything was run on them.",
+      "hosts": "<strong>Move each host to the new server.</strong> With the old server unreachable, reset the agent's pins and certificate (<code>sudo .venv/bin/python -m src.security.pin_reset --certificate</code> from <code>/opt/sysmanage-agent</code>), point it at the new server if its address changed, restart it, and approve it on the new server (or enroll it with an enrollment token or registration key from the new server). An agent with its pins reset trusts the first server it reaches, which is why the old one must be gone first.",
+      "isolate": "<strong>Cut it off.</strong> Stop the SysManage service or take the machine off the network. Agents keep trying to reconnect and run nothing while the server is gone.",
+      "people": "<strong>Reset people's credentials.</strong> Every user sets a new password and a new second factor, because the second-factor secrets were stored on the server, and every API key is replaced. Single sign-on users are covered by your identity provider.",
+      "rebuild": "<strong>Build a clean server</strong> on a new machine, with new secrets: a fresh installation, not a restore of the compromised one. Restore data only from a backup you know predates the compromise, and even then do not reuse its certificates directory, configuration secrets or OpenBAO.",
+      "secrets": "<strong>Rotate every secret the server held</strong>: the SSH keys, certificates and credentials stored in OpenBAO and deployed to hosts, database passwords, third-party keys such as the Ubuntu Pro and NVD keys, and federation tokens. Backups encrypted under keys the server held must be treated as readable: rotate the backup keys and take new backups.",
+      "title": "A Compromised Server"
+    },
+    "title": "If Something Is Compromised",
+    "tokens": {
+      "api": "<strong>API key:</strong> revoke it on its owner's profile, then check the audit log for that user's changes since the key may have leaked.",
+      "enroll": "<strong>Enrollment token or registration key:</strong> revoke it. Reject any pending host you do not recognize. A registration key that approved hosts automatically may have admitted machines you do not own: check the hosts that registered since the leak and delete any you do not recognize. A leaked token cannot take over an existing host.",
+      "session": "<strong>A stolen session:</strong> change the account's password, which ends every session of that account, or lock the account. Then check its entries in the audit log.",
+      "title": "A Leaked Enrollment Token, Registration Key or API Key"
+    }
+  },
+  "security_keys": {
+    "agentpq": {
+      "lost": "Lost: an administrator clears the recorded key on the server with <code>python -m backend.security.agent_pq_auth --forget HOST_ID</code>, and the host records its new key when it next connects. Stolen together with the token: re-enroll the host and clear its key the same way.",
+      "name": "Host identity key (ML-DSA-87)",
+      "opens": "The host's side of the post-quantum channel, and its proof of identity each time it asks the server for a connection."
+    },
+    "backup": {
+      "p1": "An encrypted backup policy has its own key pair (RSA-3072). Hosts and storage hosts receive only the public key, so they can write backups they cannot read. The secret key is kept in OpenBAO, under the tenant's own path. For a restore the agent fetches it once, over the encrypted connection, keeps it in a file only root can read and removes it when the restore ends. Keys are replaced with a new pair every 365 days by default, and older keys are kept while any backup still needs them.",
+      "p2": "An administrator holding both backup roles can export the secret keys, sealed to a key of their own, for safekeeping outside SysManage. Do that, and keep the export with OpenBAO's escrowed files: a backup whose secret key is lost cannot be restored by anyone. On a multi-tenant server the operator can reach every tenant's backup keys; keys held only by the tenant are planned.",
+      "title": "Backup Keys (Professional and Above)"
+    },
+    "bao": {
+      "lost": "On a single machine the unseal key sits beside OpenBAO, so root on the server opens it. To keep it elsewhere, configure OpenBAO to unseal from another key service. Escrow a copy of <code>init.json</code> away from the server: without it, the secrets cannot be recovered.",
+      "name": "OpenBAO tokens and unseal key",
+      "opens": "The server's token reads and writes the server's own secrets, tenant database credentials and backup keys, and nothing else. The root token opens everything in OpenBAO.",
+      "where": "The root token and the unseal key are in <code>/var/lib/openbao/init.json</code>, readable by root alone. The server uses a separate least-privilege token, in <code>/etc/sysmanage/openbao-token</code>."
+    },
+    "ca": {
+      "lost": "Lost: agents refuse a server rebuilt with a new authority until their pins are reset (<a href=\"mtls.html\">Agent Certificates and TLS</a>). Stolen: an attacker who can also intercept traffic could present a TLS key the agents accept. Commands would still need the command keys, and the post-quantum channel still needs the identity key.",
+      "name": "The server's certificate authority",
+      "opens": "Every agent's client certificate, and the statement that tells agents which TLS keys their server uses. Agents pin it.",
+      "where": "<code>ca.key</code> and <code>ca.crt</code> in the certificates directory."
+    },
+    "client": {
+      "lost": "Revoke the host's certificate in SysManage; the server accepts only the serial number it last issued. Re-enrolling also clears it.",
+      "name": "Client certificate key (EC P-256)",
+      "opens": "Mutual TLS for this host. Generated on the host; it never leaves it."
+    },
+    "cmd": {
+      "lost": "Run <code>python -m backend.security.command_keys --replace</code> with the server's Python: the old key is withdrawn and a new one signs at once. For a planned change, <code>--rotate</code> announces the new key a day before it is used. See <a href=\"post-quantum.html\">Planning the Move to Post-Quantum Cryptography</a>.",
+      "name": "Command-signing keys (Ed25519 and ML-DSA-87)",
+      "opens": "Every command to every host that holds them. Each signature names one host.",
+      "where": "<code>server-command-keys.json</code> in the certificates directory, readable by the server alone. One set per installation."
+    },
+    "crumb": "Trust and Keys",
+    "db": {
+      "lost": "Change the password in PostgreSQL and in the configuration. Rows written into the queue are not signed, so agents holding the command keys refuse them; an edited audit entry shows when the chain is verified.",
+      "name": "Database credentials",
+      "opens": "Every record the server keeps, including the audit log and the message queue.",
+      "where": "<code>/etc/sysmanage.yaml</code>. With multi-tenancy, each tenant's database credentials are short-lived leases from OpenBAO."
+    },
+    "host": {
+      "intro": "The agent keeps its keys in <code>/etc/sysmanage-agent</code> (<code>C:\\ProgramData\\SysManage</code> on Windows), readable only by the agent's account, and its token in its own database.",
+      "title": "On Each Managed Host"
+    },
+    "identity": {
+      "lost": "Treat it like the command keys: whoever holds it can announce command keys of their own. A new identity key must be pinned again on every agent; see <a href=\"pq-channel.html\">The Post-Quantum Agent Channel</a>.",
+      "name": "Server identity key (ML-DSA-87)",
+      "opens": "The post-quantum agent channel, and the signed document that tells agents which command keys to trust. Agents pin it.",
+      "where": "<code>server-identity-mldsa.key</code> in the certificates directory."
+    },
+    "jwt": {
+      "lost": "Stolen: whoever holds it can sign in as anyone. Replace it, which ends every session. Audit entries sealed under the old secret still verify, because the server keeps the derived chain keys, never the secret, in <code>audit-chain-keys.json</code> in its state directory. Unless the two separate keys were set before those values were stored, replacing it also makes stored second factors and encrypted settings unreadable: users then set up their second factor again, and those settings are entered again. On a new installation, set both keys before anyone signs in.",
+      "name": "Session-signing secret",
+      "opens": "Signs every sign-in token and keys the audit log's hash chain. Unless their own keys are set, it also keys the encryption of stored second-factor secrets (<code>security.mfa_encryption_key</code>) and of other secrets kept in the database (<code>security.at_rest_encryption_key</code>).",
+      "where": "<code>security.jwt_secret</code> in <code>/etc/sysmanage.yaml</code> (owned by root, readable by the server's group) or in OpenBAO. Generated at installation; the server refuses to start with a published example value."
+    },
+    "auditkeys": {
+      "name": "Audit chain keyring",
+      "where": "<code>audit-chain-keys.json</code> in the server's state directory: <code>/var/lib/sysmanage</code> on Linux, macOS, FreeBSD and NetBSD, <code>/var/db/sysmanage</code> on OpenBSD, <code>C:\\ProgramData\\SysManage</code> on Windows. Set <code>security.audit_chain_keyring</code> in <code>/etc/sysmanage.yaml</code> to keep it elsewhere. Mode <code>0600</code>, owned by the server's account.",
+      "opens": "Verifying old audit entries, nothing more. It holds the chain key derived from each session-signing secret the server has sealed with, never a secret itself. After the secret is replaced, the retired keys only verify entries sealed before the change; new entries are always sealed with the key of the current secret.",
+      "lost": "Back it up with the server's other state (see <a href=\"../administration/backup.html\">Backing Up and Recovering the Server</a>). Lost: entries sealed before the last change of the session-signing secret report an unknown key when the chain is verified; later entries are unaffected. Stolen: it cannot sign anyone in, but whoever can write both it and the database could forge seals on old entries, so protect it like the certificates directory."
+    },
+    "lead": "Every key and credential that SysManage relies on: where it lives, who holds it, what it opens, and what happens if it is lost or stolen.",
+    "meta_description": "Every key and credential in a SysManage installation: where it lives, who holds it, what it opens, how it rotates, and what to do if it is lost or stolen.",
+    "next": {
+      "ir": "<a href=\"incident-response.html\">If Something Is Compromised</a>: what to rotate, in what order.",
+      "mtls": "<a href=\"mtls.html\">Agent Certificates and TLS</a>: certificates, pinning and mutual TLS.",
+      "secrets": "<a href=\"secrets-management.html\">Secrets Management with OpenBAO</a>: the secrets you store and deploy."
+    },
+    "people": {
+      "api": "<strong>API keys</strong> are stored as hashes, carry a scope (<code>read</code> can only read) and an expiry no more than a year away. For an account with a second factor, only a session that has passed it can create one.",
+      "enroll": "<strong>Enrollment tokens and registration keys</strong> let a new machine register. Enrollment tokens belong to one tenant, are stored only as a hash, and expire after 30 days unless whoever makes one chooses another lifetime, or none. A host registered with either is pending until approved, unless the registration key was made to approve automatically. Revoke one that may have leaked; the hosts it admitted stay.",
+      "links": "<strong>Password-reset and invitation links</strong> carry a 256-bit token, stored as a hash, in the part of the address that browsers do not send to servers or proxies.",
+      "title": "Credentials People Hold"
+    },
+    "pins": {
+      "lost": "After a deliberate change of server, reset them with the agent's <code>pin_reset</code> tool.",
+      "name": "Pins and command keys",
+      "opens": "Public keys, not secrets: the server identity the agent trusts (<code>server_pins.json</code>, <code>server_pq_channel.json</code>) and the command keys it accepts (<code>server_command_keys.json</code>). What matters is that nobody can change them, so no command, deployment or restore may write them."
+    },
+    "server": {
+      "intro": "The certificates directory is <code>/etc/sysmanage/certs</code> on Linux, macOS and the BSDs and <code>C:\\ProgramData\\SysManage\\certs</code> on Windows. Include it, <code>/etc/sysmanage.yaml</code> and OpenBAO's files in the server's backup (see <a href=\"../administration/backup.html\">Backing Up and Recovering the Server</a>), and keep that backup as safe as the server itself.",
+      "title": "On the Server"
+    },
+    "th_key": "Key",
+    "th_lost": "If it is lost or stolen",
+    "th_opens": "What it opens",
+    "th_where": "Where it lives",
+    "title": "Trust and Keys",
+    "token": {
+      "lost": "Re-enroll the host from its page in SysManage. The server gives a one-time code; the agent that registers with it gets a new token, and the old one stops working at once.",
+      "name": "Host token",
+      "opens": "Speaking to the server as this host, and only this host. Once the server has recorded the host's identity key, the token alone is not enough. See <a href=\"agent-identity.html\">Agent Identity</a>."
+    },
+    "vendor": {
+      "engine": "<strong>The engine signing key</strong> (Ed25519, with ML-DSA-87 alongside) signs every licensed engine and plugin bundle when it is built. Its public keys are compiled into the server, so a key beside the modules can never vouch for them; changing it ships as a server release. Where it is kept, so that one compromised build machine is not enough to publish a signed engine, is still being decided.",
+      "license": "<strong>The license key</strong> signs license files. The server fetches the matching public key from the license service the first time it needs it and keeps a copy. A license decides which engines and features a server may use; it cannot make a server load an engine that is not signed.",
+      "packages": "<strong>The package repository key</strong> signs the SysManage package repositories. Its public key is published with the installation instructions, and your package manager checks every package against it.",
+      "title": "Keys the Vendor Holds"
+    }
+  },
+  "security_threat": {
+    "attackers": {
+      "title": "Attackers"
+    },
+    "blast": {
+      "account": {
+        "p1": "Where the agent runs as <code>sysmanage-agent</code>, that account holds the host's credentials, so it can speak to the server as the host. It can run what the sudoers file and the root helper allow: package operations from the repositories the host already uses, starting and stopping ordinary services (stopping a service is a denial of service SysManage accepts, since the agent needs it), and the commands its features use. Some sudoers rules still accept any arguments, such as mounting file systems, which the licensed engines' scripts use; until they are narrowed, treat the agent's account as able to become root. It cannot change its own configuration, the command policy, the sudoers file or the helper's rules, all of which belong to root, and it cannot forge the server's signature on a deployment step.",
+        "p2": "Where the agent runs as root (Alpine Linux, OpenBSD, macOS) or SYSTEM (Windows), its account is the host.",
+        "title": "The agent's account on a host"
+      },
+      "build": {
+        "p": "Whoever can sign and publish can ship code to every installation that updates: a package signed with the repository key, or an engine signed with the engine key. This is the highest-value target in the system. Where the engine signing key lives, so that a single compromised build machine is not enough, is still being decided.",
+        "title": "The build and publish chain"
+      },
+      "host": {
+        "p": "That host, and its identity toward the server. Not other hosts, not their commands, not other tenants. If it is a storage host, the backups stored on it (readable only when they are not encrypted). If it runs virtual machines, the guests on it.",
+        "title": "One managed host"
+      },
+      "intro": "What an attacker who fully controls each component gets, and what still bounds it.",
+      "license": {
+        "p": "The license server checks licenses and hands out engine downloads. Whoever controls it can withhold engines and licenses, read customers' license records and, because servers take their license verification key from it, issue licenses that unlock features. It cannot make a SysManage server load an engine that the signing key did not sign, because bundles are signed when they are built and every server checks them against keys compiled into it. A server without a license key never contacts it, and an air-gapped server takes engines from media.",
+        "title": "The license server"
+      },
+      "operator": {
+        "p": "Everything its roles allow, in the tenants it belongs to, recorded in the audit log under its name. An administrator account can do through the API what the server can do to hosts, within the same host-side limits. With four-eyes approval on (Enterprise), actions on more hosts than the threshold, and runs of commands that add up to more, wait for a second person. Require a second factor for every account that can change hosts.",
+        "title": "An operator account"
+      },
+      "server": {
+        "files": "<strong>Protected files.</strong> No command, deployment or restore may write the agent's configuration, keys, pins or database, so the server cannot widen a host's policy, move the host to another server or turn the signature check off.",
+        "helper": "<strong>The root helper's rules</strong>, in a root-owned file on hosts where the agent runs unprivileged, where each kind of privileged deployment can be turned off.",
+        "p1": "The server holds the command-signing keys, its certificate authority, the database and its OpenBAO token. Whoever controls the server host can sign any command for any connected host, read everything hosts have reported and every secret the server can reach, and approve their own requests. This is stated plainly because it is true of every systems management product: the tool that can fix every host can damage every host.",
+        "p2": "What still bounds it is on each host, out of the server's reach:",
+        "p3": "Keep the server's logs and the agents' logs somewhere the server cannot rewrite, so that what a compromised server did can be reconstructed. See <a href=\"incident-response.html\">If Something Is Compromised</a>.",
+        "policy": "<strong>The command policy.</strong> A host whose policy accepts only <code>inventory</code> gives a compromised server nothing but its inventory. The default, <code>all</code>, accepts everything the edition offers, and that includes ways to run code as root even with scripts off: installing a package runs its installation scripts, and restores and deployments write files as root.",
+        "scripts": "<strong>Script execution</strong> (<code>script_execution.enabled</code>, off by default) and <strong>configuration management</strong> (<code>config_management.enabled</code>, on by default).",
+        "title": "The SysManage server"
+      },
+      "site": {
+        "p": "Its own hosts, as a server, and its own records at the controller. Not other sites, and not the controller's own hosts. A compromised controller reaches every site that obeys it.",
+        "title": "A federated site"
+      },
+      "tenant_admin": {
+        "p": "Its own tenant: its hosts, its data and its users. Not other tenants' databases or hosts. Server-wide settings and the tenant list need roles of their own (Manage Server Settings and Manage Tenants): keep those for the people who run the server, not for a tenant's administrators.",
+        "title": "A tenant administrator"
+      },
+      "title": "Blast Radius, Component by Component"
+    },
+    "crumb": "Threat Model and Blast Radius",
+    "federation": {
+      "controller": "<strong>A controller</strong> can send policies and commands to its sites, and the sites carry them out on their hosts, within each host's own command policy and switches. A compromised controller is therefore close to a compromised server for every site that obeys it.",
+      "remains": "<strong>What remains possible:</strong> content that a site downloads from the controller for content lifecycle management is covered by the signed command that announces it, but the bytes themselves carry no hash yet.",
+      "site": "<strong>A site</strong> can report only for itself: results of commands sent to other sites, host records of other sites and their secret leases are refused, and what it sends is bounded. Every request between sites and their controller is signed over its method, path, body, time and a nonce, and checked against the certificate pinned when the site enrolled.",
+      "title": "A compromised federation site or controller"
+    },
+    "honest": "<strong>How to read this page.</strong> It describes the code as it is, including what is not closed yet. Where a protection depends on a setting, the setting is named. The path each command takes is on <a href=\"architecture.html\">Security Architecture</a>.",
+    "host": {
+      "reach": "<strong>Can reach:</strong> that host's own credentials (its token, its client certificate and key and its post-quantum identity key), so it can speak to the server as that host and report anything about it.",
+      "remains": "<strong>What remains possible:</strong> false inventory for that host. A host that stores backups for others (a storage host) holds their repositories: with backup encryption (Professional and above) it holds only encrypted data it cannot read, and without it, it can read them. Either way it can delete or damage them, so keep an off-site copy. A host that runs virtual machines reports its guests. When it stops reporting one, SysManage marks that guest's host record inactive; it never deletes a host record because a parent said so.",
+      "stop": "<strong>What stops it:</strong> every message it sends may only touch its own host. A host that reports another host's name is refused and audited, results for commands sent to other hosts are ignored, every field is checked and bounded before it is stored, and a host that floods the server slows only its own connection. Commands are signed for one host, so it cannot receive or replay another host's. What it reports is shown to administrators as text, never run as code in the browser, and audit exports escape anything that a spreadsheet would treat as a formula.",
+      "title": "A compromised managed host"
+    },
+    "lead": "Each attacker SysManage is designed against: what it can reach, what stops it, and what remains possible. Then, component by component, what an attacker gets by compromising it.",
+    "local": {
+      "reach": "<strong>Can reach:</strong> nothing of the agent's. Where the agent runs unprivileged, its configuration file belongs to root and is readable only by the agent's group, its database and logs only by the agent, and its key directory only by the agent.",
+      "remains": "<strong>What remains possible:</strong> anything a local privilege escalation in the operating system gives. If it becomes the agent's account, see <a href=\"#blast-agent-account\">the agent account</a> below.",
+      "stop": "<strong>What stops it:</strong> file ownership and modes, set by the package on every install and upgrade, and on Windows an access list that limits the agent's data directory to SYSTEM and Administrators.",
+      "title": "An unprivileged local user on a managed host"
+    },
+    "lowpriv": {
+      "reach": "<strong>Can reach:</strong> what its roles allow, in its own tenant.",
+      "remains": "<strong>What remains possible:</strong> anything its roles grant. A few read-only routes, such as asking hosts to resend their inventory, need only a sign-in; they are listed, each with its reason, in a file the build checks.",
+      "stop": "<strong>What stops it:</strong> every route that sends a command checks the role for that action, and generated tests run each such route as a user who holds every role except the one it needs and confirm the request is refused and nothing is queued. Only an administrator may change an administrator's account.",
+      "title": "A signed-in user with few roles"
+    },
+    "meta_description": "Each attacker SysManage is designed against, what it can reach, what stops it and what remains possible, and what a compromise of each component gives an attacker.",
+    "mitm": {
+      "reach": "<strong>Can reach:</strong> the encrypted traffic between agents and the server.",
+      "remains": "<strong>What remains possible:</strong> blocking traffic. An agent pins its server on first contact; an enrollment token from a current server carries the fingerprint of the server's identity, so even first contact is checked when you enroll with one. Setting <code>server.tls_inspection: true</code> on an agent turns pinning off for networks that re-sign all traffic; only the post-quantum channel and command signatures protect such an agent. An agent refuses <code>verify_ssl: false</code> unless it has already pinned its server.",
+      "stop": "<strong>What stops it:</strong> TLS, the agent's pin of its server's certificate authority and key, the client certificate each agent presents, the post-quantum channel inside TLS, and the signature on every command. A middleman with a certificate that a trusted authority issued for your server's name is still refused, because its key is not the one the agent pinned.",
+      "title": "A man in the middle on the agent connection"
+    },
+    "next": {
+      "agent": "<a href=\"agent-capabilities.html\">What the Agent Can and Cannot Do</a>: the command classes behind the command policy.",
+      "harden": "<a href=\"hardening.html\">Hardening Guide</a>: how to narrow each of these, step by step.",
+      "ir": "<a href=\"incident-response.html\">If Something Is Compromised</a>: what to do for each case above."
+    },
+    "server": {
+      "reach": "<strong>Can reach:</strong> every connected host, through validly signed commands. See <a href=\"#blast-server\">the server</a> below for what that means on each host.",
+      "remains": "<strong>What remains possible:</strong> on a host that accepts the default command policy, running code as root. Protect the server like a domain controller.",
+      "stop": "<strong>What stops it:</strong> only what each host decides for itself, in its own configuration file, which no message from the server can change.",
+      "title": "A compromised SysManage server"
+    },
+    "supply": {
+      "remains": "<strong>What remains possible:</strong> a build machine that holds both the engine signing key and write access to the download store could publish a valid malicious engine. Moving signing away from the machines that publish is open work. See <a href=\"how-we-build.html\">How SysManage Is Built</a>.",
+      "stop": "<strong>What stops it:</strong> a licensed engine loads only if its bundle carries a valid Ed25519 signature from a key compiled into the server and every file matches the signed manifest, with an ML-DSA-87 signature checked as well where the bundle has one; there is no switch to skip this. A server takes an engine update only when it is newer than the one it runs. Agent and server packages come from repositories signed with the SysManage key, and the agent updates itself only from the repository in its own configuration. The agent refuses to install a package from a URL.",
+      "title": "A tampered package or engine bundle"
+    },
+    "tenant": {
+      "reach": "<strong>Can reach:</strong> its own tenant's hosts and data, with whatever roles its users hold there.",
+      "remains": "<strong>What remains possible:</strong> using a share of the server's capacity. The operator who runs a multi-tenant server holds the keys of every tenant's encrypted backups; keys that only the tenant holds are planned.",
+      "stop": "<strong>What stops it:</strong> each tenant has its own database. Generated tests sign in as a user of one tenant who holds every role and name a host of another tenant on every route that sends commands: nothing is queued, and the routes that name the host in their path answer that it does not exist. Enrollment tokens belong to one tenant.",
+      "title": "A hostile tenant on a multi-tenant server"
+    },
+    "title": "Threat Model and Blast Radius",
+    "token": {
+      "reach": "<strong>Can reach:</strong> everything its owner can, until it expires or is revoked. A second factor protects the sign-in, not a token already issued.",
+      "remains": "<strong>What remains possible:</strong> acting as the owner until the token is revoked. Revoke API keys you no longer use, and keep administrator keys short-lived.",
+      "stop": "<strong>What stops it:</strong> access tokens are short-lived, and the server checks on every request that the sign-in they belong to is still live, so signing out, changing the password or locking the account ends them. API keys are stored as hashes, can be limited to reading, and expire within a year at most. Fleet-wide actions can need a second person (Enterprise), and every change is in the audit log.",
+      "title": "A stolen session or API key"
+    },
+    "unauth": {
+      "reach": "<strong>Can reach:</strong> nginx on port 443 (and port 80, which only redirects), the sign-in page, and host registration, which needs no login because a new agent has no credentials yet. Before sign-in the server tells it only that it is SysManage, not its version or its engines. Managed hosts open no listening TCP port for the agent.",
+      "remains": "<strong>What remains possible:</strong> adding names to the list of hosts awaiting approval, up to a limit (500 by default, <code>security.max_pending_registrations</code>) beyond which registrations without a credential are refused; locking an account whose user name it knows by failing its sign-in, and ordinary denial of service against the web server.",
+      "stop": "<strong>What stops it:</strong> sign-in is throttled per address, and an account is locked after repeated failures. A registration creates only a host that is pending approval, which is sent nothing. A client address that presents 30 wrong enrollment credentials within 10 minutes is refused for the rest of that window.",
+      "title": "Someone on the network, with no account"
+    }
+  },
+  "security_verify": {
+    "crumb": "Verify It Yourself",
+    "host": {
+      "config": "<strong>Read the host's own switches</strong> in <code>/etc/sysmanage-agent.yaml</code>: <code>command_policy</code>, <code>script_execution</code>, <code>config_management</code> and <code>security</code>. Then check that the agent cannot change them: <code>ls -l /etc/sysmanage-agent.yaml</code> must show <code>root</code> as owner, and <code>sudo -u sysmanage-agent touch /etc/sysmanage-agent.yaml</code> must fail.",
+      "helper": "<strong>Read the root helper's rules</strong> in <code>/etc/sysmanage-agent-helper.json</code>, and its decisions in the system log, where it writes one line per decision under the name <code>sysmanage-agent-helper</code>: <code>journalctl -t sysmanage-agent-helper</code> on systemd hosts.",
+      "keys": "<strong>Confirm it enforces signatures.</strong> The agent's log says <em>Received the server's command-signing keys; from now on this agent obeys only commands signed with them</em> once it holds them, and <code>server_command_keys.json</code> is in its key directory.",
+      "listen": "<strong>Confirm the agent opens no port:</strong> <code>ss -tlnp</code> (or <code>netstat -an</code> elsewhere) shows no listening TCP socket for it.",
+      "sudoers": "<strong>Read what the agent may run as root.</strong> <code>sudo cat /etc/sudoers.d/sysmanage-agent</code> lists every command, and <code>sudo -l -U sysmanage-agent</code> shows what sudo itself makes of it. Ask about a specific escalation with <code>sudo -l -U sysmanage-agent /usr/bin/find / -exec /bin/sh</code>: when it is not allowed, sudo prints no command and exits with an error. The package builds check a list of such escalations against the installed sudoers file.",
+      "title": "On a Managed Host"
+    },
+    "lead": "How to confirm what these pages claim on a running system, without taking the documentation's word for it. Run the tests that send commands on a test server, not in production.",
+    "meta_description": "How an auditor confirms SysManage's security claims on a running system without trusting the documentation: sudoers, the command policy, refused commands, signatures and the audit trail.",
+    "next": {
+      "harden": "<a href=\"hardening.html\">Hardening Guide</a>: the settings these checks confirm.",
+      "scanning": "<a href=\"scanning.html\">Security Scanning</a>: the scanners and tests that run on every change."
+    },
+    "refusals": {
+      "forged": "<strong>A forged command.</strong> On a test server, insert a command for a host directly into the message queue table. The agent logs <em>Refused a command message from the server</em> with the reason, for example that it is not signed, and runs nothing.",
+      "policy": "<strong>By the command policy.</strong> On a test host, set <code>command_policy: {allow: [inventory]}</code> and restart the agent, then reboot the host from SysManage. The agent logs that its command policy does not accept <code>system</code> commands, the host's page lists the refused command, and the audit log records it.",
+      "replay": "<strong>A replayed command.</strong> Copy a delivered, signed command into the queue again. The agent refuses it because it was already received once, also after a restart, since it keeps the nonces it has seen until the command expires.",
+      "scripts": "<strong>A script on a host with script execution off.</strong> Run a script on it from SysManage: the result says script execution is turned off on that host.",
+      "title": "See a Command Refused"
+    },
+    "server": {
+      "audit": "<strong>The audit trail is intact.</strong> As a user with View Audit Log, call <code>GET /api/v1/audit-log/chain/verify</code>. The report counts the verified entries and lists any edited entries, gaps where entries were deleted and broken links where they were reordered. Entries removed by a retention policy are reported as pruned, not as gaps, because the policy writes a signed marker of what it removes. Compare the newest entry it reports with the <em>Audit chain head</em> lines the server writes to its log, kept in your own log collector: entries removed from the end show there.",
+      "engines": "<strong>Engines are signed.</strong> Each engine bundle in the server's modules directory carries <code>MANIFEST.json</code> with the hash of every file, and its signature in <code>MANIFEST.sig</code>. The keys the server accepts are in its source code, in <code>backend/licensing/module_signature.py</code>. A bundle that fails any check is not loaded, and the server logs why.",
+      "files": "<strong>Root owns what root runs.</strong> The installation directory and its Python environment are owned by root and not writable by the server's account, and <code>/etc/sysmanage</code> is owned by root with only its <code>certs</code> directory left to the server.",
+      "listen": "<strong>One listener.</strong> <code>ss -tlnp</code> shows nginx on public addresses and the application and OpenBAO on the loopback interface only.",
+      "packages": "<strong>Packages are signed.</strong> On Debian and Ubuntu, the SysManage source in <code>/etc/apt/sources.list.d</code> names its keyring with <code>signed-by</code>; on RPM systems <code>rpm -K</code> checks a downloaded package against the imported SysManage key.",
+      "title": "On the Server"
+    },
+    "source": {
+      "p1": "The server and the agent are open source. The server's repository holds a generated inventory of every command the agent accepts, who may send it and what validates its input (<code>docs/security/command-inventory.md</code>), and a review of every deliberately powerful feature with its controls (<code>docs/security/deliberate-rce-features.md</code>). The build fails when the agent accepts a command the inventory does not list. <code>signed_command.py</code>, which defines what a signed command is, is the same file in the server and agent repositories.",
+      "title": "In the Source"
+    },
+    "title": "Verify It Yourself"
   }
 }

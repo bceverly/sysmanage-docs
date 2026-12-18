@@ -1961,7 +1961,7 @@
           "persistence": "La elección se almacena en la base de datos del servidor (el singleton <code>server_configuration</code>), no en <code>sysmanage.yaml</code>. Las versiones anteriores utilizaban una clave <code>role:</code> de nivel superior en el YAML; esa clave ahora se ignora, por lo que puedes eliminarla. Reinicia el servidor SysManage después de cambiar la función para que surta pleno efecto.",
           "summary": "Establezca el rol desde la interfaz web -- sin edición de archivos de configuración requerida. Vaya a <strong>Configuración → Rol del Servidor</strong> y seleccione una de tres opciones, cada una mostrada con una explicación de lo que significa y cómo se utiliza:",
           "title": "Establecer el rol del servidor",
-          "validation": "El rol también se expone a través del endpoint no autenticado <code>GET /api/v1/server-info</code>, que la interfaz web usa para mostrar un indicador en la barra de encabezado, de modo que los operadores puedan ver de un vistazo en qué mitad de un par air-gap se encuentran. Los endpoints autenticados <code>GET</code>/<code>PUT /api/v1/server-role</code> respaldan la pantalla de Configuración."
+          "validation": "El rol también lo informa <code>GET /api/v1/server-info</code> a los usuarios que han iniciado sesión y a las claves de API; la interfaz web lo usa para mostrar un indicador en la barra de encabezado, de modo que los operadores puedan ver de un vistazo en qué mitad de un par air-gap se encuentran. Antes de iniciar sesión, ese endpoint solo devuelve el nombre del producto. Los endpoints autenticados <code>GET</code>/<code>PUT /api/v1/server-role</code> respaldan la pantalla de Configuración."
         },
         "header": {
           "description": "Arquitectura dual para administrar hosts en redes aisladas sin acceso a internet. Un servidor (Collector) vive del lado público, espeja las fuentes de paquetes y CVEs upstream, y quema el resultado en medios ópticos. Un segundo servidor (Repository) vive del lado aislado, ingería los medios, sirve como un espejo local y permite que los agentes administrados se actualicen normalmente sin tocar nunca internet.",
@@ -14894,7 +14894,10 @@
             "tr_expired": "<strong>Mensajes frecuentes de \"sesión expirada\":</strong> compruebe los relojes del servidor y del navegador, y los valores de <code>jwt_auth_timeout</code> y <code>jwt_refresh_timeout</code>.",
             "tr_totp": "<strong>Códigos TOTP rechazados:</strong> Es probable que el reloj del teléfono esté desfasado; habilita el reloj automático en el dispositivo, o utiliza un código de respaldo.",
             "tr_locked": "<strong>\"Cuenta bloqueada\":</strong> Espere el período de bloqueo o solicite a un usuario con el rol 'Desbloquear Usuario' que desbloquee la cuenta.",
-            "next_tls": "<strong><a href=\"mtls.html\">Certificados de agente y TLS</a>:</strong> Cómo se protege el tráfico del agente"
+            "next_tls": "<strong><a href=\"mtls.html\">Certificados de agente y TLS</a>:</strong> Cómo se protege el tráfico del agente",
+            "tok_apikey_life": "<strong>Vida útil de las claves de API:</strong> una clave dura como máximo un año. Una clave creada sin caducidad recibe exactamente un año, y se rechaza una caducidad posterior. Las claves que no tenían caducidad antes de la actualización que añadió este límite recibieron una a un año de la fecha de la actualización, y la página <strong>Claves de API</strong> las marca como <em>Fijada por la actualización</em>. Cree claves de reemplazo antes de esa fecha.",
+            "mfa_sso": "A los usuarios que inician sesión mediante un proveedor de identidad OIDC o SAML no se les pide el segundo factor de SysManage; se aplica la política multifactor del proveedor de identidad. Para que SysManage rechace un inicio de sesión que no usó más de un factor, active <strong>Requerir inicio de sesión multifactor</strong> en el proveedor (consulte <a href=\"../professional-plus/external-idp.html\">Proveedores de identidad externos</a>). Los usuarios de LDAP inician sesión mediante el formulario de inicio de sesión de SysManage, por lo que se les aplica la autenticación multifactor propia de SysManage.",
+            "lockout_apikey": "Un bloqueo por inicios de sesión fallidos no detiene las claves de API de la cuenta, porque de lo contrario cualquiera que conozca un nombre de usuario podría provocarlo. En su lugar, las claves de API tienen su propia limitación: tras 30 claves incorrectas en un minuto desde una misma dirección de cliente, el servidor responde HTTP 429 durante el resto de ese minuto. Un bloqueo aplicado con el rol <em>Bloquear Usuario</em> sí detiene las claves de API de la cuenta, al igual que deshabilitar la cuenta. Ese bloqueo se mantiene hasta que un usuario con el rol <em>Desbloquear Usuario</em> lo levanta: no vence tras el periodo de bloqueo, y un restablecimiento de contraseña no lo levanta."
           }
         },
         "best-practices": {
@@ -17395,7 +17398,8 @@
       "profile": {
         "api_tokens": {
           "description": "Claves de API de larga duración para el acceso mediante scripts a los endpoints <code>/api/*</code>. Cree una con un nombre y una caducidad opcional; el secreto (con el prefijo <code>smk_</code>) se muestra una sola vez al crearla y nunca más. Las claves tienen los mismos permisos que su usuario; la revocación es inmediata. Úsela como <code>Authorization: Bearer &lt;key&gt;</code> en las llamadas a la API.",
-          "title": "Tokens de API"
+          "title": "Tokens de API",
+          "lifetime": "Una clave dura como máximo un año: deje la caducidad vacía y recibirá exactamente un año. Las claves que no tenían caducidad antes de la actualización que añadió este límite aparecen marcadas como <em>Fijada por la actualización</em>, con una caducidad a un año de la fecha de la actualización; cree claves de reemplazo antes de esa fecha."
         },
         "audit": {
           "description": "Vista filtrada por usuario del registro de auditoría: cada acción que ha realizado su cuenta (inicio de sesión, cambio de contraseña, ediciones de host, asignaciones de roles, etc.). Útil para verificar actividad reciente o crear un rastro de cumplimiento.",
@@ -17547,7 +17551,7 @@
           "step4": "Edita <code>/etc/sysmanage.yaml</code> mediante PyYAML del entorno virtual SysManage: escribe <code>license.key</code> (el JWT transportado en la bolsa), y deshabilita <code>geo_lookup.enabled</code> + <code>geo_lookup.ipapi_fallback_enabled</code> para que no se realicen consultas DNS fuera del enclave para localizaciones geográficas basadas en IP.",
           "step5": "Poblado de la tabla <code>proplus_module_cache</code> en la base de datos SysManage con una fila por archivo <code>.so</code> del motor (código del módulo, plataforma, arquitectura, versión de Python, ruta del archivo, huella SHA-512). El cargador de módulos consulta esta tabla al iniciar para decidir qué motores cargar -- sin estas filas intentaría descargarlos desde <code>license.sysmanage.org</code> y fallaría en entornos aislados.",
           "title": "Paso 4 -- Aplicar la Superposición Pro+ (opcional)",
-          "verify": "Luego, el instalador ejecuta <code>systemctl restart sysmanage</code> e imprime comandos para verificar la activación. Confirma con <code>curl -ks http://localhost:3000/api/v1/server-info | python3 -m json.tool</code> -- deberías ver <code>license_tier: enterprise</code> (o lo que sea que lleve el JWT) y <code>role_engine_loaded: true</code>. El chip de rol en la barra lateral del web UI se vuelve verde después de un refresco duro.",
+          "verify": "Luego, el instalador ejecuta <code>systemctl restart sysmanage</code> e imprime comandos para verificar la activación. Confirma con una clave de API: <code>curl -ks -H 'Authorization: Bearer &lt;api-key&gt;' http://localhost:3000/api/v1/server-info | python3 -m json.tool</code> -- deberías ver <code>license_tier: enterprise</code> (o el nivel que lleve el JWT) y <code>role_engine_loaded: true</code>. Sin credenciales, el endpoint solo devuelve el nombre del producto. El indicador de rol en la barra de navegación de la interfaz web se vuelve verde después de una recarga forzada.",
           "what_it_does": "La instalación del overlay <code>install.sh</code> es idempotente -- segura para volver a ejecutar cuando envíe un nuevo overlay. Realiza cinco pasos:"
         },
         "related": {
@@ -18236,7 +18240,10 @@
           "issuer": "<code>oidc_issuer_url</code> -- la raíz HTTPS del IdP, por ejemplo <code>https://login.example.com</code>.",
           "redirect": "<code>oidc_redirect_uri</code>: la URL a la que el IdP rebota el navegador después de que el usuario inicia sesión. Normalmente, <code>https://your-sysmanage.example.com/api/auth/oidc/{provider_id}/callback</code>.",
           "scopes": "<code>oidc_scopes</code> -- separados por espacios, predeterminado <code>openid profile email</code>. Agregue <code>groups</code> (o el ámbito de la notificación de grupos de su IdP) si desea asignar roles.",
-          "title": "OIDC"
+          "title": "OIDC",
+          "https": "La URL del emisor, y la URL de descubrimiento cuando se define una, deben empezar por <code>https://</code>. Guardar un proveedor con una dirección <code>http://</code> se rechaza con un error que lo indica, y un proveedor guardado antes con un emisor <code>http://</code> no puede iniciar un inicio de sesión hasta que se cambie a <code>https://</code>.",
+          "verify": "SysManage comprueba cada token de ID antes de confiar en él. La firma debe verificarse con una clave de firma que publica el proveedor (el <code>jwks_uri</code> de su documento de descubrimiento), con un algoritmo que el proveedor incluye en <code>id_token_signing_alg_values_supported</code>, o <code>RS256</code> si no incluye ninguno. Solo se aceptan algoritmos asimétricos: <code>RS256</code>, <code>RS384</code>, <code>RS512</code>, <code>PS256</code>, <code>PS384</code>, <code>PS512</code>, <code>ES256</code>, <code>ES384</code>, <code>ES512</code> y <code>EdDSA</code>. Un token firmado con <code>none</code> o con un algoritmo HMAC se rechaza. El emisor, la audiencia (y la parte autorizada, <code>azp</code>, cuando el token nombra varias audiencias), la caducidad y un nonce elegido para cada inicio de sesión deben coincidir. El documento de descubrimiento, el endpoint de token y el conjunto de claves también deben servirse mediante <code>https://</code>.",
+          "keys": "Las claves de firma se guardan en caché durante una hora. Un token firmado con una clave que la caché no tiene hace que SysManage vuelva a obtener el conjunto de claves, como máximo una vez por minuto, de modo que la rotación rutinaria de claves en el proveedor no requiere ninguna acción."
         },
         "overview": {
           "intro": "El módulo <code>external_idp_engine</code> Pro+ realiza la autenticación real: un enlace LDAP+búsqueda de proveedores AD/LDAP o un intercambio de código de autorización OIDC. El servidor OSS contiene las tablas de configuración, la interfaz de usuario de configuración y las rutas que 402 sin el motor cargado; el motor no tiene estado y nunca toca la base de datos directamente.",
@@ -18270,7 +18277,8 @@
           "intro": "El inicio de sesión único deja la autenticación multifactor en manos del proveedor de identidad, y SysManage acepta el token que devuelve el IdP. Active <strong>Requerir inicio de sesión multifactor</strong> en un proveedor OIDC o SAML y SysManage rechazará cualquier inicio de sesión cuyo token no indique que el usuario inició sesión con más de un factor, de modo que una directiva del IdP mal configurada u omitida ya no pase desapercibida. Está desactivado de forma predeterminada; actívelo en cualquier consola accesible desde Internet.",
           "oidc": "<strong>OIDC:</strong> la notificación <code>amr</code> del token de ID debe contener <code>mfa</code> (RFC 8176). Microsoft Entra ID solo la incluye en los tokens v1.0; sus tokens v2.0 no incluyen <code>amr</code> en absoluto, así que use los puntos de conexión v1.0 (consulte el tutorial de Microsoft 365 más abajo). Para un IdP que expresa el nivel de garantía mediante <code>acr</code>, enumere los valores aceptados en <code>oidc_acr_values</code>; también se solicitan al iniciar sesión.",
           "saml": "<strong>SAML:</strong> el <code>AuthnContextClassRef</code> de la aserción debe ser uno de los valores de <code>saml_mfa_authn_contexts</code>, uno por línea; si está vacío, se usa <code>http://schemas.microsoft.com/claims/multipleauthn</code> de Microsoft Entra ID. El AuthnRequest solicita ese contexto al IdP.",
-          "refused": "Un inicio de sesión rechazado llega a la página de inicio de sesión con el mensaje «Su proveedor de identidad no confirmó el inicio de sesión multifactor», y el registro del servidor anota el proveedor y lo que indicó el token en su lugar."
+          "refused": "Un inicio de sesión rechazado llega a la página de inicio de sesión con el mensaje «Su proveedor de identidad no confirmó el inicio de sesión multifactor», y el registro del servidor anota el proveedor y lo que indicó el token en su lugar.",
+          "local": "A los usuarios que inician sesión mediante OIDC o SAML no se les pide el segundo factor propio de SysManage: se aplica la política multifactor del proveedor de identidad, y <strong>Requerir inicio de sesión multifactor</strong> es la forma en que SysManage la exige. Los usuarios de LDAP inician sesión mediante el formulario de inicio de sesión de SysManage, por lo que se les aplica la autenticación multifactor propia de SysManage."
         },
         "m365": {
           "title": "Tutorial: Microsoft 365 / Entra ID",
@@ -18283,6 +18291,11 @@
           "jit": "<strong>Cuentas just-in-time:</strong> establezca el ID de inquilino del proveedor y agregue el dominio de correo electrónico de los usuarios a los dominios de correo electrónico de ese inquilino. La página de inicio de sesión ofrecerá entonces este proveedor a todas las direcciones de ese dominio.",
           "mfa": "<strong>Inicio de sesión multifactor:</strong> aplíquelo en Entra (valores predeterminados de seguridad o una directiva de acceso condicional) y active <strong>Requerir inicio de sesión multifactor</strong>, para que SysManage también rechace cualquier token que no lo indique.",
           "public_url": "<strong>La dirección de la consola:</strong> establezca <code>webui.public_url</code> en la dirección desde la que los usuarios inician sesión. Si el host del URI de redirección es distinto, la transferencia del inicio de sesión nunca llega a la consola y los usuarios ven \"La sesión de inicio de sesión único ha expirado\" justo después de iniciar sesión; el registro del servidor indica ambos hosts."
+        },
+        "scim": {
+          "title": "Aprovisionamiento SCIM",
+          "intro": "Con SCIM activado para un proveedor, el propio proveedor de identidad crea, actualiza y desactiva usuarios de SysManage mediante <code>/api/scim/v2/{provider_id}/Users</code>, autenticándose con el token de portador SCIM del proveedor. Los usuarios aprovisionados quedan vinculados al proveedor, de modo que su primer inicio de sesión único los encuentra.",
+          "linking": "SCIM vincula cuentas por dirección de correo electrónico. Cuando el proveedor de identidad crea un usuario cuyo <code>userName</code> (la dirección de correo electrónico) coincide con una cuenta local de SysManage existente, SysManage vincula esa cuenta al proveedor en lugar de crear una segunda. Conecte SCIM solo a un proveedor de identidad en el que confíe para afirmar direcciones de correo electrónico. SysManage nunca vincula una cuenta de administrador, una cuenta ya vinculada a otro proveedor ni una cuenta que un administrador local deshabilitó: SCIM recibe HTTP 409 en esos casos. El inicio de sesión con creación de cuentas justo a tiempo sigue las mismas reglas."
         }
       },
       "imagemode": {
@@ -19219,7 +19232,11 @@
         "post_quantum": "Planificar el paso a la criptografía poscuántica",
         "pq_channel": "El canal poscuántico del agente",
         "fips": "Modo FIPS y criptografía poscuántica",
-        "how_we_build": "Cómo se compila SysManage"
+        "how_we_build": "Cómo se compila SysManage",
+        "architecture": "Arquitectura de seguridad: de un clic a un cambio en un host",
+        "blast_radius": "Modelo de amenazas y radio de impacto",
+        "faq": "Preguntas frecuentes de seguridad para evaluadores",
+        "hardening": "Guía de endurecimiento"
       },
       "integrate": {
         "title": "Integrar y extender",
@@ -19308,7 +19325,16 @@
       "r316_upgrades": "<strong>Actualizaciones de versión en todas las plataformas:</strong> cada agente informa el método de actualización de su sistema operativo, y la página Actualizaciones del Sistema Operativo muestra todos los hosts en <strong>Actualización de versión por host</strong>, con un botón <strong>Actualizar</strong> que indica por qué está deshabilitado cuando lo está. Novedades: Debian, la familia RHEL mediante leapp y ELevate, Amazon Linux 2023, SUSE Linux Enterprise, Alpine y NetBSD, y actualizaciones de FreeBSD que finalizan por sí solas después del reinicio. Arch Linux, Amazon Linux 2, los Mac con Apple silicon y Windows Server se rechazan indicando el motivo. Consulte <a href=\"administration/os-upgrades.html\">Actualizaciones del Sistema Operativo</a>.",
       "r316_privilege": "<strong>Privilegios honestos:</strong> un agente que se ejecuta sin privilegios obtiene acceso root solo mediante <code>sudo</code> (<code>doas</code> en OpenBSD), solo para las herramientas de la lista de permitidos de su paquete, e informa si se ejecuta como root, mediante sudo o sin acceso root. La consola deshabilita cada acción que un host no puede realizar, con el motivo -- sin acceso root, solo mediante un plan de despliegue, o una compilación aislada de snap estricto o Flatpak -- en lugar de enviar trabajo que falla. Consulte <a href=\"agent/capabilities.html#privilege\">Capacidades del Agente</a>.",
       "r316_feeds": "<strong>Cobertura de vulnerabilidades y avisos:</strong> nuevas fuentes de CVE para Alpine, SUSE y openSUSE, Fedora, Amazon Linux y Arch Linux, y nuevas fuentes de avisos para Arch Linux (ASA), Oracle Linux (ELSA) y Amazon Linux 2 (ALAS2), todas activadas de forma predeterminada; las erratas de OpenBSD ahora también están activadas de forma predeterminada. Los hosts Debian y Oracle Linux vuelven a evaluarse, los datos de Red Hat se comparan por versión mayor, de modo que los hosts de la familia RHEL ya no aparecen limpios por error, y un host que ninguna fuente cubre aparece como <em>no evaluado</em>, nunca como limpio. Consulte <a href=\"professional-plus/vulnerability-scanning.html\">Escaneo de Vulnerabilidades</a> y <a href=\"professional-plus/advisory-management.html\">Gestión de avisos</a>.",
-      "r316_fixes": "Correcciones menores: reiniciar un servicio de Windows lo detiene y lo vuelve a iniciar, cuando antes solo lo detenía; se enumeran las distribuciones de WSL; OpenBSD y NetBSD informan sus discos y particiones reales, y FreeBSD sus unidades NVMe; las horas del registro del agente están en UTC; las copias de seguridad cifradas se pueden explorar y restaurar en macOS y Windows; un cortafuegos cuyo estado no se puede leer aparece como desconocido en lugar de como ninguno; los puertos de los roles de cortafuegos se aplican con pf en FreeBSD y OpenBSD y con npf en NetBSD, donde antes informaban éxito sin cambiar nada; los paquetes se pueden desinstalar con todos los gestores de paquetes que admite el agente; los hosts Alpine instalan paquetes con apk, y los hosts NetBSD con pkgin o pkg_add; los repositorios de terceros se pueden administrar en Amazon Linux 2023, SUSE Linux Enterprise, Alpine, Arch Linux, FreeBSD, NetBSD, macOS y Windows; y Amazon Linux 2 y otros hosts que solo tienen yum informan sus paquetes instalados."
+      "r316_fixes": "Correcciones menores: reiniciar un servicio de Windows lo detiene y lo vuelve a iniciar, cuando antes solo lo detenía; se enumeran las distribuciones de WSL; OpenBSD y NetBSD informan sus discos y particiones reales, y FreeBSD sus unidades NVMe; las horas del registro del agente están en UTC; las copias de seguridad cifradas se pueden explorar y restaurar en macOS y Windows; un cortafuegos cuyo estado no se puede leer aparece como desconocido en lugar de como ninguno; los puertos de los roles de cortafuegos se aplican con pf en FreeBSD y OpenBSD y con npf en NetBSD, donde antes informaban éxito sin cambiar nada; los paquetes se pueden desinstalar con todos los gestores de paquetes que admite el agente; los hosts Alpine instalan paquetes con apk, y los hosts NetBSD con pkgin o pkg_add; los repositorios de terceros se pueden administrar en Amazon Linux 2023, SUSE Linux Enterprise, Alpine, Arch Linux, FreeBSD, NetBSD, macOS y Windows; y Amazon Linux 2 y otros hosts que solo tienen yum informan sus paquetes instalados.",
+      "r31614_intro": "<strong>Actualización a la 3.16.1.14 o posterior:</strong> esta versión rechaza algunas conexiones e inicios de sesión que las versiones anteriores permitían. Revise cada punto siguiente antes de actualizar; <a href=\"security/verified-connections.html\">Conexiones verificadas</a> explica la configuración.",
+      "r31614_oidc": "<strong>Inicio de sesión único:</strong> un proveedor de OpenID Connect cuya URL del emisor o URL de descubrimiento empieza por <code>http://</code> ya no inicia la sesión de nadie. Cambie ambas a <code>https://</code> en la configuración del proveedor; el servidor ya no guarda allí una URL <code>http://</code>. Consulte <a href=\"professional-plus/external-idp.html\">Proveedores de identidad externos</a>.",
+      "r31614_api_keys": "<strong>Claves de API:</strong> una clave de API dura ahora como máximo un año. Cada clave vigente que no tenía caducidad recibió una, un año después del día de la actualización, y muestra <strong>Fijada por la actualización</strong> en la página <strong>Claves de API</strong>. Cree claves nuevas para los scripts que las usan antes de esa fecha.",
+      "r31614_federation": "<strong>Federación:</strong> los sitios y su coordinador rechazan las solicitudes firmadas solo a la manera antigua, sobre el cuerpo únicamente, y un par que no se ha actualizado recibe HTTP 401. Actualice cada sitio y el coordinador. Hasta que un par esté actualizado, establezca <code>federation.accept_legacy_signatures: true</code> en <code>/etc/sysmanage.yaml</code> en el servidor que recibe sus solicitudes (cada una de esas solicitudes queda registrada) y quite el ajuste cuando el par esté actualizado.",
+      "r31614_postgresql": "<strong>PostgreSQL en otra máquina:</strong> el servidor se conecta a una base de datos situada en otra máquina solo mediante TLS verificado, y las bases de datos de los inquilinos siguen la misma regla. <code>registry.sslmode</code> vale <code>verify-full</code> de forma predeterminada (el certificado debe encadenar con una CA de confianza y nombrar el host) y <code>registry.sslrootcert</code> vale <code>system</code>, las CA de confianza del sistema operativo. Antes de actualizar, dé un certificado al servidor de base de datos, ponga el archivo de certificado de una CA privada en <code>registry.sslrootcert</code> y use <code>verify-ca</code> solo cuando se llegue al servidor por una dirección que su certificado no nombra. Con un modo más débil, el servidor se detiene al arrancar y nombra estos ajustes. Una base de datos en la misma máquina (localhost, una dirección de bucle invertido o un socket Unix) no cambia.",
+      "r31614_agents": "<strong>Agentes con la comprobación de certificados desactivada:</strong> un agente cuya configuración tiene <code>server.verify_ssl: false</code> se niega a conectarse a menos que la clave del servidor esté anclada, por el pin que guardó al inscribirse o por <code>server.server_spki_sha256</code> en su configuración. Con <code>server.tls_inspection: true</code> se niega incluso entonces. Su registro indica el motivo. Antes de actualizar un agente así, confíe en la autoridad de certificación del servidor con <code>server.ca_bundle</code> y vuelva a poner <code>server.verify_ssl</code> en <code>true</code>, o añada <code>server.server_spki_sha256</code>.",
+      "r31614_doas": "<strong>Agentes de OpenBSD que se ejecutan como <code>_sysmanage</code>:</strong> doas solo lee <code>/etc/doas.conf</code>, y ningún paquete modifica ese archivo. Si añadió allí las líneas de doas de SysManage, sustitúyalas por las actuales de <code>installer/openbsd/files/sysmanage_agent.doas</code> en el código fuente del agente. Las reglas antiguas que permitían <code>pkg_add</code>, <code>rcctl</code>, <code>syspatch</code> y otros programas con cualquier argumento ya no existen; el agente llega ahora a esos programas a través de su asistente de root, que las líneas antiguas no permiten. Compruebe el archivo con <code>doas -C /etc/doas.conf</code>. Los hosts en los que el agente se ejecuta como root, tal como lo instala el paquete de la versión, no necesitan ningún cambio.",
+      "r31614_roles": "<strong>Dos roles nuevos:</strong> <strong>Administrar Alertas</strong> es necesario para crear, editar, eliminar y probar los canales de notificación de alertas, y <strong>Administrar Aprovisionamiento</strong> para ver o cambiar el aprovisionamiento: orígenes de instalación, catálogo, plantillas, recursos de cómputo, asignaciones, hosts descubiertos e instalaciones en servidores físicos. La actualización dio ambos roles a los administradores y a cada usuario que ya tenía todos los demás roles. Cualquier otra persona que haga este trabajo debe recibirlos de un usuario con <strong>Editar Roles de Seguridad del Usuario</strong>. Hasta entonces, un usuario sin <strong>Administrar Aprovisionamiento</strong> no ve ningún dato de aprovisionamiento, solo un mensaje que indica que necesita ese rol.",
+      "r31614_script_approvals": "<strong>Aprobaciones de ejecuciones de scripts (Enterprise):</strong> las aprobaciones de ejecuciones de scripts ahora se guardan en la base de datos, de modo que todos los procesos de trabajo del servidor las ven y sobreviven a un reinicio. Una ejecución que siga esperando aprobación cuando actualice no se conserva: vuelva a solicitarla después de la actualización. Una aprobación que nadie decide en 24 horas caduca. Una ejecución con un parámetro secreto mantiene ese secreto fuera de la base de datos, así que apruébela antes de que el servidor se reinicie o vuelva a solicitarla. Una ejecución que aprobó una segunda persona no vuelve a quedar retenida por la aprobación de cuatro ojos."
     },
     "version_tag": "Descripción de SysManage",
     "version_tag_notes": "Notas de lanzamiento",
@@ -19515,6 +19541,7 @@
       "agents_flatpak": "<strong>Flatpak:</strong> el entorno aislado no puede actualizarse a sí mismo, así que el servicio del agente ejecuta <code>flatpak update</code> antes de cada inicio, y <strong>Actualizar agente</strong> hace que el agente termine para que systemd lo vuelva a iniciar. Un agente instalado con Flatpak antes del agente 3.15.0.29 lo obtiene ejecutando de nuevo <code>sysmanage-service-install.sh</code>.",
       "agents_checkout": "Un agente que se ejecuta desde una copia del código fuente se niega, porque un paquete no reemplazaría el código que se está ejecutando. Actualice esa copia en su lugar.",
       "agents_mirror": "<strong>Sitios sin conexión:</strong> apunte un host a su propia copia del repositorio del agente, con la misma estructura <code>&lt;channel&gt;/latest.txt</code> y <code>&lt;channel&gt;/packages/&lt;version&gt;/</code> que <code>https://repo.sysmanage.org/agent</code>, definiendo <code>repository_url</code> bajo <code>agent_upgrade</code> en el archivo de configuración del agente de ese host. Solo ese archivo puede indicar un espejo. El servidor nunca puede, así que un servidor comprometido no puede hacer que un agente instale un paquete desde un lugar de su elección.",
+      "agents_mirror_identical": "<strong>Un espejo debe contener los mismos archivos, byte a byte.</strong> Un agente que no se ejecuta como root instala el nuevo paquete solo cuando su SHA-256 coincide con el que firma el servidor de SysManage, que el propio servidor lee de <code>https://repo.sysmanage.org/agent</code> o, en un servidor aislado, de los paquetes del agente que importó y comprobó. Un paquete recompilado o vuelto a firmar en un espejo se rechaza.",
       "agents_pq": "<strong>Los agentes que exigen el canal poscuántico necesitan que el servidor se actualice primero.</strong> Un agente así ha fijado la clave poscuántica del servidor, y solo sondea y obtiene claves de copia de seguridad y credenciales de nube dentro del sello poscuántico. Un servidor demasiado antiguo para sellar lo deja sin sondeo y sin esos secretos hasta que se actualiza el servidor, y el agente registra <code>Not polling: the post-quantum channel is required and this server cannot seal polls (upgrade the server)</code>. Consulte <a href=\"../security/pq-channel.html#seal\">El canal poscuántico del agente</a>.",
       "agents_older_server": "<strong>Actualice el servidor antes que sus agentes.</strong> Un agente más reciente que su servidor funciona, pero con menos seguridad: envía el registro y su token de conexión solo por TLS, registra una advertencia que termina con <code>Upgrade the SysManage server</code> y se conecta por el canal poscuántico como antes. El agente 3.16.0.9 no puede registrarse en absoluto con un servidor anterior a 3.16.0.6. Consulte <a href=\"../security/pq-channel.html#seal\">El canal poscuántico del agente</a>."
     },
@@ -19961,7 +19988,7 @@
       "th_effect": "Qué acepta el servidor",
       "mode_off": "Desactivado",
       "mode_off_help": "Los certificados de cliente se ignoran. Los agentes se conectan solo con su token de host.",
-      "mode_optional": "Opcional (el predeterminado)",
+      "mode_optional": "Opcional",
       "mode_optional_help": "Un certificado que presente un agente debe ser válido para su host; un agente sin certificado sigue conectándose con su token de host. Los agentes más antiguos siguen funcionando.",
       "mode_enforced": "Obligatorio",
       "mode_enforced_help": "Todos los hosts aprobados deben presentar un certificado válido. Un host sin un certificado vigente todavía puede solicitar uno, y nada más.",
@@ -19979,7 +20006,8 @@
       "cert_issue_symptom": "<strong>Síntomas:</strong> la lista de Hosts muestra <em>No presentado</em> para un host que tiene un certificado",
       "cert_issue_fix": "<strong>Soluciones:</strong> si el host fue aprobado mientras estaba conectado, su certificado se emitió en una conexión abierta sin uno: el agente se reconecta para presentarlo tan pronto como esté almacenado, y un agente más antiguo que ese lo presenta después de su próximo reinicio. De lo contrario, nginx no lo solicita. Verifique que <code>/etc/sysmanage/nginx/agent-mtls.conf</code> exista y que ambas ubicaciones del agente establezcan <code>X-SSL-Client-Cert</code>, luego ejecute <code>nginx -t</code> y recargue nginx.",
       "pending_symptom": "<strong>Síntomas:</strong> la lista de Hosts muestra el certificado del host como <em>Ninguno</em>",
-      "pending_fix": "<strong>Soluciones:</strong> apruebe el host en la página Hosts; el agente solicita su certificado en cuanto sabe que está aprobado"
+      "pending_fix": "<strong>Soluciones:</strong> apruebe el host en la página Hosts; el agente solicita su certificado en cuanto sabe que está aprobado",
+      "rollout_default": "Una instalación nueva empieza en Obligatorio. Un servidor actualizado desde una versión anterior conserva el modo que tenía, y la tarjeta recomienda Obligatorio hasta que se establezca: siga los pasos siguientes para llegar ahí sin dejar fuera a ningún host. Hasta que nginx haya transmitido el primer certificado de agente, una instalación nueva sigue aceptando un host que no presenta ninguno, para que los agentes de un servidor cuyo nginx todavía no solicita certificados no queden bloqueados."
     },
     "agentcfg2": {
       "tls_inspection_desc": "Establézcalo en <code>true</code> solo donde un proxy que inspecciona TLS vuelva a firmar todas las conexiones: el agente deja entonces de anclar el servidor, y registra que lo ha hecho. No lo establezca en ningún otro lugar, para que el agente rechace un servidor cuya clave no coincida con sus anclajes. Consulte <a href=\"../security/mtls.html\">Certificados de Agente y TLS</a>."
@@ -20169,6 +20197,54 @@
       "h": "Gestión de Configuración",
       "p1": "Un perfil de configuración de SysManage (un playbook de Ansible, un documento DSC o una ejecución de Puppet, Salt o Chef) es código que se ejecuta en el host, como root o SYSTEM donde el agente lo tiene. No está cubierto por <code>script_execution.enabled</code>. La gestión de configuraciones está activada por defecto, por lo que las instalaciones existentes siguen funcionando.",
       "p2": "Para desactivarlo en un host, establece <code>enabled: false</code> bajo <code>config_management</code> en la configuración del host <code>sysmanage-agent.yaml</code> y reinicia el agente. El agente luego rechaza cualquier perfil de configuración y no ejecuta nada, y SysManage muestra que la gestión de configuración está desactivada en el archivo de configuración del agente del host. Solo el propio archivo del host puede establecerlo: ninguna configuración o comando del servidor puede hacerlo."
+    },
+    "agent_command_policy": {
+      "h": "Política de comandos",
+      "p1": "Un host puede limitar qué tipos de comandos acepta de SysManage. Establezca <code>allow</code> en <code>command_policy</code> en el propio <code>sysmanage-agent.yaml</code> del host y reinicie el agente. El valor predeterminado, <code>all</code>, acepta todo lo que ofrece su edición, por lo que las instalaciones existentes siguen funcionando.",
+      "p2": "Un comando de una clase que el host no acepta nunca se ejecuta. El agente lo responde como rechazado por la política de comandos del host, no como un fallo: la página del host en SysManage enumera los comandos rechazados, y SysManage muestra esas acciones como desactivadas en el archivo de configuración del agente del host. Solo el propio archivo del host puede establecerla: ningún ajuste ni comando del servidor puede hacerlo, y la propia cuenta del agente no puede escribir en el archivo.",
+      "inventory": "<code>inventory</code>: la recopilación de solo lectura que SysManage necesita para funcionar. Siempre se acepta, esté en la lista o no.",
+      "updates": "<code>updates</code>: paquetes, actualizaciones, actualizaciones de versión, orígenes de paquetes y claves de firma, actualizaciones del agente y Ubuntu Pro.",
+      "system": "<code>system</code>: servicios, procesos, reinicio y apagado, usuarios y grupos, el nombre de host, archivos, certificados, planes de implementación, FIPS, espacio de intercambio, el reloj y máquinas virtuales.",
+      "security": "<code>security</code>: análisis de malware, cuarentena y restauración, y descubrimiento de red.",
+      "scripts": "<code>scripts</code>: scripts, comandos de shell, secuencias de comandos, perfiles de configuración y métricas personalizadas. La mayoría también necesita <code>script_execution.enabled</code>.",
+      "backups": "<code>backups</code>: copias de seguridad, restauraciones, copias de seguridad en la nube y la copia externa.",
+      "p3": "Un valor que el agente no puede leer hace que el host acepte solo comandos de inventario, y un nombre de clase que no conoce se ignora. El agente registra ambos casos.",
+      "p4": "Los archivos propios del agente están protegidos de la misma manera. Donde el agente se ejecuta como el usuario <code>sysmanage-agent</code>, su archivo de configuración pertenece a root y solo puede leerlo el grupo de ese usuario (<code>0640</code>), su base de datos y sus registros pertenecen al agente y a ningún otro usuario (<code>0750</code>), y su directorio de claves, <code>/etc/sysmanage-agent</code>, es solo del agente (<code>0700</code>). Donde el agente se ejecuta como root (Alpine, OpenBSD, macOS), el archivo de configuración es solo de root (<code>0600</code>). En Windows, <code>C:\\ProgramData\\SysManage</code> está limitado a SYSTEM y a los administradores. Los paquetes aplican esto en cada instalación y actualización."
+    },
+    "vconn": {
+      "title": "Conexiones verificadas",
+      "meta_description": "Los valores predeterminados que mantienen verificada cada conexión de SysManage, los ajustes que los cambian y lo que cada uno rechaza: TLS mutuo en un servidor nuevo, agentes con verify_ssl desactivado, clústeres Proxmox, PostgreSQL, OpenTelemetry, inscripción y federación.",
+      "crumb_docs": "Documentación",
+      "crumb_security": "Seguridad",
+      "subtitle": "Cada conexión que SysManage establece o acepta se verifica. Esta página enumera los valores predeterminados, los ajustes que los cambian y lo que cada uno rechaza.",
+      "mtls_title": "TLS mutuo en un servidor nuevo",
+      "mtls_p1": "En un servidor nuevo, en cuanto existe su autoridad de certificación, el servidor pide a su asistente de reinicio con privilegios de root que añada a nginx el fragmento de TLS mutuo para agentes. El asistente escribe el fragmento solo si aún no está, prueba la configuración de nginx con <code>nginx -t</code> y recarga nginx solo cuando la prueba pasa. Si la prueba falla, restaura la configuración anterior y registra el motivo, de modo que un error nunca detiene nginx.",
+      "mtls_p2": "El asistente se ejecuta como root desde systemd, launchd o cron, según el sistema. Las instalaciones en Windows y como snap no lo usan: allí, añada el fragmento a mano como se describe en <a href=\"mtls.html\">Certificados de agente y TLS</a>.",
+      "verify_title": "Agentes con verify_ssl desactivado",
+      "verify_p1": "Un agente cuyo <code>server.verify_ssl</code> es <code>false</code> se niega a conectarse a menos que la clave del servidor esté fijada, porque nada más demostraría que está hablando con su servidor SysManage. Su registro indica entonces el motivo y qué configurar.",
+      "verify_p2": "Corríjalo de una de estas dos formas:",
+      "verify_li1": "Confíe en la autoridad de certificación del servidor con <code>server.ca_bundle</code> y vuelva a poner <code>server.verify_ssl</code> en <code>true</code>. Es la mejor opción.",
+      "verify_li2": "Fije la clave del servidor con <code>server.server_spki_sha256</code>: el SHA-256 de la clave pública TLS del servidor como 64 dígitos hexadecimales, o una lista de ellos mientras se sustituye la clave. No establezca <code>server.tls_inspection</code> junto con ella.",
+      "verify_p3": "Para calcular el valor a partir del certificado que el servidor presenta a los agentes:",
+      "proxmox_title": "Clústeres Proxmox con sus propios certificados",
+      "proxmox_p1": "A un recurso de cómputo Proxmox siempre se accede con verificación de certificados. Cuando el clúster usa los certificados que creó el propio Proxmox, pegue el contenido de <code>/etc/pve/pve-root-ca.pem</code> en <strong>Certificado de CA del clúster (PEM)</strong> al añadir el recurso, o envíelo como <code>tls_ca_pem</code> mediante la API. Déjelo vacío cuando una CA pública firmó el certificado del clúster. Todo lo que no sea un certificado PEM se rechaza.",
+      "pg_title": "PostgreSQL en otra máquina",
+      "pg_p1": "A una base de datos en otra máquina solo se accede mediante TLS verificado. Una base de datos local (<code>localhost</code>, una dirección de loopback o un socket Unix) no cambia.",
+      "pg_li1": "<code>sslmode</code>: <code>verify-full</code> (el valor predeterminado: el certificado debe encadenar a una CA de confianza y nombrar el host) o <code>verify-ca</code> (solo la cadena, para un servidor al que se accede por una dirección que su certificado no nombra). Un modo más débil para otra máquina detiene el servidor al iniciarse con un mensaje que indica qué configurar.",
+      "pg_li2": "<code>sslrootcert</code>: el archivo del certificado de CA que firmó el certificado del servidor de base de datos. El valor predeterminado, <code>system</code>, significa las CA de confianza del sistema.",
+      "pg_p2": "Ambos van en la sección <code>registry</code> de <code>sysmanage.yaml</code>. Las bases de datos de inquilinos en otras máquinas, y las conexiones de OpenBAO a ellas, siguen los mismos ajustes.",
+      "pg_p3": "Copie el certificado de CA al servidor donde el usuario sysmanage pueda leerlo. Antes de actualizar un servidor cuya base de datos está en otra máquina, asegúrese de que la base de datos ofrece TLS con un certificado que encadena a esa CA; de lo contrario, el servidor actualizado no se inicia.",
+      "otlp_title": "Exportación de OpenTelemetry mediante TLS",
+      "otlp_p1": "Los recolectores que SysManage despliega envían métricas al receptor OTLP en el puerto 4317. De forma predeterminada esto sigue sin cifrar, como antes, para que los receptores que no aceptan TLS sigan recibiendo métricas. Active <strong>Enviar métricas mediante TLS</strong> en la tarjeta de integración de Grafana para que los recolectores usen TLS y comprueben el certificado del receptor con las CA de confianza del host, o con <strong>Certificado de CA del receptor (PEM, opcional)</strong> cuando lo firmó una CA privada. Vuelva a desplegar OpenTelemetry en cada host para aplicar el cambio.",
+      "enroll_title": "Tokens de inscripción, hosts pendientes y reinscripción",
+      "enroll_li1": "<strong>Duración del token:</strong> un token de inscripción que crea un administrador caduca a los 30 días salvo que se elija otra duración. Un token que nunca caduca sigue siendo posible, pero solo cuando se elige <strong>Nunca</strong> de forma explícita (<code>never_expires</code> en la API).",
+      "enroll_li2": "<strong>Hosts pendientes:</strong> como máximo 500 hosts pueden esperar aprobación a la vez en cada base de datos. Por encima de eso, un registro sin token de inscripción ni clave de API se rechaza con HTTP 429, y el rechazo se registra, hasta que se aprueben o eliminen hosts. Cambie el límite con <code>security.max_pending_registrations</code> en <code>sysmanage.yaml</code>; 0 lo desactiva.",
+      "enroll_li3": "<strong>Reinscribir agente:</strong> para un agente reinstalado que perdió su credencial, <strong>Reinscribir agente</strong> en la página del host emite un código de un solo uso, que se muestra una vez y es válido durante 24 horas. Póngalo en la configuración del agente como <code>security.reenroll_code</code> y reinicie el agente. Solo el agente que presente el código toma el control del host: recibe un token de host nuevo, y el certificado de cliente anterior y la clave de identidad poscuántica anterior se olvidan. Hasta entonces la credencial actual sigue funcionando, y un registro sin el código no obtiene nada del host.",
+      "fed_title": "Firmas de federación",
+      "fed_p1": "Los sitios y su coordinador rechazan las solicitudes firmadas solo de la forma antigua, únicamente sobre el cuerpo. Un par que no se ha actualizado recibe HTTP 401 con el motivo. Actualícelo, o establezca <code>federation.accept_legacy_signatures: true</code> en el servidor receptor hasta que se actualice.",
+      "nav_title": "Navegación",
+      "nav_prev": "← Certificados de agente y TLS",
+      "nav_next": "Seguridad de red →"
     }
   },
   "ent": {
@@ -24752,10 +24828,16 @@
         "nofix": {
           "title": "Hallazgos aún sin corrección",
           "column": "La columna <strong>Aún sin corrección</strong>, en la página Vulnerabilidades, en el detalle de vulnerabilidades de un host y en la tarjeta del host, cuenta los hallazgos del host para los que el proveedor aún no ha publicado una versión corregida, uno por vulnerabilidad. Aparece en rojo cuando alguno de ellos es crítico y en naranja cuando el más grave es alto, y su información emergente desglosa el recuento por gravedad.",
-          "hostchips": "En el detalle de vulnerabilidades de un host, el recuento de cada gravedad incluye solo las vulnerabilidades que tienen corrección, las que puede resolver. Las que aún no tienen corrección se cuentan en <strong>Aún sin corrección</strong>, a su lado, y al pasar el puntero sobre él se desglosan por gravedad. Haga clic en una gravedad para mostrar solo sus hallazgos que tienen corrección; vuelva a hacer clic para mostrar todos los hallazgos.",
+          "hostchips": "En el detalle de vulnerabilidades de un host, cada vulnerabilidad se cuenta una vez, con su gravedad más alta, en exactamente uno de tres estados: <strong>Actualización disponible</strong>, se ha publicado una versión corregida y una actualización la instala; <strong>Se corrige al reiniciar</strong>, la corrección ya está instalada y surte efecto cuando el host se reinicia; <strong>Aún sin corrección</strong>, el proveedor no ha publicado una versión corregida. El recuento de cada gravedad, bajo <strong>Actualización disponible</strong>, incluye solo las vulnerabilidades que corrige una actualización, aquellas sobre las que puede actuar actualizando; al pasar el cursor sobre los otros dos estados se desglosan por gravedad. Haga clic en una gravedad para listar todos los hallazgos de las vulnerabilidades que incluye su recuento, una fila por cada paquete al que afecta una vulnerabilidad, de modo que la lista coincide con el recuento. Una fila puede mostrar una gravedad menor que la que pulsó cuando la misma vulnerabilidad es más grave en otro paquete. Vuelva a hacer clic en la gravedad para mostrar todos los hallazgos.",
+          "macos": "Un hallazgo de macOS corregido solo en una versión principal más reciente de macOS tiene corrección, actualizar macOS, así que se cuenta bajo <strong>Actualización disponible</strong>, que indica cuántas de sus vulnerabilidades requieren actualizar macOS, por ejemplo <strong>Actualización disponible: 12 (3 requieren actualizar macOS)</strong>. Cada uno de estos hallazgos lleva la etiqueta <strong>Requiere actualizar macOS</strong>, y la página de vulnerabilidades y la tarjeta del host muestran con ese mismo nombre cuántos tiene un host. <strong>Mostrar solo los hallazgos que requieren actualizar macOS</strong> los enumera.",
           "grade": "El nivel de riesgo sigue contando todos los hallazgos, incluidos los que no tienen corrección, porque una vulnerabilidad crítica sin corrección pesa más que una baja sin corrección. Los hallazgos siempre se refieren solo a software realmente instalado en el host, en la versión instalada. Una errata de seguridad aún no aplicada en OpenBSD siempre tiene corrección, <code>syspatch</code>, así que nunca cuenta como aún sin corrección.",
           "dedupe": "Cuando una vulnerabilidad afecta a varios paquetes compilados desde el mismo código fuente, como una CVE del kernel en nueve paquetes del kernel, cuenta una sola vez en los totales por gravedad.",
           "alerting": "Que estos hallazgos generen alertas es decisión suya. <strong>Alertar sobre vulnerabilidades aún sin corrección</strong>, en Configuración, Alertas, está activado de forma predeterminada, porque una vulnerabilidad sin corrección sigue siendo una exposición: hasta que el proveedor publique una corrección, su página sobre la CVE suele describir una mitigación, y una alerta es la forma de enterarse. Desactivarlo solo silencia las alertas: la alerta <a href=\"alerting.html\">Severidad de CVE</a> cuenta solo las vulnerabilidades que tienen corrección, la alerta <a href=\"alerting.html#unfixed-cve\">Vulnerabilidad sin corrección del proveedor</a> no genera nada, y los hallazgos, la columna <strong>Aún sin corrección</strong> y el nivel de riesgo no cambian. Cada regla de alerta de estas dos condiciones puede seguir la configuración, alertar siempre sobre ellas o no alertar nunca. Un hallazgo de macOS que solo se corrige en una versión principal más reciente tiene corrección, actualizar macOS, así que sigue contando. Cada cambio en la configuración o en la elección de una regla queda registrado en el registro de auditoría."
+        },
+        "reboot": {
+          "title": "Hallazgos que se corrigen al reiniciar",
+          "what": "Cuando ya hay instalado un kernel más reciente y el host todavía ejecuta uno anterior, los hallazgos del kernel en ejecución que corrige el kernel instalado se marcan como <strong>Se corrige al reiniciar</strong>, junto con el kernel que los corrige, por ejemplo <strong>Se corrige al reiniciar (7.0.0-48 instalado)</strong>. No queda nada por actualizar: la corrección es reiniciar el host con el kernel instalado. La tarjeta del host y el detalle de vulnerabilidades del host muestran el recuento junto a un botón <strong>Reiniciar</strong>, que es el propio reinicio del host, con su confirmación, su rol y sus comprobaciones de seguridad. En la página Vulnerabilidades tienen su propia columna.",
+          "counted": "Estos hallazgos siguen contando en los totales por gravedad, el nivel de riesgo y la calificación, porque el kernel vulnerable es el que está en ejecución. No se cuentan bajo <strong>Actualización disponible</strong>, y hacer clic en una gravedad no los muestra; <strong>Mostrar solo los hallazgos que se corrigen al reiniciar</strong> los enumera. El primer análisis después del reinicio ya no los encuentra."
         }
       },
       "coverage": {
@@ -25537,7 +25619,8 @@
         "description": "El frontend de React utiliza la función {{c1}} para verificar los permisos del usuario. Los elementos de la interfaz se renderizan condicionalmente según estas verificaciones:",
         "title": "Verificaciones de Permisos del Frontend"
       },
-      "title": "Detalles de Implementación"
+      "title": "Detalles de Implementación",
+      "upgrade_grants": "La actualización que añade los roles <strong>Administrar Alertas</strong> y <strong>Administrar Aprovisionamiento</strong> concede ambos a los administradores y a cada usuario que ya tiene todos los demás roles, de modo que nadie pierde el acceso que tenía. Concédalos a cualquier otra persona en la sección <strong>Roles de seguridad</strong> de la página de ese usuario, en <strong>Usuarios</strong>."
     },
     "overview": {
       "description": "SysManage tiene más de 100 roles de seguridad individuales, agrupados por área funcional, y cada usuario puede tener cualquier combinación de ellos. El control de acceso basado en roles es parte de todas las ediciones, incluyendo la Comunidad; los roles para características que requieren una licencia (por ejemplo, gestión de secretos) solo tienen efecto donde se ha adquirido esa característica.",
@@ -25645,7 +25728,11 @@
       "manage_report_templates": "Administrar Plantillas de Informes",
       "manage_report_templates_desc": "Crear, editar y eliminar plantillas de informes y cambiar la marca del informe (nombre, colores y logotipo)",
       "manage_dynamic_secrets": "Administrar Secretos Dinámicos",
-      "manage_dynamic_secrets_desc": "Generar, revocar y reconciliar arrendamientos dinámicos de secretos de corta duración"
+      "manage_dynamic_secrets_desc": "Generar, revocar y reconciliar arrendamientos dinámicos de secretos de corta duración",
+      "manage_provisioning": "Administrar Aprovisionamiento",
+      "manage_alerting": "Administrar Alertas",
+      "manage_provisioning_desc": "Ver y cambiar el aprovisionamiento: orígenes de instalación, asignaciones de instalación, hosts descubiertos, medios de arranque, comprobaciones de preparación del host de aprovisionamiento, plantillas de aprovisionamiento y recursos de cómputo, y aprovisionar un host nuevo. Las páginas de aprovisionamiento se ocultan a los usuarios sin este rol",
+      "manage_alerting_desc": "Crear, editar y eliminar canales de notificación de alertas (correo electrónico, webhook, Slack, Teams) y enviar una prueba a través de uno. Un canal es una dirección a la que llama el servidor, y una prueba la llama al instante. Sin este rol, un usuario ve el nombre, el tipo y el estado de habilitación de cada canal, pero no su configuración, como las URL de webhook y los encabezados que pueden contener tokens"
     },
     "title": "Control de Acceso Basado en Roles - SysManage"
   },
@@ -26440,7 +26527,21 @@
       "link": "Identidad del agente →"
     },
     "whitepapers": "Para un resumen redactado para responsables de decisiones, lea los documentos técnicos sobre <a href=\"/whitepapers/architecture-trust-model.html\">arquitectura y modelo de confianza</a>, <a href=\"/whitepapers/post-quantum-readiness.html\">preparación poscuántica</a> y <a href=\"/whitepapers/data-privacy.html\">privacidad de datos</a>.",
-    "sdl_whitepaper": "Cómo se gestiona una notificación y cómo le llega una corrección: <a href=\"/whitepapers/secure-development-lifecycle.html\">Ciclo de vida de desarrollo seguro y divulgación de vulnerabilidades</a>."
+    "sdl_whitepaper": "Cómo se gestiona una notificación y cómo le llega una corrección: <a href=\"/whitepapers/secure-development-lifecycle.html\">Ciclo de vida de desarrollo seguro y divulgación de vulnerabilidades</a>.",
+    "model": {
+      "agent": "<a href=\"agent-capabilities.html\">Qué puede y qué no puede hacer el agente</a>",
+      "architecture": "<a href=\"architecture.html\">Arquitectura de seguridad</a>: de un clic a un cambio en un host",
+      "description": "Los mecanismos que permiten que solo la persona adecuada, a través del servidor adecuado, haga que un agente haga solo lo que cada host permite, con sus límites y cómo comprobarlos.",
+      "faq": "<a href=\"faq.html\">Preguntas frecuentes de seguridad para evaluadores</a>",
+      "hardening": "<a href=\"hardening.html\">Guía de endurecimiento</a>",
+      "ir": "<a href=\"incident-response.html\">Si algo está comprometido</a>",
+      "keys": "<a href=\"keys.html\">Confianza y claves</a>",
+      "vconn": "<a href=\"verified-connections.html\">Conexiones verificadas</a>",
+      "link": "Empiece por la Arquitectura de seguridad",
+      "threat": "<a href=\"threat-model.html\">Modelo de amenazas y radio de impacto</a>",
+      "title": "Cómo se protege la actuación sobre sus hosts",
+      "verify": "<a href=\"verify.html\">Compruébelo usted mismo</a>"
+    }
   },
   "security_page": {
     "features": "Características de Seguridad",
@@ -30477,5 +30578,509 @@
         "used": "insatisfacción, formato de binario, kit de construcción, firma de contenedor, semáforo de código y imágenes de prueba en CI."
       }
     }
+  },
+  "security_agentcap": {
+    "classes": {
+      "backups": "Copias de seguridad, restauraciones, copias de seguridad en la nube y la copia externa. Una restauración escribe archivos como root.",
+      "intro": "Cada comando que acepta el agente pertenece exactamente a una clase, y una prueba falla cuando se añade un comando nuevo sin ella. Un host acepta las clases indicadas en <code>command_policy</code> en su propio archivo de configuración (consulte <a href=\"../agent/configuration.html\">Configuración del agente</a>); el valor predeterminado, <code>all</code>, acepta todas las clases.",
+      "inventory": "Solo lectura: información del sistema y del hardware, paquetes instalados y disponibles, actualizaciones disponibles, servicios, procesos, usuarios, certificados, evidencias de cumplimiento, diagnósticos y paquetes de consultas. Siempre se acepta, porque SysManage la necesita para funcionar.",
+      "refusal": "Un comando de una clase que el host no acepta nunca llega a su controlador. El agente lo responde como rechazado por la política del host, el servidor lo anota en su registro de auditoría y la página del host enumera los comandos rechazados. Si el agente no puede leer el ajuste, solo acepta <code>inventory</code>.",
+      "scripts": "Código que el servidor envía para ejecutar: scripts, comandos de shell, secuencias de comandos, perfiles de gestión de la configuración, métricas personalizadas y planes de despliegue marcados como scripts.",
+      "security": "Análisis de malware, cuarentena y restauración de archivos, y descubrimiento de red.",
+      "system": "Servicios y procesos, reinicio y apagado, usuarios y grupos locales, el nombre de host, archivos y certificados, planes de despliegue, modo FIPS, swap, el reloj, y máquinas virtuales y contenedores.",
+      "th_class": "Clase",
+      "th_what": "Qué puede hacer en el host",
+      "title": "Las clases de comandos",
+      "updates": "Instalar, actualizar y eliminar paquetes, actualizaciones de versión, orígenes de paquetes y sus claves de firma, actualizaciones del agente y Ubuntu Pro. La instalación de un paquete ejecuta los propios scripts de instalación del paquete como root."
+    },
+    "crumb": "Qué puede y qué no puede hacer el agente",
+    "lead": "Cada tipo de comando que acepta el agente, con qué cuenta se ejecuta, qué funciones son potentes a propósito y los interruptores del host que las mantienen desactivadas.",
+    "meta_description": "Cada clase de comando que acepta el agente de SysManage, con qué cuenta se ejecuta, qué funciones son deliberadamente potentes, los interruptores que las mantienen desactivadas y lo que el agente nunca hace.",
+    "never": {
+      "config": "<strong>Reescribir su propia configuración.</strong> Las únicas excepciones son el primer inicio sin archivo de configuración, cuando escribe uno a partir de lo que descubrió, y el primer arranque de una copia creada con la clonación a una máquina virtual. Una prueba falla si cualquier otro código lo escribe.",
+      "half": "<strong>Aplicar a medias una solicitud mal formada.</strong> Las secuencias de comandos, los despliegues de archivos, los lotes de orígenes de paquetes y las listas de servicios se rechazan enteros cuando alguna entrada no es válida.",
+      "listen": "<strong>Escuchar conexiones.</strong> No abre ningún puerto TCP de escucha. Se conecta hacia fuera a su servidor. Solo escucha UDP brevemente mientras busca un servidor en el primer inicio sin archivo de configuración, y durante un análisis de descubrimiento de red que usted inicie.",
+      "protected": "<strong>Permitir que un comando sobrescriba su confianza.</strong> Los despliegues, planes, secuencias de comandos y restauraciones se rechazan cuando escribirían su configuración, sus claves, sus anclajes del servidor o su base de datos.",
+      "shell": "<strong>Construir un comando de shell a partir de un campo recibido</strong>, fuera de las funciones de scripts indicadas arriba. Los programas se ejecutan con listas de argumentos, y los valores que podrían interpretarse como opciones se rechazan o se colocan después de <code>--</code>.",
+      "title": "Lo que el agente nunca hace",
+      "url": "<strong>Instalar un paquete desde una URL</strong> que indique el servidor, ni actualizarse desde ningún sitio que no sea el repositorio de su propia configuración."
+    },
+    "next": {
+      "config": "<a href=\"../agent/configuration.html\">Configuración del agente</a>: la política de comandos, la ejecución de scripts y los ajustes de cuarentena.",
+      "harden": "<a href=\"hardening.html\">Guía de endurecimiento</a>: qué interruptores desactivar y cómo comprobarlos.",
+      "verify": "<a href=\"verify.html\">Compruébelo usted mismo</a>: lea el archivo sudoers instalado y vea un rechazo en el registro del agente."
+    },
+    "powerful": {
+      "ca": "Confianza en autoridades de certificación",
+      "ca_sw": "La política de comandos.",
+      "child": "Máquinas virtuales, contenedores y WSL",
+      "child_sw": "La política de comandos. Los invitados se crean con la ejecución de scripts desactivada.",
+      "config": "Gestión de la configuración (Ansible, DSC, Puppet, Salt, Chef)",
+      "config_sw": "<code>config_management.enabled</code>, <strong>activado</strong> de forma predeterminada para que las instalaciones existentes sigan funcionando. Desactívelo en los hosts que no lo necesiten. El helper de root solo ejecuta un playbook desde dentro de un comando firmado.",
+      "intro": "Algunas funciones ejecutan código o contenido que eligió un administrador, como root o SYSTEM, porque para eso existen. Cada una aparece aquí con el interruptor del host que la controla. Estos interruptores solo se leen del propio archivo de configuración del host; ningún mensaje del servidor los establece.",
+      "metrics": "Métricas personalizadas (Professional y superiores)",
+      "metrics_sw": "<code>script_execution.enabled</code>; ninguna se ejecuta con <code>require_approval</code>.",
+      "packages": "Instalación de paquetes",
+      "packages_sw": "La política de comandos. Los nombres se comprueban, y se rechaza una URL o una ruta de archivo indicada como nombre de paquete.",
+      "plans": "Planes de despliegue y despliegue de archivos",
+      "plans_sw": "El helper de root vuelve a comprobar la firma del servidor en cada paso y archivo, y cada tipo de paso se puede desactivar en sus reglas. Ningún plan puede escribir los propios archivos del agente.",
+      "repos": "Orígenes de paquetes de terceros",
+      "repos_sw": "La política de comandos y, en los hosts sin privilegios, la lista del helper con los directorios en los que puede escribir archivos de orígenes. Se rechazan los orígenes que desactivan la comprobación de firmas.",
+      "restore": "Restauraciones, y restauraciones en otro host o en una máquina virtual nueva",
+      "restore_sw": "La política de comandos. En el servidor, la restauración de una instantánea sin firmar debe confirmarse expresamente, y las restauraciones pueden requerir una segunda persona (Enterprise). Una restauración nunca recupera las propias claves ni la configuración del agente.",
+      "scripts": "Scripts, scripts guardados y programados",
+      "scripts_sw": "<code>script_execution.enabled</code>, desactivado de forma predeterminada. Con <code>script_execution.security.require_approval: true</code> el host solo ejecuta scripts aprobados en SysManage.",
+      "sequences": "Secuencias de comandos",
+      "sequences_sw": "Sus pasos de shell y de espera necesitan <code>script_execution.enabled</code>. Se rechaza la secuencia entera si algún paso está mal formado.",
+      "shell": "Comandos de shell",
+      "shell_sw": "<code>script_execution.enabled</code>, desactivado de forma predeterminada; se rechazan directamente con <code>require_approval</code>.",
+      "terminal": "Un terminal remoto está previsto y no está construido. Cuando lo esté, estará desactivado salvo que la propia configuración del host lo active.",
+      "th_class": "Clase",
+      "th_feature": "Función",
+      "th_switch": "Qué lo controla en el host",
+      "title": "Potentes a propósito"
+    },
+    "runs_as": {
+      "arch": "En Arch Linux el agente compila su nueva versión desde el AUR con <code>makepkg</code>, que comprueba los archivos de origen con las sumas de comprobación del PKGBUILD, y el asistente de root instala el resultado con <code>pacman -U</code>. No hay ningún archivo de paquete publicado que el servidor pueda avalar, por lo que esta es la única actualización del agente sin un SHA-256 firmado por el servidor.",
+      "openbsd": "En OpenBSD el agente se ejecuta como root de forma predeterminada. Si lo ejecuta como <code>_sysmanage</code>, sus líneas de <code>doas.conf</code> permiten el asistente de root sin argumentos y unos pocos comandos exactos, nunca un comando con cualquier argumento; el asistente solo ejecuta las formas de comando que usa el agente.",
+      "package_files": "Un archivo de paquete que descarga el agente, como una versión de restate para copias de seguridad o una nueva versión del agente, solo lo instala el asistente de root, y solo cuando el servidor ha firmado el SHA-256 del archivo, que el propio servidor obtiene del editor. El asistente copia el archivo a un lugar al que solo root puede acceder, comprueba la copia e instala esa copia.",
+      "root_how": "Ya los tiene. La firma del comando, la política de comandos del host y las comprobaciones de entrada son los controles.",
+      "root_platforms": "Alpine Linux, OpenBSD y macOS",
+      "services": "La cuenta del agente puede iniciar, detener y reiniciar servicios normales a través del asistente de root. Por tanto, un código que se ejecute con esa cuenta podría detener un servicio y dejarlo fuera de servicio. Es un riesgo conocido de denegación de servicio, aceptado porque no otorga derechos de administrador; las unidades de rescate, de emergencia y otras que cambian el funcionamiento del host se rechazan.",
+      "th_account": "Cuenta",
+      "th_platform": "Plataforma",
+      "th_root": "Cómo obtiene derechos de administrador",
+      "title": "Con qué cuenta se ejecuta el agente",
+      "unpriv_how": "Mediante su archivo sudoers (<code>/etc/sudoers.d/sysmanage-agent</code> en Linux), que enumera los comandos exactos que puede ejecutar, y mediante el helper de root <code>sysmanage-agent-helper</code>, que comprueba sus propios argumentos y lee sus reglas del archivo <code>/etc/sysmanage-agent-helper.json</code>, propiedad de root.",
+      "unpriv_platforms": "Debian y Ubuntu, familia Red Hat, SUSE, Arch Linux, FreeBSD, NetBSD",
+      "windows": "Microsoft Windows",
+      "windows_how": "Ya los tiene, como en las plataformas en las que se ejecuta como root."
+    },
+    "title": "Qué puede y qué no puede hacer el agente"
+  },
+  "security_arch": {
+    "boundaries": {
+      "agent_link": "<strong>Servidor y agente.</strong> Todo lo que informa un agente se trata como no fiable: cada mensaje solo puede afectar a su propio host, sus campos se comprueban y se acotan antes de almacenarse, y un agente que inunda el servidor solo ralentiza su propia conexión. Todo lo que envía el servidor debe llevar una firma válida para ese host.",
+      "app": "<strong>La aplicación y sus almacenes.</strong> La aplicación tiene las credenciales de la base de datos y su propio token para OpenBAO. Ese token es un token de mínimo privilegio, no el token raíz de OpenBAO. Los secretos que deben permanecer en la base de datos, como la clave de Ubuntu Pro y la clave de la API de NVD, están cifrados allí.",
+      "federation": "<strong>Controlador y sitio.</strong> En una federación, cada solicitud entre un controlador y un sitio se firma y se comprueba con el certificado de la otra parte anclado en la inscripción. Los informes de un sitio solo pueden afectar a los registros de ese sitio.",
+      "host": "<strong>La cuenta del agente y root.</strong> En los hosts donde el agente se ejecuta sin privilegios, su archivo de configuración pertenece a root, de modo que nada que se ejecute como el agente puede activar la ejecución de scripts ni ampliar la política de comandos. El archivo sudoers y las reglas del helper pertenecen solo a root.",
+      "intro": "Un límite de confianza es un lugar donde los datos pasan de algo menos fiable a algo más fiable, por lo que se comprueban allí. Una instalación de SysManage tiene estos:",
+      "network": "<strong>La red y nginx.</strong> nginx es el único proceso que escucha en la red. La aplicación y OpenBAO escuchan en la interfaz de bucle invertido. Si se le pide que escuche en todas las interfaces, la aplicación escucha en la interfaz de bucle invertido en su lugar y lo indica, salvo que su configuración reconozca la elección con <code>api.allow_public_bind</code>.",
+      "supply": "<strong>El proveedor y su servidor.</strong> Los motores con licencia son código nativo que se carga en el servidor, por lo que cada paquete debe llevar firmas válidas de una clave compilada en el servidor; cualquier otra cosa no se carga. Los paquetes del agente y del servidor proceden de repositorios firmados, y el agente nunca instala un paquete desde una URL que indique el servidor.",
+      "tenants": "<strong>Inquilino e inquilino.</strong> Con la multitenencia activada, cada inquilino tiene su propia base de datos, a la que se accede con credenciales concedidas por OpenBAO, de modo que no hay ninguna tabla compartida que se pueda filtrar por error. Consulte <a href=\"multi-tenancy.html\">Seguridad multitenant</a>.",
+      "title": "Límites de confianza"
+    },
+    "crumb": "Arquitectura de seguridad",
+    "lead": "El camino que sigue un cambio desde un clic en la interfaz web hasta un programa que se ejecuta en un host gestionado, cada comprobación por el camino y de qué protege cada comprobación.",
+    "meta_description": "El camino desde un clic en SysManage hasta un cambio en un host gestionado, cada comprobación por el camino, de qué protege cada una y dónde están los límites de confianza.",
+    "next": {
+      "agent": "<a href=\"agent-capabilities.html\">Qué puede y qué no puede hacer el agente</a>: las clases de comandos, las funciones deliberadamente potentes y sus interruptores.",
+      "harden": "<a href=\"hardening.html\">Guía de endurecimiento</a>: una lista de comprobación desde la instalación hasta la producción.",
+      "keys": "<a href=\"keys.html\">Confianza y claves</a>: cada clave, quién la tiene y qué abre.",
+      "threat": "<a href=\"threat-model.html\">Modelo de amenazas y radio de impacto</a>: cada atacante, qué lo detiene y qué da el compromiso de cada componente.",
+      "title": "Páginas relacionadas"
+    },
+    "path": {
+      "agent": "<strong>Las comprobaciones propias del agente.</strong> Antes de que se ejecute cualquier controlador, el agente comprueba la firma con las claves de comandos del servidor, que solo acepta bajo la identidad del servidor que ancló: el comando debe ser para este host, no estar caducado y llevar un nonce que no haya visto antes. Un agente que todavía no tiene las claves de comandos, durante una actualización, ejecuta comandos sin firmar con una advertencia, salvo que su configuración establezca <code>security.require_signed_commands: true</code>; una vez que las tiene, nunca vuelve atrás. Después comprueba la política de comandos del propio host, es decir, las clases de comandos que este host acepta. El controlador valida cada campo con una gramática estricta (nombres de paquetes, nombres de servicios, rutas, direcciones) y pasa los argumentos como una lista, nunca a través de un shell. Los scripts y los comandos de shell necesitan además <code>script_execution.enabled</code> en el propio archivo de configuración del host, que está desactivado de forma predeterminada. <em>Protege contra:</em> comandos falsificados, repetidos y mal dirigidos, y entradas diseñadas para colar una opción, una ruta o un segundo comando.",
+      "alt": "Los ocho pasos desde un usuario con sesión iniciada hasta un cambio en un host gestionado: sesión, autorización, aprobación de cuatro ojos opcional y la cola firmada en el servidor; entrega sobre TLS, las comprobaciones del agente, el paso privilegiado y el registro de auditoría en el host.",
+      "audit": "<strong>El resultado, y el registro de auditoría en ambos lados.</strong> El agente informa del resultado. El servidor anota cada cambio realizado a través de su API en su registro de auditoría, y sella el registro en una cadena de hashes con clave que revela una entrada editada, eliminada o reordenada. El agente registra el tipo de cada comando y los nombres de sus parámetros (los secretos se ocultan), registra cada rechazo, y el helper de root escribe una línea en el registro del sistema por cada decisión que toma. Un comando rechazado por la política del host aparece en la página del host en SysManage. <em>Protege contra:</em> acciones de las que nadie puede dar cuenta después.",
+      "caption": "El lado del servidor (arriba) y el lado del host (abajo). El recuadro discontinuo es opcional; todos los demás pasos se aplican a todos los comandos.",
+      "four_eyes": "<strong>Una segunda persona, para el poder sobre toda la flota (Enterprise).</strong> Cuando la aprobación de cuatro ojos está activada, una acción dirigida a más hosts que el umbral del inquilino, o una serie de comandos de un solo host de una misma persona que en total supera ese umbral dentro de un intervalo de tiempo, espera a una segunda persona que tenga el mismo rol. La aprobación ejecuta exactamente la solicitud almacenada. Está desactivada de forma predeterminada. <em>Protege contra:</em> que una sola cuenta de administrador robada, o un solo error, alcance a toda la flota a la vez.",
+      "privilege": "<strong>El paso privilegiado.</strong> En Debian, Ubuntu, Red Hat, SUSE y Arch Linux, FreeBSD y NetBSD, el agente se ejecuta con la cuenta sin privilegios <code>sysmanage-agent</code>. Solo obtiene root a través de su archivo sudoers y de un pequeño helper propiedad de root, <code>sysmanage-agent-helper</code>, que solo acepta las formas de comando que construye el agente y vuelve a comprobar la firma del servidor en los pasos de despliegue. El helper lee sus reglas de un archivo propiedad de root que el agente no puede cambiar. En Alpine Linux, OpenBSD y macOS el agente se ejecuta como root, y en Windows como SYSTEM: allí la firma, la política de comandos y las comprobaciones de entrada son los controles. Consulte <a href=\"../agent/privileged-execution.html\">Ejecución privilegiada</a>. <em>Protege contra:</em> que un fallo o la toma del proceso del agente se convierta en el control total del host.",
+      "queue": "<strong>La cola y la firma.</strong> El servidor nunca habla con un agente desde el código que atiende una solicitud. Escribe el comando en una cola de mensajes de su base de datos y lo firma en ese momento con Ed25519 y con ML-DSA-87. La firma cubre el comando y sus parámetros, el único host al que va dirigido, cuándo se emitió, cuándo caduca y un nonce aleatorio. Una fila escrita directamente en la tabla de la cola no lleva firma. <em>Protege contra:</em> alguien que puede escribir en la base de datos, retransmitir mensajes o repetir mensajes antiguos, pero no tiene las claves de firma del servidor.",
+      "roles": "<strong>La autorización de la API.</strong> Cada ruta que puede enviar un comando a un host comprueba un rol para esa acción concreta (más de cien roles granulares, en todas las ediciones) y busca el host solo en el propio inquilino de quien llama. Una comprobación en la compilación falla cuando una ruta nueva que envía comandos no comprueba ningún rol, y unas pruebas generadas demuestran que se rechaza a un usuario al que le falta el rol de la ruta y que un usuario de otro inquilino no puede nombrar el host. <em>Protege contra:</em> que un usuario con sesión iniciada haga más de lo que su trabajo requiere, y que un inquilino alcance a otro.",
+      "session": "<strong>La sesión del usuario.</strong> Una persona inicia sesión con una contraseña (almacenada como hash Argon2) y, donde esté configurado o sea obligatorio, un segundo factor; los usuarios de inicio de sesión único inician sesión a través de su proveedor de identidad. Cada inicio de sesión es una sesión que el servidor puede terminar: cerrar la sesión la termina, y un cambio de contraseña, un cambio del segundo factor, o el bloqueo, la desactivación o la eliminación de una cuenta terminan todas las sesiones de esa cuenta. Una clave de API se almacena solo como hash, y una clave con el ámbito <code>read</code> solo puede leer. <em>Protege contra:</em> contraseñas adivinadas y robadas, y un token que sobrevive al derecho de la persona a usarlo.",
+      "title": "De un clic a un cambio en un host",
+      "transport": "<strong>Entrega.</strong> El agente abre la conexión, saliente hacia el puerto 443, y nada se conecta a él. La protege TLS 1.2 o posterior, con intercambio de claves híbrido poscuántico donde ambos extremos lo admiten. El agente ancla la autoridad de certificación y la clave de su servidor, de modo que se rechaza un servidor o un proxy que presente otra clave aunque su certificado lo haya emitido una autoridad de confianza. El agente presenta un certificado de cliente propio, que una instalación nueva exige desde su primer inicio. Dentro de TLS, el agente y el servidor mantienen un canal poscuántico propio. Consulte <a href=\"mtls.html\">Certificados de agente y TLS</a> y <a href=\"pq-channel.html\">El canal poscuántico del agente</a>. <em>Protege contra:</em> escuchas, un intermediario (man in the middle) y un certificado falsificado o emitido indebidamente."
+    },
+    "title": "Arquitectura de seguridad",
+    "why": {
+      "p1": "El agente se ejecuta en cada host gestionado con el poder de instalar software, cambiar la configuración y reiniciar servicios. Eso es el producto, y también es la propiedad más peligrosa que tiene una herramienta de gestión de sistemas. El objetivo del diseño es que solo la persona adecuada, a través del servidor adecuado, pueda hacer que un agente haga solo lo que ese host permite, y que el compromiso de cualquier pieza quede contenido en lugar de extenderse a toda la flota.",
+      "p2": "Esta página sigue una acción de principio a fin. Después, el <a href=\"threat-model.html\">modelo de amenazas</a> toma cada atacante por turno y dice qué detienen estas comprobaciones y qué no.",
+      "title": "Por qué es importante"
+    }
+  },
+  "security_faq": {
+    "a": {
+      "airgap": "Sí. Los paquetes, las actualizaciones y los motores llegan a un servidor aislado (air-gap) en soportes físicos, y allí se comprueban de la misma manera. Consulte <a href=\"../administration/airgap-deployment.html\">Despliegue Air-Gap</a>.",
+      "audit": "Cada cambio realizado a través de la API está en el registro de auditoría, sellado en una cadena de hashes con clave que revela entradas editadas, eliminadas y reordenadas, y los agentes y el helper de root mantienen sus propios registros en cada host. Consulte <a href=\"verify.html\">Compruébelo usted mismo</a>.",
+      "breach_server": "El servidor tiene las claves que firman los comandos, por lo que quien lo controle puede dar órdenes a cada host conectado dentro de lo que cada host permite. Eso es cierto para cualquier producto de este tipo; lo que importa es cómo se acota y cómo se recupera usted. Consulte <a href=\"threat-model.html#blast-server\">el radio de impacto del servidor</a> y <a href=\"incident-response.html\">Si algo está comprometido</a>.",
+      "breach_vendor": "Usted ejecuta el servidor; nosotros no tenemos ninguna de sus claves ni acceso a él. Un servidor sin clave de licencia nunca se pone en contacto con nosotros. Un servidor con licencia contacta con nuestro servicio de licencias para comprobar su licencia y descargar motores, y solo carga motores cuyas firmas se verifican con claves integradas en él, de modo que controlar solo el servicio de licencias no permite introducir código en su servidor. Controlar nuestra cadena de compilación y firma sí lo permitiría: ese es el riesgo que hay que sopesar, y la razón por la que una instalación aislada (air-gap) toma los motores y los paquetes de soportes que usted inspecciona.",
+      "forge": "No sin las claves de firma del servidor. Cada comando se firma para un host, con una caducidad y un nonce, y los agentes rechazan todo lo que esté sin firmar, mal dirigido, caducado o repetido. La propia conexión está protegida por TLS, una identidad del servidor anclada, certificados de cliente y un canal poscuántico. Consulte <a href=\"architecture.html\">Arquitectura de seguridad</a>.",
+      "phone_home": "El agente solo habla con su servidor y con lo que el propio host está configurado para usar: sus repositorios de paquetes, su almacenamiento de copias de seguridad y los servicios que usted active para él, como Ubuntu Pro. El servidor solo se conecta hacia fuera para los servicios que usted usa, como el servicio de licencias cuando tiene una clave de licencia y las fuentes de vulnerabilidades que active.",
+      "port": "No. Se conecta hacia fuera a su servidor en el puerto 443 y mantiene esa conexión abierta. Nada en la red puede conectarse a él.",
+      "root": "Puede hacer lo que cada host permite, y cada host lo decide en su propio archivo de configuración, que el servidor no puede cambiar. Los scripts y los comandos de shell están desactivados salvo que un host los active. Un host también puede limitar las clases de comandos que acepta; con el valor predeterminado, que acepta todo lo que ofrece su edición, instalar un paquete o restaurar archivos es una forma de ejecutar código como root incluso con los scripts desactivados. Un host configurado para aceptar solo comandos de inventario no le da al servidor nada más que su inventario. Consulte <a href=\"agent-capabilities.html\">Qué puede y qué no puede hacer el agente</a>.",
+      "stolen_admin": "Un segundo factor al iniciar sesión, sesiones que terminan cuando cambia la contraseña y, en la edición Enterprise, la aprobación de cuatro ojos, que hace que las acciones sobre más hosts que su umbral, y las series de comandos que en total lo superan, esperen a una segunda persona. Consulte <a href=\"hardening.html\">Guía de endurecimiento</a>.",
+      "tenants": "Cada inquilino tiene su propia base de datos, y la compilación ejecuta pruebas que prueban cada ruta que envía comandos contra los hosts de otro inquilino. Consulte <a href=\"multi-tenancy.html\">Seguridad multitenant</a>."
+    },
+    "crumb": "Preguntas frecuentes de seguridad",
+    "lead": "Las preguntas que hacen los equipos de seguridad sobre un producto de gestión de sistemas, respondidas brevemente, con enlaces a los detalles.",
+    "meta_description": "Respuestas breves y directas a las preguntas que hacen los equipos de seguridad sobre un producto de gestión de sistemas, con enlaces a los detalles, y cómo gestiona SysManage los informes de vulnerabilidades y publica las correcciones de seguridad.",
+    "process": {
+      "advisory": "<strong>Avisos:</strong> una corrección se publica con un aviso de seguridad, y los detalles se publican una vez que la corrección está disponible. No hay un programa de recompensas por errores remunerado.",
+      "gates": "<strong>Comprobaciones en cada cambio:</strong> análisis estático y escáneres de dependencias, reglas escritas para los peligros propios de este código (un comando construido a partir de un campo que recibió el servidor, una ruta sin comprobación de rol, un nuevo comando sudo), pruebas basadas en propiedades que alimentan cada validador con entradas mal formadas, pruebas para las clases de debilidades más peligrosas y comprobaciones de los archivos sudoers del agente frente a escaladas conocidas. Una corrección de un problema de seguridad incluye una prueba que falla si el problema vuelve. Consulte <a href=\"scanning.html\">Análisis de seguridad</a>.",
+      "lifecycle": "<strong>El proceso completo</strong> se describe en el documento técnico <a href=\"/whitepapers/secure-development-lifecycle.html\">Ciclo de vida de desarrollo seguro y divulgación de vulnerabilidades</a>.",
+      "report": "<strong>Notificación:</strong> use la notificación privada de vulnerabilidades de GitHub para el repositorio sysmanage, o escriba a security@sysmanage.org. Acusamos recibo de un informe en un plazo de 48 horas y damos una evaluación inicial en un plazo de 7 días. Consulte <a href=\"reporting.html\">Notificar una vulnerabilidad</a>.",
+      "title": "Divulgación y cómo se publican las correcciones",
+      "versions": "<strong>Versiones compatibles:</strong> las correcciones de seguridad se incorporan a la línea de versiones actual, como una nueva compilación de ella. Actualice a la compilación más reciente para obtener una corrección. La misma política se aplica al agente."
+    },
+    "q": {
+      "airgap": "¿Puede funcionar aislado de la red (air-gap)?",
+      "audit": "¿Podemos demostrar quién hizo qué?",
+      "breach_server": "¿Y si se vulnera nuestro servidor de SysManage?",
+      "breach_vendor": "¿Y si se vulnera a ustedes, el proveedor?",
+      "forge": "¿Puede alguien que entre en nuestra red o en nuestra base de datos enviar comandos a los hosts?",
+      "phone_home": "¿El agente o el servidor hablan con alguien más?",
+      "port": "¿El agente escucha en un puerto?",
+      "root": "¿Puede su servidor ejecutar cualquier cosa como root en mis hosts?",
+      "stolen_admin": "¿Qué impide que una sola cuenta de administrador robada borre toda la flota?",
+      "tenants": "¿Puede un inquilino llegar a los hosts o a los datos de otro?"
+    },
+    "title": "Preguntas frecuentes de seguridad para evaluadores"
+  },
+  "security_harden": {
+    "crumb": "Guía de endurecimiento",
+    "defaults": "<strong>Lo que ya está activado.</strong> Una instalación nueva genera sus propios secretos, exige certificados de agente desde su primer inicio, firma cada comando, mantiene la aplicación en la interfaz de bucle invertido detrás de nginx y entrega cada agente con la ejecución de scripts desactivada. Los elementos siguientes cierran lo que los valores predeterminados dejan abierto, y no deshacen nada.",
+    "hosts": {
+      "config_mgmt": "<strong>Desactive la gestión de la configuración donde no se use:</strong> <code>config_management.enabled: false</code>. Está activada de forma predeterminada para que las instalaciones existentes sigan funcionando, y un perfil de configuración ejecuta código como root. <em>Comprobación:</em> <code>grep -A1 '^config_management' /etc/sysmanage-agent.yaml</code>.",
+      "files": "<strong>Compruebe los propios archivos del agente.</strong> <em>Comprobación:</em> <code>ls -ld /etc/sysmanage-agent.yaml /etc/sysmanage-agent /var/lib/sysmanage-agent</code> muestra la configuración como propiedad de root y legible solo por el grupo <code>sysmanage-agent</code> (<code>0640</code>), y los dos directorios cerrados a los demás usuarios. En Windows, solo SYSTEM y Administrators pueden abrir <code>C:\\ProgramData\\SysManage</code>.",
+      "helper": "<strong>Recorte las reglas del helper de root</strong> en los hosts donde el agente se ejecuta sin privilegios. Cada sección de <code>/etc/sysmanage-agent-helper.json</code> se puede establecer en <code>false</code> (por ejemplo <code>plan_steps</code> en un host que nunca recibe planes de despliegue); una función que necesita una sección que usted desactive deja de funcionar en ese host. <em>Comprobación:</em> <code>ls -l /etc/sysmanage-agent-helper.json</code> lo muestra como propiedad de root y modificable solo por root, lo que el helper exige antes siquiera de leer el archivo.",
+      "policy": "<strong>Restrinja la política de comandos.</strong> Un host gestionado por otros medios, o uno que solo quiera vigilar, necesita <code>command_policy: {allow: [inventory]}</code>. Los demás solo necesitan las clases que usted use; consulte <a href=\"agent-capabilities.html\">Qué puede y qué no puede hacer el agente</a>. <em>Comprobación:</em> la página del host muestra las acciones rechazadas como desactivadas en el archivo de configuración del agente del host, y un comando rechazado aparece en su lista de comandos rechazados.",
+      "scripts": "<strong>Deje la ejecución de scripts desactivada</strong> (<code>script_execution.enabled: false</code>, el valor predeterminado) dondequiera que no se necesiten scripts. Donde se necesiten, añada <code>script_execution.security.require_approval: true</code> para que solo se ejecuten scripts aprobados. Las secuencias de comandos nunca quedan retenidas a la espera de aprobación de scripts: no llevan aprobación y las construyen funciones de SysManage, no las escribe una persona, y sus pasos de shell ya necesitan la ejecución de scripts activada. <em>Comprobación:</em> <code>grep -A3 '^script_execution' /etc/sysmanage-agent.yaml</code>.",
+      "title": "Lo que acepta cada host"
+    },
+    "lead": "Una lista de comprobación desde la instalación hasta la producción. Cada elemento dice qué hacer y cómo comprobar que está en vigor.",
+    "meta_description": "Una lista de comprobación para llevar una instalación de SysManage desde la primera instalación hasta la producción: TLS y anclaje, segundos factores, roles de mínimo privilegio, restricción de lo que acepta cada host, ubicación en la red, OpenBAO, copias de seguridad y registros, cada uno con cómo comprobarlo.",
+    "next": {
+      "best": "<a href=\"best-practices.html\">Prácticas recomendadas de seguridad</a>: más orientación sobre secretos, cuentas y hosts.",
+      "production": "<a href=\"../deployment/production-checklist.html\">Lista de comprobación para producción</a>: el resto de un despliegue en producción.",
+      "verify": "<a href=\"verify.html\">Compruébelo usted mismo</a>: cómo comprueba un auditor estas afirmaciones en un sistema en ejecución."
+    },
+    "people": {
+      "api": "<strong>Limite el ámbito de las claves de API.</strong> Use el ámbito <code>read</code> para todo lo que solo lee, mantenga corta la caducidad de cada clave (un año es lo máximo permitido) y revoque las claves que nadie usa. <em>Comprobación:</em> la lista de claves de API en el perfil de cada usuario.",
+      "four_eyes": "<strong>Active la aprobación de cuatro ojos (Enterprise)</strong> y establezca el número de hosts a partir del cual debe aprobar una segunda persona. <em>Comprobación:</em> como prueba, dirija una acción a más hosts que el umbral y compruebe que espera en la tarjeta <strong>Solicitudes a la espera de aprobación</strong>.",
+      "mfa": "<strong>Exija un segundo factor</strong> para cada cuenta que pueda cambiar hosts, y sobre todo para los administradores. Los usuarios que inician sesión mediante inicio de sesión único dependen del segundo factor de su propio proveedor de identidad, así que exíjalo allí. <em>Comprobación:</em> inicie sesión con cada una de esas cuentas y confirme que se pide el segundo factor; consulte <a href=\"authentication.html\">Autenticación</a>.",
+      "recovery": "<strong>Proteja al administrador de recuperación.</strong> Inicia sesión sin segundo factor por diseño, desde <code>/etc/sysmanage.yaml</code>. Mantenga su contraseña larga y única, y mantenga ese archivo legible solo por root y por el servidor. <em>Comprobación:</em> <code>ls -l /etc/sysmanage.yaml</code> muestra <code>root</code> como propietario y ningún acceso para otros usuarios.",
+      "roles": "<strong>Dé a cada persona solo los roles que requiere su trabajo.</strong> Reserve a muy pocas personas los roles que cambian quién puede hacer qué (Editar Roles de Seguridad del Usuario), los ajustes de todo el servidor (Administrar configuraciones del servidor) y los inquilinos (Administrar Inquilinos). <em>Comprobación:</em> revise los roles de cada usuario en <strong>Usuarios</strong>; consulte <a href=\"rbac.html\">Control de acceso basado en roles</a>.",
+      "title": "Personas y cuentas"
+    },
+    "server": {
+      "backup": "<strong>Haga copia de seguridad del servidor y pruebe la restauración.</strong> El directorio de certificados, la configuración, los archivos de OpenBAO y la base de datos son, en conjunto, las llaves de su flota: guarde la copia de seguridad en un lugar que el servidor no pueda sobrescribir. Consulte <a href=\"../administration/backup.html\">Realizar copias de seguridad y recuperar el servidor</a>. <em>Comprobación:</em> reconstruya un servidor de prueba a partir de la copia de seguridad y compruebe que los agentes se vuelven a conectar.",
+      "bao": "<strong>Mantenga el token raíz de OpenBAO fuera del alcance del servidor.</strong> El servidor usa un token propio de mínimo privilegio. Copie <code>/var/lib/openbao/init.json</code> a un depósito en custodia lejos del servidor, y considere desellar OpenBAO desde otro servicio de claves para que la clave de desellado no esté junto a él. <em>Comprobación:</em> el token de <code>/etc/sysmanage/openbao-token</code> no es el token raíz de <code>init.json</code>.",
+      "keys": "<strong>Dé a los secretos almacenados sus propias claves.</strong> En una instalación nueva, antes de que nadie inicie sesión, establezca <code>security.mfa_encryption_key</code> y <code>security.at_rest_encryption_key</code> en <code>/etc/sysmanage.yaml</code>, para que sustituir más adelante el secreto de firma de sesiones no los haga ilegibles. Consulte <a href=\"keys.html\">Confianza y claves</a>.",
+      "logs": "<strong>Envíe los registros a un lugar que el servidor no pueda reescribir.</strong> Reenvíe el registro del servidor, el registro de cada agente y el registro del sistema de los hosts gestionados (donde el helper de root escribe una línea por cada decisión) a un recopilador de registros propio. El servidor registra la cabeza de la cadena de auditoría en cada pasada de sellado, de modo que una copia en otro lugar revela si las entradas de auditoría más recientes se eliminan después. <em>Comprobación:</em> como usuario con Ver Registro de Auditoría, llame a <code>GET /api/v1/audit-log/chain/verify</code> y compare la cabeza que indica con su registro reenviado.",
+      "network": "<strong>Mantenga nginx como único proceso en escucha.</strong> No establezca <code>api.allow_public_bind</code>. Coloque el servidor donde los agentes puedan llegar al puerto 443 y los administradores a la interfaz web, y en ningún otro sitio; los agentes no necesitan ningún puerto entrante. <em>Comprobación:</em> <code>ss -tlnp</code> en el servidor solo muestra nginx en direcciones públicas, y en un host gestionado no muestra ningún puerto para el agente.",
+      "title": "El servidor",
+      "update": "<strong>Mantenga el servidor y los agentes actualizados.</strong> Las correcciones de seguridad se publican en nuevas versiones; consulte <a href=\"faq.html#process\">cómo se publican las correcciones de seguridad</a>. Actualice el servidor antes que sus agentes.",
+      "otlp": "<strong>Enviar las métricas mediante TLS.</strong> Los recolectores que SysManage despliega envían de forma predeterminada las métricas en texto plano al receptor OTLP (puerto 4317), para que los receptores que no aceptan TLS sigan funcionando. En cuanto su receptor acepte TLS, active <strong>Enviar métricas mediante TLS</strong> en la tarjeta <strong>Integración de Grafana</strong>, pegue el certificado de la CA del receptor en <strong>Certificado de CA del receptor (PEM, opcional)</strong> si una CA privada firmó su certificado, y vuelva a desplegar OpenTelemetry en cada host. Consulte <a href=\"verified-connections.html#otlp-tls\">Conexiones verificadas</a>. <em>Comprobación:</em> en un host, la configuración del recolector (por ejemplo <code>/etc/otelcol-contrib/config.yaml</code>) muestra <code>insecure: false</code> bajo <code>tls</code> (<code>insecure = false</code> en el <code>config.alloy</code> de Alloy), y el receptor sigue mostrando las métricas del host."
+    },
+    "title": "Guía de endurecimiento",
+    "transport": {
+      "enroll": "<strong>Inscriba los agentes con un token de inscripción creado por una versión actual del servidor.</strong> Lleva la huella digital de la identidad del servidor, de modo que incluso la primera conexión del agente se comprueba en lugar de darse por fiable. <em>Comprobación:</em> el token termina en <code>.pq1.</code> seguido de 64 caracteres hexadecimales.",
+      "mtls": "<strong>Haga obligatorios los certificados de agente.</strong> Un servidor actualizado desde una versión anterior conserva su modo antiguo; siga <a href=\"mtls.html\">Certificados de agente y TLS</a> para llegar a Obligatorio sin dejar desconectado a ningún host. <em>Comprobación:</em> la tarjeta <strong>Certificados de agente (TLS mutuo)</strong> de Configuración muestra Obligatorio y cuenta que todos los hosts aprobados presentan un certificado válido.",
+      "pin": "<strong>Deje el anclaje activado.</strong> Establezca <code>server.tls_inspection: true</code> en un agente solo donde un proxy vuelva a firmar todo el tráfico, y nunca desactive la verificación de certificados. <em>Comprobación:</em> <code>grep -E 'tls_inspection|verify_ssl' /etc/sysmanage-agent.yaml</code> muestra que ninguno de los dos está configurado para debilitar las comprobaciones.",
+      "pq": "<strong>Exija el canal poscuántico</strong> una vez que todos los agentes lo admitan; consulte <a href=\"pq-channel.html\">El canal poscuántico del agente</a>. <em>Comprobación:</em> el recuento de hosts en el canal de la tarjeta de Configuración coincide con su flota.",
+      "signed": "<strong>Rechace los comandos sin firmar desde el principio.</strong> Establezca <code>security.require_signed_commands: true</code> en la configuración de cada agente una vez que su servidor firme los comandos. Un agente que ya tiene las claves de comandos rechaza de todos modos los comandos sin firmar; este ajuste cierra el intervalo previo a ese momento. <em>Comprobación:</em> en un servidor de prueba, inserte un comando para un host directamente en la tabla de la cola de mensajes y compruebe que el agente lo rechaza en su registro.",
+      "title": "Conexiones"
+    }
+  },
+  "security_ir": {
+    "crumb": "Si algo está comprometido",
+    "first": "<strong>Antes de cambiar nada,</strong> copie lo que necesitará para averiguar qué ocurrió: la base de datos y los registros del servidor, y los registros que reenvía desde el servidor y los hosts. Rotar claves y reconstruir máquinas destruye pruebas.",
+    "host": {
+      "rebuild": "<strong>Reconstrúyalo</strong> e inscríbalo de nuevo como un host nuevo.",
+      "remove": "<strong>Elimínelo.</strong> Elimine el host en SysManage: su token y su certificado dejan de funcionar de inmediato. Revocar solo su certificado también lo desconecta mientras el TLS mutuo sea obligatorio.",
+      "sent": "<strong>Revise lo que pudo haber enviado.</strong> Un host solo puede informar sobre sí mismo, así que trate su inventario y sus resultados recientes como no fiables. Rote todo lo que se haya desplegado en él: claves SSH, certificados y secretos.",
+      "storage": "<strong>Si almacenaba copias de seguridad de otros hosts,</strong> considere leídas las que no estaban cifradas, compruebe cada repositorio que contenga y confíe en la copia externa para todo lo que pueda haber cambiado. Si ejecutaba máquinas virtuales, compruebe sus invitados.",
+      "title": "Un host gestionado comprometido"
+    },
+    "keys": {
+      "backup": "<strong>Clave secreta de copia de seguridad, filtrada:</strong> rote la clave de la política de copia de seguridad; las copias nuevas usan la clave nueva, y las copias escritas con la antigua siguen siendo legibles para quien la tenga. Perdida sin ninguna copia exportada: las copias de seguridad escritas con ella no se pueden restaurar.",
+      "ca": "<strong>Autoridad de certificación o clave de identidad, perdidas:</strong> restáurelas a partir de la copia de seguridad del servidor. Sin copia de seguridad, restablezca los anclajes en cada agente como se describe más arriba.",
+      "command": "<strong>Claves de firma de comandos:</strong> en el servidor, ejecute <code>python -m backend.security.command_keys --replace</code> con el Python del servidor desde su directorio de instalación. Una clave nueva firma de inmediato, la antigua se retira y los agentes obtienen la nueva la primera vez que la ven. Si la clave de identidad puede haberse filtrado con ella, trátelo como un servidor comprometido.",
+      "jwt": "<strong>Secreto de firma de sesiones, filtrado:</strong> sustituya <code>security.jwt_secret</code> y reinicie el servidor; todas las sesiones terminan. Consulte <a href=\"keys.html\">Confianza y claves</a> para saber de qué más es clave.",
+      "title": "Una clave perdida o robada",
+      "vendor": "<strong>Una clave del proveedor</strong> (firma de motores, repositorio de paquetes): el proveedor publica una versión del servidor con claves nuevas y publica la clave nueva del repositorio, y lo indica en las notas de la versión. Notifique una sospecha de compromiso del proveedor como se describe en <a href=\"reporting.html\">Notificar una vulnerabilidad</a>."
+    },
+    "lead": "Qué revocar, qué rotar y qué comprobar, para cada cosa que se puede perder o robar. Léalo antes de necesitarlo, y siga su propio proceso de incidentes en paralelo.",
+    "meta_description": "Qué hacer cuando un servidor de SysManage, un host gestionado, un token de inscripción, una clave de API o una clave de firma se ve comprometido o se pierde: qué revocar, qué rotar y qué comprobar.",
+    "next": {
+      "backup": "<a href=\"../administration/backup.html\">Realizar copias de seguridad y recuperar el servidor</a>: reconstruir un servidor a partir de su copia de seguridad.",
+      "certs": "<a href=\"../runbooks/rotate-certificates.html\">Renovar el certificado del servidor</a>: sustituir el certificado que sirve nginx.",
+      "threat": "<a href=\"threat-model.html\">Modelo de amenazas y radio de impacto</a>: qué da cada compromiso a un atacante."
+    },
+    "server": {
+      "assume": "Suponga que el atacante tiene todo lo que tenía el servidor: las claves de firma de comandos, la clave de identidad y la autoridad de certificación, el secreto de firma de sesiones, OpenBAO y todos los secretos que contiene, las credenciales de la base de datos y los tokens de los hosts, que el servidor almacena tal cual.",
+      "check": "<strong>Averigüe qué hizo.</strong> El registro de cada agente enumera cada comando que recibió y cada comando que rechazó, y las líneas del helper de root en el registro del sistema de cada host enumeran lo que ejecutó como root, de modo que las copias que reenvió muestran lo que llegó a cada host aunque se hayan cambiado los registros propios del servidor. La política de comandos y los interruptores de cada host limitan lo que pudo haber aceptado; los hosts que aceptan todo deben comprobarse como si se hubiera ejecutado cualquier cosa en ellos.",
+      "hosts": "<strong>Traslade cada host al servidor nuevo.</strong> Con el servidor antiguo inaccesible, restablezca los anclajes y el certificado del agente (<code>sudo .venv/bin/python -m src.security.pin_reset --certificate</code> desde <code>/opt/sysmanage-agent</code>), apúntelo al servidor nuevo si su dirección cambió, reinícielo y apruébelo en el servidor nuevo (o inscríbalo con un token de inscripción o una clave de registro del servidor nuevo). Un agente con los anclajes restablecidos confía en el primer servidor al que llega, por lo que el antiguo debe haber desaparecido primero.",
+      "isolate": "<strong>Desconéctelo.</strong> Detenga el servicio de SysManage o saque la máquina de la red. Los agentes siguen intentando volver a conectarse y no ejecutan nada mientras el servidor no está.",
+      "people": "<strong>Restablezca las credenciales de las personas.</strong> Cada usuario establece una contraseña nueva y un segundo factor nuevo, porque los secretos del segundo factor estaban almacenados en el servidor, y se sustituye cada clave de API. Los usuarios de inicio de sesión único quedan cubiertos por su proveedor de identidad.",
+      "rebuild": "<strong>Construya un servidor limpio</strong> en una máquina nueva, con secretos nuevos: una instalación nueva, no una restauración del comprometido. Restaure datos solo de una copia de seguridad que sepa que es anterior al compromiso, e incluso entonces no reutilice su directorio de certificados, los secretos de su configuración ni OpenBAO.",
+      "secrets": "<strong>Rote cada secreto que tenía el servidor</strong>: las claves SSH, los certificados y las credenciales almacenados en OpenBAO y desplegados en los hosts, las contraseñas de las bases de datos, las claves de terceros como las de Ubuntu Pro y NVD, y los tokens de federación. Las copias de seguridad cifradas con claves que tenía el servidor deben tratarse como legibles: rote las claves de copia de seguridad y haga copias de seguridad nuevas.",
+      "title": "Un servidor comprometido"
+    },
+    "title": "Si algo está comprometido",
+    "tokens": {
+      "api": "<strong>Clave de API:</strong> revóquela en el perfil de su propietario y, después, revise en el registro de auditoría los cambios de ese usuario desde que la clave pudo haberse filtrado.",
+      "enroll": "<strong>Token de inscripción o clave de registro:</strong> revóquelo. Rechace cualquier host pendiente que no reconozca. Una clave de registro que aprobaba hosts automáticamente puede haber admitido máquinas que no son suyas: revise los hosts que se registraron desde la filtración y elimine los que no reconozca. Un token filtrado no puede apoderarse de un host existente.",
+      "session": "<strong>Una sesión robada:</strong> cambie la contraseña de la cuenta, lo que termina todas las sesiones de esa cuenta, o bloquee la cuenta. Después revise sus entradas en el registro de auditoría.",
+      "title": "Un token de inscripción, una clave de registro o una clave de API filtrados"
+    }
+  },
+  "security_keys": {
+    "agentpq": {
+      "lost": "Perdida: un administrador borra la clave registrada en el servidor con <code>python -m backend.security.agent_pq_auth --forget HOST_ID</code>, y el host registra su clave nueva la próxima vez que se conecta. Robada junto con el token: vuelva a inscribir el host y borre su clave de la misma manera.",
+      "name": "Clave de identidad del host (ML-DSA-87)",
+      "opens": "El lado del host del canal poscuántico, y su prueba de identidad cada vez que pide una conexión al servidor."
+    },
+    "backup": {
+      "p1": "Una política de copia de seguridad cifrada tiene su propio par de claves (RSA-3072). Los hosts y los hosts de almacenamiento solo reciben la clave pública, de modo que pueden escribir copias de seguridad que no pueden leer. La clave secreta se guarda en OpenBAO, bajo la ruta propia del inquilino. Para una restauración, el agente la obtiene una vez, a través de la conexión cifrada, la guarda en un archivo que solo root puede leer y la elimina cuando termina la restauración. De forma predeterminada, las claves se sustituyen por un par nuevo cada 365 días, y las claves antiguas se conservan mientras alguna copia de seguridad todavía las necesite.",
+      "p2": "Un administrador que tenga los dos roles de copia de seguridad puede exportar las claves secretas, selladas con una clave propia, para custodiarlas fuera de SysManage. Hágalo, y guarde la exportación junto con los archivos de OpenBAO en custodia: nadie puede restaurar una copia de seguridad cuya clave secreta se haya perdido. En un servidor multitenant, el operador puede acceder a las claves de copia de seguridad de todos los inquilinos; las claves que solo tenga el inquilino están previstas.",
+      "title": "Claves de copia de seguridad (Professional y superiores)"
+    },
+    "bao": {
+      "lost": "En una sola máquina, la clave de desellado está junto a OpenBAO, de modo que root en el servidor lo abre. Para guardarla en otro lugar, configure OpenBAO para desellarse desde otro servicio de claves. Deposite en custodia una copia de <code>init.json</code> lejos del servidor: sin ella, los secretos no se pueden recuperar.",
+      "name": "Tokens de OpenBAO y clave de desellado",
+      "opens": "El token del servidor lee y escribe los propios secretos del servidor, las credenciales de las bases de datos de los inquilinos y las claves de copia de seguridad, y nada más. El token raíz abre todo en OpenBAO.",
+      "where": "El token raíz y la clave de desellado están en <code>/var/lib/openbao/init.json</code>, legible solo por root. El servidor usa un token de mínimo privilegio aparte, en <code>/etc/sysmanage/openbao-token</code>."
+    },
+    "ca": {
+      "lost": "Perdida: los agentes rechazan un servidor reconstruido con una autoridad nueva hasta que se restablecen sus anclajes (<a href=\"mtls.html\">Certificados de agente y TLS</a>). Robada: un atacante que además pueda interceptar el tráfico podría presentar una clave TLS que los agentes acepten. Los comandos seguirían necesitando las claves de comandos, y el canal poscuántico sigue necesitando la clave de identidad.",
+      "name": "La autoridad de certificación del servidor",
+      "opens": "El certificado de cliente de cada agente, y la declaración que indica a los agentes qué claves TLS usa su servidor. Los agentes la anclan.",
+      "where": "<code>ca.key</code> y <code>ca.crt</code> en el directorio de certificados."
+    },
+    "client": {
+      "lost": "Revoque el certificado del host en SysManage; el servidor solo acepta el número de serie que emitió por última vez. Volver a inscribir el host también lo borra.",
+      "name": "Clave del certificado de cliente (EC P-256)",
+      "opens": "El TLS mutuo de este host. Se genera en el host; nunca sale de él."
+    },
+    "cmd": {
+      "lost": "Ejecute <code>python -m backend.security.command_keys --replace</code> con el Python del servidor: la clave antigua se retira y una nueva firma de inmediato. Para un cambio planificado, <code>--rotate</code> anuncia la clave nueva un día antes de usarla. Consulte <a href=\"post-quantum.html\">Planificar la transición a la criptografía poscuántica</a>.",
+      "name": "Claves de firma de comandos (Ed25519 y ML-DSA-87)",
+      "opens": "Cada comando a cada host que las tenga. Cada firma nombra un host.",
+      "where": "<code>server-command-keys.json</code> en el directorio de certificados, legible solo por el servidor. Un conjunto por instalación."
+    },
+    "crumb": "Confianza y claves",
+    "db": {
+      "lost": "Cambie la contraseña en PostgreSQL y en la configuración. Las filas escritas en la cola no están firmadas, así que los agentes que tienen las claves de comandos las rechazan; una entrada de auditoría editada se detecta cuando se verifica la cadena.",
+      "name": "Credenciales de la base de datos",
+      "opens": "Cada registro que guarda el servidor, incluidos el registro de auditoría y la cola de mensajes.",
+      "where": "<code>/etc/sysmanage.yaml</code>. Con multitenencia, las credenciales de la base de datos de cada inquilino son concesiones de corta duración de OpenBAO."
+    },
+    "host": {
+      "intro": "El agente guarda sus claves en <code>/etc/sysmanage-agent</code> (<code>C:\\ProgramData\\SysManage</code> en Windows), legibles solo por la cuenta del agente, y su token en su propia base de datos.",
+      "title": "En cada host gestionado"
+    },
+    "identity": {
+      "lost": "Trátela como las claves de comandos: quien la tenga puede anunciar claves de comandos propias. Una clave de identidad nueva debe anclarse de nuevo en cada agente; consulte <a href=\"pq-channel.html\">El canal poscuántico del agente</a>.",
+      "name": "Clave de identidad del servidor (ML-DSA-87)",
+      "opens": "El canal poscuántico del agente, y el documento firmado que indica a los agentes en qué claves de comandos confiar. Los agentes la anclan.",
+      "where": "<code>server-identity-mldsa.key</code> en el directorio de certificados."
+    },
+    "jwt": {
+      "lost": "Robado: quien lo tenga puede iniciar sesión como cualquier usuario. Sustitúyalo, lo que termina todas las sesiones. Las entradas de auditoría selladas con el secreto antiguo siguen verificándose, porque el servidor guarda las claves derivadas de la cadena, nunca el secreto, en <code>audit-chain-keys.json</code> en su directorio de estado. Salvo que las dos claves independientes se establecieran antes de almacenar esos valores, sustituirlo también hace ilegibles los segundos factores almacenados y los ajustes cifrados: los usuarios tienen que configurar de nuevo su segundo factor, y esos ajustes se tienen que introducir de nuevo. En una instalación nueva, establezca ambas claves antes de que nadie inicie sesión.",
+      "name": "Secreto de firma de sesiones",
+      "opens": "Firma cada token de inicio de sesión y es la clave de la cadena de hashes del registro de auditoría. Salvo que se establezcan sus propias claves, también es la clave del cifrado de los secretos de segundo factor almacenados (<code>security.mfa_encryption_key</code>) y de otros secretos guardados en la base de datos (<code>security.at_rest_encryption_key</code>).",
+      "where": "<code>security.jwt_secret</code> en <code>/etc/sysmanage.yaml</code> (propiedad de root, legible por el grupo del servidor) o en OpenBAO. Se genera en la instalación; el servidor se niega a arrancar con un valor de ejemplo publicado."
+    },
+    "auditkeys": {
+      "name": "Llavero de la cadena de auditoría",
+      "where": "<code>audit-chain-keys.json</code> en el directorio de estado del servidor: <code>/var/lib/sysmanage</code> en Linux, macOS, FreeBSD y NetBSD, <code>/var/db/sysmanage</code> en OpenBSD, <code>C:\\ProgramData\\SysManage</code> en Windows. Establezca <code>security.audit_chain_keyring</code> en <code>/etc/sysmanage.yaml</code> para guardarlo en otro lugar. Modo <code>0600</code>, propiedad de la cuenta del servidor.",
+      "opens": "Verificar entradas de auditoría antiguas, nada más. Contiene la clave de la cadena derivada de cada secreto de firma de sesiones con el que el servidor ha sellado, nunca un secreto en sí. Después de sustituir el secreto, las claves retiradas solo verifican las entradas selladas antes del cambio; las entradas nuevas se sellan siempre con la clave del secreto actual.",
+      "lost": "Haga una copia de seguridad junto con el resto del estado del servidor (consulte <a href=\"../administration/backup.html\">Realizar copias de seguridad y recuperar el servidor</a>). Perdido: las entradas selladas antes del último cambio del secreto de firma de sesiones indican una clave desconocida cuando se verifica la cadena; las entradas posteriores no se ven afectadas. Robado: no permite iniciar sesión a nadie, pero quien pueda escribir tanto en él como en la base de datos podría falsificar sellos en entradas antiguas, así que protéjalo como el directorio de certificados."
+    },
+    "lead": "Cada clave y credencial de la que depende SysManage: dónde reside, quién la tiene, qué abre y qué ocurre si se pierde o la roban.",
+    "meta_description": "Cada clave y credencial de una instalación de SysManage: dónde reside, quién la tiene, qué abre, cómo se rota y qué hacer si se pierde o la roban.",
+    "next": {
+      "ir": "<a href=\"incident-response.html\">Si algo está comprometido</a>: qué rotar y en qué orden.",
+      "mtls": "<a href=\"mtls.html\">Certificados de agente y TLS</a>: certificados, anclaje y TLS mutuo.",
+      "secrets": "<a href=\"secrets-management.html\">Gestión de secretos con OpenBAO</a>: los secretos que usted almacena y despliega."
+    },
+    "people": {
+      "api": "<strong>Las claves de API</strong> se almacenan como hashes y llevan un ámbito (<code>read</code> solo puede leer) y una caducidad que no supera un año. En una cuenta con segundo factor, solo una sesión que lo haya superado puede crear una.",
+      "enroll": "<strong>Los tokens de inscripción y las claves de registro</strong> permiten que una máquina nueva se registre. Los tokens de inscripción pertenecen a un inquilino, se almacenan solo como hash y caducan a los 30 días, salvo que quien cree uno elija otra duración, o ninguna. Un host registrado con cualquiera de ellos queda pendiente hasta que se aprueba, salvo que la clave de registro se haya creado para aprobar automáticamente. Revoque uno que pueda haberse filtrado; los hosts que admitió se mantienen.",
+      "links": "<strong>Los enlaces de restablecimiento de contraseña y de invitación</strong> llevan un token de 256 bits, almacenado como hash, en la parte de la dirección que los navegadores no envían a servidores ni a proxies.",
+      "title": "Credenciales que tienen las personas"
+    },
+    "pins": {
+      "lost": "Tras un cambio deliberado de servidor, restablézcalos con la herramienta <code>pin_reset</code> del agente.",
+      "name": "Anclajes y claves de comandos",
+      "opens": "Claves públicas, no secretos: la identidad del servidor en la que confía el agente (<code>server_pins.json</code>, <code>server_pq_channel.json</code>) y las claves de comandos que acepta (<code>server_command_keys.json</code>). Lo que importa es que nadie pueda cambiarlas, por lo que ningún comando, despliegue ni restauración puede escribirlas."
+    },
+    "server": {
+      "intro": "El directorio de certificados es <code>/etc/sysmanage/certs</code> en Linux, macOS y los BSD, y <code>C:\\ProgramData\\SysManage\\certs</code> en Windows. Inclúyalo, junto con <code>/etc/sysmanage.yaml</code> y los archivos de OpenBAO, en la copia de seguridad del servidor (consulte <a href=\"../administration/backup.html\">Realizar copias de seguridad y recuperar el servidor</a>), y mantenga esa copia de seguridad tan protegida como el propio servidor.",
+      "title": "En el servidor"
+    },
+    "th_key": "Clave",
+    "th_lost": "Si se pierde o la roban",
+    "th_opens": "Qué abre",
+    "th_where": "Dónde reside",
+    "title": "Confianza y claves",
+    "token": {
+      "lost": "Vuelva a inscribir el host desde su página en SysManage. El servidor da un código de un solo uso; el agente que se registra con él obtiene un token nuevo, y el antiguo deja de funcionar de inmediato.",
+      "name": "Token del host",
+      "opens": "Hablar con el servidor como este host, y solo como este host. Una vez que el servidor ha registrado la clave de identidad del host, el token por sí solo no basta. Consulte <a href=\"agent-identity.html\">Identidad del agente</a>."
+    },
+    "vendor": {
+      "engine": "<strong>La clave de firma de motores</strong> (Ed25519, junto con ML-DSA-87) firma cada paquete de motor y de plugin con licencia cuando se compila. Sus claves públicas están compiladas en el servidor, de modo que una clave situada junto a los módulos nunca puede responder por ellos; cambiarla se entrega como una versión del servidor. Todavía se está decidiendo dónde se guarda, para que una sola máquina de compilación comprometida no baste para publicar un motor firmado.",
+      "license": "<strong>La clave de licencias</strong> firma los archivos de licencia. El servidor obtiene la clave pública correspondiente del servicio de licencias la primera vez que la necesita y guarda una copia. Una licencia decide qué motores y funciones puede usar un servidor; no puede hacer que un servidor cargue un motor que no esté firmado.",
+      "packages": "<strong>La clave del repositorio de paquetes</strong> firma los repositorios de paquetes de SysManage. Su clave pública se publica con las instrucciones de instalación, y su gestor de paquetes comprueba cada paquete con ella.",
+      "title": "Claves que tiene el proveedor"
+    }
+  },
+  "security_threat": {
+    "attackers": {
+      "title": "Atacantes"
+    },
+    "blast": {
+      "account": {
+        "p1": "Donde el agente se ejecuta como <code>sysmanage-agent</code>, esa cuenta tiene las credenciales del host, por lo que puede hablar con el servidor como el host. Puede ejecutar lo que permiten el archivo sudoers y el helper de root: operaciones de paquetes desde los repositorios que el host ya usa, iniciar y detener servicios corrientes (detener un servicio es una denegación de servicio que SysManage acepta, ya que el agente lo necesita) y los comandos que usan sus funciones. Algunas reglas de sudoers todavía aceptan cualquier argumento, como el montaje de sistemas de archivos, que usan los scripts de los motores con licencia; hasta que se restrinjan, considere que la cuenta del agente puede convertirse en root. No puede cambiar su propia configuración, la política de comandos, el archivo sudoers ni las reglas del helper, que pertenecen todos a root, y no puede falsificar la firma del servidor en un paso de despliegue.",
+        "p2": "Donde el agente se ejecuta como root (Alpine Linux, OpenBSD, macOS) o SYSTEM (Windows), su cuenta es el host.",
+        "title": "La cuenta del agente en un host"
+      },
+      "build": {
+        "p": "Quien pueda firmar y publicar puede entregar código a cada instalación que se actualice: un paquete firmado con la clave del repositorio, o un motor firmado con la clave de motores. Este es el objetivo de mayor valor del sistema. Todavía se está decidiendo dónde reside la clave de firma de motores, para que una sola máquina de compilación comprometida no baste.",
+        "title": "La cadena de compilación y publicación"
+      },
+      "host": {
+        "p": "Ese host, y su identidad ante el servidor. No otros hosts, ni sus comandos, ni otros inquilinos. Si es un host de almacenamiento, las copias de seguridad almacenadas en él (legibles solo cuando no están cifradas). Si ejecuta máquinas virtuales, los invitados que contiene.",
+        "title": "Un host gestionado"
+      },
+      "intro": "Lo que obtiene un atacante que controla por completo cada componente, y lo que todavía lo limita.",
+      "license": {
+        "p": "El servidor de licencias comprueba las licencias y distribuye las descargas de motores. Quien lo controle puede retener motores y licencias, leer los registros de licencias de los clientes y, como los servidores obtienen de él su clave de verificación de licencias, emitir licencias que desbloqueen funciones. No puede hacer que un servidor de SysManage cargue un motor que la clave de firma no haya firmado, porque los paquetes se firman cuando se compilan y cada servidor los comprueba con claves compiladas en él. Un servidor sin clave de licencia nunca se pone en contacto con él, y un servidor aislado (air-gap) toma los motores de soportes físicos.",
+        "title": "El servidor de licencias"
+      },
+      "operator": {
+        "p": "Todo lo que permitan sus roles, en los inquilinos a los que pertenece, anotado en el registro de auditoría con su nombre. Una cuenta de administrador puede hacer a través de la API lo que el servidor puede hacer a los hosts, dentro de los mismos límites del lado del host. Con la aprobación de cuatro ojos activada (Enterprise), las acciones sobre más hosts que el umbral, y las series de comandos que en total lo superan, esperan a una segunda persona. Exija un segundo factor para cada cuenta que pueda cambiar hosts.",
+        "title": "Una cuenta de operador"
+      },
+      "server": {
+        "files": "<strong>Archivos protegidos.</strong> Ningún comando, despliegue ni restauración puede escribir la configuración, las claves, los anclajes ni la base de datos del agente, de modo que el servidor no puede ampliar la política de un host, trasladar el host a otro servidor ni desactivar la comprobación de firmas.",
+        "helper": "<strong>Las reglas del helper de root</strong>, en un archivo propiedad de root en los hosts donde el agente se ejecuta sin privilegios, donde cada tipo de despliegue privilegiado se puede desactivar.",
+        "p1": "El servidor tiene las claves de firma de comandos, su autoridad de certificación, la base de datos y su token de OpenBAO. Quien controle la máquina del servidor puede firmar cualquier comando para cualquier host conectado, leer todo lo que han informado los hosts y cada secreto al que puede llegar el servidor, y aprobar sus propias solicitudes. Se dice abiertamente porque es cierto para cualquier producto de gestión de sistemas: la herramienta que puede arreglar cada host puede dañar cada host.",
+        "p2": "Lo que todavía lo limita está en cada host, fuera del alcance del servidor:",
+        "p3": "Guarde los registros del servidor y los de los agentes en un lugar que el servidor no pueda reescribir, para poder reconstruir lo que hizo un servidor comprometido. Consulte <a href=\"incident-response.html\">Si algo está comprometido</a>.",
+        "policy": "<strong>La política de comandos.</strong> Un host cuya política solo acepta <code>inventory</code> no le da a un servidor comprometido nada más que su inventario. El valor predeterminado, <code>all</code>, acepta todo lo que ofrece la edición, y eso incluye formas de ejecutar código como root incluso con los scripts desactivados: instalar un paquete ejecuta sus scripts de instalación, y las restauraciones y los despliegues escriben archivos como root.",
+        "scripts": "<strong>La ejecución de scripts</strong> (<code>script_execution.enabled</code>, desactivada de forma predeterminada) y <strong>la gestión de la configuración</strong> (<code>config_management.enabled</code>, activada de forma predeterminada).",
+        "title": "El servidor de SysManage"
+      },
+      "site": {
+        "p": "Sus propios hosts, como servidor, y sus propios registros en el controlador. No otros sitios, ni los propios hosts del controlador. Un controlador comprometido alcanza a cada sitio que le obedece.",
+        "title": "Un sitio federado"
+      },
+      "tenant_admin": {
+        "p": "Su propio inquilino: sus hosts, sus datos y sus usuarios. No las bases de datos ni los hosts de otros inquilinos. Los ajustes de todo el servidor y la lista de inquilinos necesitan roles propios (Administrar configuraciones del servidor y Administrar Inquilinos): resérvelos para las personas que gestionan el servidor, no para los administradores de un inquilino.",
+        "title": "Un administrador de inquilino"
+      },
+      "title": "Radio de impacto, componente por componente"
+    },
+    "crumb": "Modelo de amenazas y radio de impacto",
+    "federation": {
+      "controller": "<strong>Un controlador</strong> puede enviar políticas y comandos a sus sitios, y los sitios los ejecutan en sus hosts, dentro de la política de comandos y los interruptores de cada host. Por tanto, un controlador comprometido equivale casi a un servidor comprometido para cada sitio que le obedece.",
+      "remains": "<strong>Lo que sigue siendo posible:</strong> el contenido que un sitio descarga del controlador para la gestión del ciclo de vida del contenido está cubierto por el comando firmado que lo anuncia, pero los propios bytes todavía no llevan hash.",
+      "site": "<strong>Un sitio</strong> solo puede informar sobre sí mismo: se rechazan los resultados de comandos enviados a otros sitios, los registros de hosts de otros sitios y sus concesiones de secretos, y lo que envía está acotado. Cada solicitud entre los sitios y su controlador se firma sobre su método, ruta, cuerpo, hora y un nonce, y se comprueba con el certificado anclado cuando el sitio se inscribió.",
+      "title": "Un sitio o un controlador de federación comprometido"
+    },
+    "honest": "<strong>Cómo leer esta página.</strong> Describe el código tal como es, incluido lo que todavía no está cerrado. Cuando una protección depende de un ajuste, se nombra el ajuste. El camino que sigue cada comando está en <a href=\"architecture.html\">Arquitectura de seguridad</a>.",
+    "host": {
+      "reach": "<strong>Puede alcanzar:</strong> las credenciales propias de ese host (su token, su certificado de cliente y su clave, y su clave de identidad poscuántica), de modo que puede hablar con el servidor como ese host e informar de cualquier cosa sobre él.",
+      "remains": "<strong>Lo que sigue siendo posible:</strong> un inventario falso para ese host. Un host que almacena copias de seguridad de otros (un host de almacenamiento) contiene sus repositorios: con el cifrado de copias de seguridad (Professional y superiores) solo contiene datos cifrados que no puede leer, y sin él, puede leerlos. En cualquier caso puede eliminarlos o dañarlos, así que mantenga una copia externa. Un host que ejecuta máquinas virtuales informa de sus invitados. Cuando deja de informar de uno, SysManage marca como inactivo el registro de host de ese invitado; nunca elimina un registro de host porque un host padre lo diga.",
+      "stop": "<strong>Lo que lo detiene:</strong> cada mensaje que envía solo puede afectar a su propio host. Un host que informa del nombre de otro host es rechazado y auditado, los resultados de comandos enviados a otros hosts se ignoran, cada campo se comprueba y se acota antes de almacenarse, y un host que inunda el servidor solo ralentiza su propia conexión. Los comandos se firman para un host, así que no puede recibir ni repetir los de otro host. Lo que informa se muestra a los administradores como texto, nunca se ejecuta como código en el navegador, y las exportaciones de auditoría escapan todo lo que una hoja de cálculo trataría como fórmula.",
+      "title": "Un host gestionado comprometido"
+    },
+    "lead": "Cada atacante frente al que está diseñado SysManage: qué puede alcanzar, qué lo detiene y qué sigue siendo posible. Después, componente por componente, qué obtiene un atacante al comprometerlo.",
+    "local": {
+      "reach": "<strong>Puede alcanzar:</strong> nada del agente. Donde el agente se ejecuta sin privilegios, su archivo de configuración pertenece a root y solo es legible por el grupo del agente, su base de datos y sus registros solo por el agente, y su directorio de claves solo por el agente.",
+      "remains": "<strong>Lo que sigue siendo posible:</strong> cualquier cosa que dé una escalada de privilegios local en el sistema operativo. Si se convierte en la cuenta del agente, consulte <a href=\"#blast-agent-account\">la cuenta del agente</a> más abajo.",
+      "stop": "<strong>Lo que lo detiene:</strong> la propiedad y los modos de los archivos, que establece el paquete en cada instalación y actualización, y en Windows una lista de acceso que limita el directorio de datos del agente a SYSTEM y Administrators.",
+      "title": "Un usuario local sin privilegios en un host gestionado"
+    },
+    "lowpriv": {
+      "reach": "<strong>Puede alcanzar:</strong> lo que permitan sus roles, en su propio inquilino.",
+      "remains": "<strong>Lo que sigue siendo posible:</strong> cualquier cosa que concedan sus roles. Unas pocas rutas de solo lectura, como pedir a los hosts que vuelvan a enviar su inventario, solo necesitan una sesión iniciada; están enumeradas, cada una con su motivo, en un archivo que comprueba la compilación.",
+      "stop": "<strong>Lo que lo detiene:</strong> cada ruta que envía un comando comprueba el rol para esa acción, y unas pruebas generadas ejecutan cada una de esas rutas como un usuario que tiene todos los roles excepto el que necesita y confirman que la solicitud se rechaza y que no se pone nada en cola. Solo un administrador puede cambiar la cuenta de un administrador.",
+      "title": "Un usuario con sesión iniciada y pocos roles"
+    },
+    "meta_description": "Cada atacante frente al que está diseñado SysManage, qué puede alcanzar, qué lo detiene y qué sigue siendo posible, y qué obtiene un atacante con el compromiso de cada componente.",
+    "mitm": {
+      "reach": "<strong>Puede alcanzar:</strong> el tráfico cifrado entre los agentes y el servidor.",
+      "remains": "<strong>Lo que sigue siendo posible:</strong> bloquear el tráfico. Un agente ancla su servidor en el primer contacto; un token de inscripción de un servidor actual lleva la huella digital de la identidad del servidor, de modo que incluso el primer contacto se comprueba cuando se inscribe con uno. Establecer <code>server.tls_inspection: true</code> en un agente desactiva el anclaje para las redes que vuelven a firmar todo el tráfico; a ese agente solo lo protegen el canal poscuántico y las firmas de los comandos. Un agente rechaza <code>verify_ssl: false</code> salvo que ya haya anclado su servidor.",
+      "stop": "<strong>Lo que lo detiene:</strong> TLS, el anclaje que hace el agente de la autoridad de certificación y la clave de su servidor, el certificado de cliente que presenta cada agente, el canal poscuántico dentro de TLS y la firma de cada comando. Un intermediario con un certificado emitido por una autoridad de confianza para el nombre de su servidor sigue siendo rechazado, porque su clave no es la que ancló el agente.",
+      "title": "Un intermediario (man in the middle) en la conexión del agente"
+    },
+    "next": {
+      "agent": "<a href=\"agent-capabilities.html\">Qué puede y qué no puede hacer el agente</a>: las clases de comandos detrás de la política de comandos.",
+      "harden": "<a href=\"hardening.html\">Guía de endurecimiento</a>: cómo restringir cada uno de estos casos, paso a paso.",
+      "ir": "<a href=\"incident-response.html\">Si algo está comprometido</a>: qué hacer en cada uno de los casos anteriores."
+    },
+    "server": {
+      "reach": "<strong>Puede alcanzar:</strong> cada host conectado, mediante comandos con firmas válidas. Consulte <a href=\"#blast-server\">el servidor</a> más abajo para saber qué significa eso en cada host.",
+      "remains": "<strong>Lo que sigue siendo posible:</strong> en un host que acepta la política de comandos predeterminada, ejecutar código como root. Proteja el servidor como un controlador de dominio.",
+      "stop": "<strong>Lo que lo detiene:</strong> solo lo que cada host decide por sí mismo, en su propio archivo de configuración, que ningún mensaje del servidor puede cambiar.",
+      "title": "Un servidor de SysManage comprometido"
+    },
+    "supply": {
+      "remains": "<strong>Lo que sigue siendo posible:</strong> una máquina de compilación que tenga a la vez la clave de firma de motores y acceso de escritura al almacén de descargas podría publicar un motor malicioso válido. Separar la firma de las máquinas que publican es un trabajo pendiente. Consulte <a href=\"how-we-build.html\">Cómo se compila SysManage</a>.",
+      "stop": "<strong>Lo que lo detiene:</strong> un motor con licencia solo se carga si su paquete lleva una firma Ed25519 válida de una clave compilada en el servidor y cada archivo coincide con el manifiesto firmado, y además se comprueba una firma ML-DSA-87 cuando el paquete la tiene; no hay ningún interruptor para omitir esto. Un servidor solo acepta una actualización de motor cuando es más reciente que la que ejecuta. Los paquetes del agente y del servidor proceden de repositorios firmados con la clave de SysManage, y el agente solo se actualiza desde el repositorio de su propia configuración. El agente se niega a instalar un paquete desde una URL.",
+      "title": "Un paquete o un paquete de motor manipulado"
+    },
+    "tenant": {
+      "reach": "<strong>Puede alcanzar:</strong> los hosts y los datos de su propio inquilino, con los roles que tengan allí sus usuarios.",
+      "remains": "<strong>Lo que sigue siendo posible:</strong> usar una parte de la capacidad del servidor. El operador que gestiona un servidor multitenant tiene las claves de las copias de seguridad cifradas de todos los inquilinos; las claves que solo tenga el inquilino están previstas.",
+      "stop": "<strong>Lo que lo detiene:</strong> cada inquilino tiene su propia base de datos. Unas pruebas generadas inician sesión como un usuario de un inquilino que tiene todos los roles y nombran un host de otro inquilino en cada ruta que envía comandos: no se pone nada en cola, y las rutas que nombran el host en su ruta de acceso responden que no existe. Los tokens de inscripción pertenecen a un inquilino.",
+      "title": "Un inquilino hostil en un servidor multitenant"
+    },
+    "title": "Modelo de amenazas y radio de impacto",
+    "token": {
+      "reach": "<strong>Puede alcanzar:</strong> todo lo que puede su propietario, hasta que caduque o se revoque. Un segundo factor protege el inicio de sesión, no un token ya emitido.",
+      "remains": "<strong>Lo que sigue siendo posible:</strong> actuar como el propietario hasta que se revoque el token. Revoque las claves de API que ya no use, y mantenga las claves de administrador de corta duración.",
+      "stop": "<strong>Lo que lo detiene:</strong> los tokens de acceso son de corta duración, y el servidor comprueba en cada solicitud que el inicio de sesión al que pertenecen sigue activo, de modo que cerrar la sesión, cambiar la contraseña o bloquear la cuenta los termina. Las claves de API se almacenan como hashes, se pueden limitar a la lectura y caducan en un plazo máximo de un año. Las acciones sobre toda la flota pueden requerir una segunda persona (Enterprise), y cada cambio está en el registro de auditoría.",
+      "title": "Una sesión o una clave de API robadas"
+    },
+    "unauth": {
+      "reach": "<strong>Puede alcanzar:</strong> nginx en el puerto 443 (y el puerto 80, que solo redirige), la página de inicio de sesión y el registro de hosts, que no necesita inicio de sesión porque un agente nuevo todavía no tiene credenciales. Antes de iniciar sesión, el servidor solo le indica que es SysManage, no su versión ni sus motores. Los hosts gestionados no abren ningún puerto TCP de escucha para el agente.",
+      "remains": "<strong>Lo que sigue siendo posible:</strong> añadir nombres a la lista de hosts a la espera de aprobación, hasta un límite (500 de forma predeterminada, <code>security.max_pending_registrations</code>) a partir del cual se rechazan los registros sin credencial; bloquear una cuenta cuyo nombre de usuario conoce fallando sus inicios de sesión, y la denegación de servicio corriente contra el servidor web.",
+      "stop": "<strong>Lo que lo detiene:</strong> el inicio de sesión está limitado por dirección, y una cuenta se bloquea tras fallos repetidos. Un registro solo crea un host pendiente de aprobación, al que no se envía nada. Una dirección de cliente que presenta 30 credenciales de inscripción incorrectas en 10 minutos queda rechazada durante el resto de ese intervalo.",
+      "title": "Alguien en la red, sin cuenta"
+    }
+  },
+  "security_verify": {
+    "crumb": "Compruébelo usted mismo",
+    "host": {
+      "config": "<strong>Lea los interruptores propios del host</strong> en <code>/etc/sysmanage-agent.yaml</code>: <code>command_policy</code>, <code>script_execution</code>, <code>config_management</code> y <code>security</code>. Después compruebe que el agente no puede cambiarlos: <code>ls -l /etc/sysmanage-agent.yaml</code> debe mostrar <code>root</code> como propietario, y <code>sudo -u sysmanage-agent touch /etc/sysmanage-agent.yaml</code> debe fallar.",
+      "helper": "<strong>Lea las reglas del helper de root</strong> en <code>/etc/sysmanage-agent-helper.json</code>, y sus decisiones en el registro del sistema, donde escribe una línea por decisión con el nombre <code>sysmanage-agent-helper</code>: <code>journalctl -t sysmanage-agent-helper</code> en los hosts con systemd.",
+      "keys": "<strong>Confirme que exige las firmas.</strong> El registro del agente dice <em>Se recibieron las claves de firma de comandos del servidor; a partir de ahora este agente solo obedece comandos firmados con ellas</em> una vez que las tiene, y <code>server_command_keys.json</code> está en su directorio de claves.",
+      "listen": "<strong>Confirme que el agente no abre ningún puerto:</strong> <code>ss -tlnp</code> (o <code>netstat -an</code> en otros sistemas) no muestra ningún socket TCP de escucha para él.",
+      "sudoers": "<strong>Lea lo que el agente puede ejecutar como root.</strong> <code>sudo cat /etc/sudoers.d/sysmanage-agent</code> enumera cada comando, y <code>sudo -l -U sysmanage-agent</code> muestra cómo lo interpreta el propio sudo. Pregunte por una escalada concreta con <code>sudo -l -U sysmanage-agent /usr/bin/find / -exec /bin/sh</code>: cuando no está permitida, sudo no imprime ningún comando y termina con un error. Las compilaciones de los paquetes comprueban una lista de esas escaladas frente al archivo sudoers instalado.",
+      "title": "En un host gestionado"
+    },
+    "lead": "Cómo confirmar lo que afirman estas páginas en un sistema en ejecución, sin fiarse de la palabra de la documentación. Ejecute las pruebas que envían comandos en un servidor de prueba, no en producción.",
+    "meta_description": "Cómo confirma un auditor las afirmaciones de seguridad de SysManage en un sistema en ejecución sin fiarse de la documentación: sudoers, la política de comandos, los comandos rechazados, las firmas y el registro de auditoría.",
+    "next": {
+      "harden": "<a href=\"hardening.html\">Guía de endurecimiento</a>: los ajustes que confirman estas comprobaciones.",
+      "scanning": "<a href=\"scanning.html\">Análisis de seguridad</a>: los escáneres y las pruebas que se ejecutan en cada cambio."
+    },
+    "refusals": {
+      "forged": "<strong>Un comando falsificado.</strong> En un servidor de prueba, inserte un comando para un host directamente en la tabla de la cola de mensajes. El agente registra <em>Se rechazó un comando del servidor</em> con el motivo, por ejemplo que no está firmado, y no ejecuta nada.",
+      "policy": "<strong>Por la política de comandos.</strong> En un host de prueba, establezca <code>command_policy: {allow: [inventory]}</code> y reinicie el agente; después reinicie el host desde SysManage. El agente registra que su política de comandos no acepta comandos <code>system</code>, la página del host enumera el comando rechazado y el registro de auditoría lo anota.",
+      "replay": "<strong>Un comando repetido.</strong> Copie de nuevo en la cola un comando firmado ya entregado. El agente lo rechaza porque ya se recibió una vez, también después de un reinicio, ya que guarda los nonces que ha visto hasta que el comando caduca.",
+      "scripts": "<strong>Un script en un host con la ejecución de scripts desactivada.</strong> Ejecute un script en él desde SysManage: el resultado indica que la ejecución de scripts está desactivada en ese host.",
+      "title": "Vea cómo se rechaza un comando"
+    },
+    "server": {
+      "audit": "<strong>El registro de auditoría está intacto.</strong> Como usuario con Ver Registro de Auditoría, llame a <code>GET /api/v1/audit-log/chain/verify</code>. El informe cuenta las entradas verificadas y enumera las entradas editadas, los huecos donde se eliminaron entradas y los enlaces rotos donde se reordenaron. Las entradas eliminadas por una política de retención se indican como depuradas, no como huecos, porque la política escribe un marcador firmado de lo que elimina. Compare la entrada más reciente que indica con las líneas <em>Audit chain head</em> que el servidor escribe en su registro, conservadas en su propio recopilador de registros: allí se ven las entradas eliminadas del final.",
+      "engines": "<strong>Los motores están firmados.</strong> Cada paquete de motor del directorio de módulos del servidor lleva <code>MANIFEST.json</code> con el hash de cada archivo, y su firma en <code>MANIFEST.sig</code>. Las claves que acepta el servidor están en su código fuente, en <code>backend/licensing/module_signature.py</code>. Un paquete que falla cualquier comprobación no se carga, y el servidor registra el motivo.",
+      "files": "<strong>Root es propietario de lo que ejecuta root.</strong> El directorio de instalación y su entorno de Python son propiedad de root y la cuenta del servidor no puede escribir en ellos, y <code>/etc/sysmanage</code> es propiedad de root y solo su directorio <code>certs</code> se deja al servidor.",
+      "listen": "<strong>Un solo proceso en escucha.</strong> <code>ss -tlnp</code> muestra nginx en direcciones públicas, y la aplicación y OpenBAO solo en la interfaz de bucle invertido.",
+      "packages": "<strong>Los paquetes están firmados.</strong> En Debian y Ubuntu, el origen de SysManage en <code>/etc/apt/sources.list.d</code> nombra su anillo de claves con <code>signed-by</code>; en los sistemas RPM, <code>rpm -K</code> comprueba un paquete descargado con la clave de SysManage importada.",
+      "title": "En el servidor"
+    },
+    "source": {
+      "p1": "El servidor y el agente son de código abierto. El repositorio del servidor contiene un inventario generado de cada comando que acepta el agente, quién puede enviarlo y qué valida su entrada (<code>docs/security/command-inventory.md</code>), y una revisión de cada función deliberadamente potente con sus controles (<code>docs/security/deliberate-rce-features.md</code>). La compilación falla cuando el agente acepta un comando que el inventario no recoge. <code>signed_command.py</code>, que define qué es un comando firmado, es el mismo archivo en los repositorios del servidor y del agente.",
+      "title": "En el código fuente"
+    },
+    "title": "Compruébelo usted mismo"
   }
 }

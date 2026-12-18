@@ -1,0 +1,94 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Hardening Guide - SysManage Security</title>
+    <meta name="description" data-i18n="security_harden.meta_description" data-i18n-attr="content" content="A checklist for taking a SysManage installation from first install to production: TLS and pinning, second factors, least-privilege roles, narrowing what each host accepts, network placement, OpenBAO, backups and logs, each with how to check it.">
+    <link rel="stylesheet" href="/assets/css/style.css">
+    <link rel="icon" type="image/svg+xml" href="/assets/images/favicon.svg">
+</head>
+<body data-auto-header="documentation" data-auto-footer>
+    <!-- Header injected automatically by components.js -->
+
+    <main class="docs-main">
+        <div class="container">
+            <div class="docs-breadcrumb">
+                <a href="../" data-i18n="docs.auto.security.authentication.001">Documentation</a> > <a href="./" data-i18n="docs.auto.security.authentication.002">Security</a> > <span data-i18n="security_harden.crumb" data-i18n-html>Hardening Guide</span>
+            </div>
+
+            <div class="docs-header">
+                <h1 data-i18n="security_harden.title" data-i18n-html>Hardening Guide</h1>
+                <p data-i18n="security_harden.lead" data-i18n-html>A checklist from installation to production. Each item says what to do and how to check that it is in effect.</p>
+            </div>
+
+            <div class="docs-content">
+                <div class="info-box">
+                    <p data-i18n="security_harden.defaults" data-i18n-html><strong>What is already on.</strong> A new installation generates its own secrets, requires agent certificates from its first start, signs every command, keeps the application on the loopback interface behind nginx, and ships every agent with script execution off. The items below close what the defaults leave open, and undo nothing.</p>
+                </div>
+
+                <section class="docs-section">
+                    <h2 data-i18n="security_harden.transport.title" data-i18n-html>Connections</h2>
+                    <ol>
+                        <li data-i18n="security_harden.transport.enroll" data-i18n-html><strong>Enroll agents with an enrollment token made by a current release of the server.</strong> It carries the fingerprint of the server's identity, so even the agent's first connection is checked instead of trusted. <em>Check:</em> the token ends in <code>.pq1.</code> followed by 64 hexadecimal characters.</li>
+                        <li data-i18n="security_harden.transport.mtls" data-i18n-html><strong>Enforce agent certificates.</strong> A server upgraded from an earlier release keeps its old mode; follow <a href="mtls.html">Agent Certificates and TLS</a> to reach Enforced without cutting off a host. <em>Check:</em> the <strong>Agent certificates (mutual TLS)</strong> card in Settings shows Enforced and counts every approved host as presenting a valid certificate.</li>
+                        <li data-i18n="security_harden.transport.pin" data-i18n-html><strong>Leave pinning on.</strong> Set <code>server.tls_inspection: true</code> on an agent only where a proxy re-signs all traffic, and never turn certificate verification off. <em>Check:</em> <code>grep -E 'tls_inspection|verify_ssl' /etc/sysmanage-agent.yaml</code> shows neither set to weaken checks.</li>
+                        <li data-i18n="security_harden.transport.signed" data-i18n-html><strong>Refuse unsigned commands from the start.</strong> Set <code>security.require_signed_commands: true</code> in each agent's configuration once its server signs commands. An agent that already holds the command keys refuses unsigned commands anyway; this setting closes the window before it does. <em>Check:</em> on a test server, insert a command for a host straight into the message queue table, and see the agent refuse it in its log.</li>
+                        <li data-i18n="security_harden.transport.pq" data-i18n-html><strong>Require the post-quantum channel</strong> once every agent supports it; see <a href="pq-channel.html">The Post-Quantum Agent Channel</a>. <em>Check:</em> the Settings card's count of hosts on the channel matches your fleet.</li>
+                    </ol>
+                </section>
+
+                <section class="docs-section">
+                    <h2 data-i18n="security_harden.people.title" data-i18n-html>People and Accounts</h2>
+                    <ol start="6">
+                        <li data-i18n="security_harden.people.mfa" data-i18n-html><strong>Require a second factor</strong> for every account that can change hosts, and above all for administrators. Users who sign in through single sign-on rely on their identity provider's own second factor, so require it there. <em>Check:</em> sign in as each such account and confirm the second factor is asked for; see <a href="authentication.html">Authentication</a>.</li>
+                        <li data-i18n="security_harden.people.roles" data-i18n-html><strong>Give each person only the roles their job needs.</strong> Keep the roles that change who can do what (Edit User Security Roles), server-wide settings (Manage Server Settings) and tenants (Manage Tenants) to very few people. <em>Check:</em> review each user's roles in <strong>Users</strong>; see <a href="rbac.html">Role-Based Access Control</a>.</li>
+                        <li data-i18n="security_harden.people.api" data-i18n-html><strong>Scope API keys.</strong> Use the <code>read</code> scope for anything that only reads, keep each key's expiry short (a year is the longest allowed), and revoke keys nobody uses. <em>Check:</em> the list of API keys on each user's profile.</li>
+                        <li data-i18n="security_harden.people.four_eyes" data-i18n-html><strong>Turn on four-eyes approval (Enterprise)</strong> and set the number of hosts above which a second person must approve. <em>Check:</em> as a test, aim an action at more hosts than the threshold and see it wait on the <strong>Requests awaiting approval</strong> card.</li>
+                        <li data-i18n="security_harden.people.recovery" data-i18n-html><strong>Protect the recovery administrator.</strong> It signs in without a second factor by design, from <code>/etc/sysmanage.yaml</code>. Keep its password long and unique, and keep that file readable only by root and the server. <em>Check:</em> <code>ls -l /etc/sysmanage.yaml</code> shows <code>root</code> as owner and no access for other users.</li>
+                    </ol>
+                </section>
+
+                <section class="docs-section">
+                    <h2 data-i18n="security_harden.hosts.title" data-i18n-html>What Each Host Accepts</h2>
+                    <ol start="11">
+                        <li data-i18n="security_harden.hosts.policy" data-i18n-html><strong>Narrow the command policy.</strong> A host managed elsewhere, or one you only want to watch, needs <code>command_policy: {allow: [inventory]}</code>. Others need only the classes you use; see <a href="agent-capabilities.html">What the Agent Can and Cannot Do</a>. <em>Check:</em> the host's page shows the refused actions as turned off in the host's agent configuration file, and a refused command appears in its list of refused commands.</li>
+                        <li data-i18n="security_harden.hosts.scripts" data-i18n-html><strong>Leave script execution off</strong> (<code>script_execution.enabled: false</code>, the default) wherever scripts are not needed. Where they are, add <code>script_execution.security.require_approval: true</code> so only approved scripts run. Command sequences are never held for script approval: they carry no approval and are built by SysManage features, not typed by a person, and their shell steps already need script execution turned on. <em>Check:</em> <code>grep -A3 '^script_execution' /etc/sysmanage-agent.yaml</code>.</li>
+                        <li data-i18n="security_harden.hosts.config_mgmt" data-i18n-html><strong>Turn configuration management off where it is not used:</strong> <code>config_management.enabled: false</code>. It is on by default so that existing installations keep working, and a configuration profile runs code as root. <em>Check:</em> <code>grep -A1 '^config_management' /etc/sysmanage-agent.yaml</code>.</li>
+                        <li data-i18n="security_harden.hosts.helper" data-i18n-html><strong>Trim the root helper's rules</strong> on hosts where the agent runs unprivileged. Each section of <code>/etc/sysmanage-agent-helper.json</code> can be set to <code>false</code> (for example <code>plan_steps</code> on a host that never receives deployment plans); a feature that needs a section you turn off stops working on that host. <em>Check:</em> <code>ls -l /etc/sysmanage-agent-helper.json</code> shows it owned and writable by root alone, which the helper requires before it reads the file at all.</li>
+                        <li data-i18n="security_harden.hosts.files" data-i18n-html><strong>Check the agent's own files.</strong> <em>Check:</em> <code>ls -ld /etc/sysmanage-agent.yaml /etc/sysmanage-agent /var/lib/sysmanage-agent</code> shows the configuration owned by root and readable by the <code>sysmanage-agent</code> group only (<code>0640</code>), and the two directories closed to other users. On Windows, only SYSTEM and Administrators may open <code>C:\ProgramData\SysManage</code>.</li>
+                    </ol>
+                </section>
+
+                <section class="docs-section">
+                    <h2 data-i18n="security_harden.server.title" data-i18n-html>The Server</h2>
+                    <ol start="16">
+                        <li data-i18n="security_harden.server.network" data-i18n-html><strong>Keep nginx the only listener.</strong> Do not set <code>api.allow_public_bind</code>. Place the server where agents can reach port 443 and administrators can reach the web interface, and nowhere else; agents need no inbound port. <em>Check:</em> <code>ss -tlnp</code> on the server lists only nginx on public addresses, and on a managed host lists no port for the agent.</li>
+                        <li data-i18n="security_harden.server.bao" data-i18n-html><strong>Keep OpenBAO's root token off the server's path.</strong> The server uses a least-privilege token of its own. Copy <code>/var/lib/openbao/init.json</code> to escrow away from the server, and consider unsealing OpenBAO from another key service so the unseal key does not sit beside it. <em>Check:</em> the token in <code>/etc/sysmanage/openbao-token</code> is not the root token in <code>init.json</code>.</li>
+                        <li data-i18n="security_harden.server.keys" data-i18n-html><strong>Give stored secrets their own keys.</strong> On a new installation, before anyone signs in, set <code>security.mfa_encryption_key</code> and <code>security.at_rest_encryption_key</code> in <code>/etc/sysmanage.yaml</code>, so that replacing the session-signing secret later does not make them unreadable. See <a href="keys.html">Trust and Keys</a>.</li>
+                        <li data-i18n="security_harden.server.backup" data-i18n-html><strong>Back up the server, and test the restore.</strong> The certificates directory, the configuration, OpenBAO's files and the database together are the keys to your fleet: keep the backup somewhere the server cannot overwrite. See <a href="../administration/backup.html">Backing Up and Recovering the Server</a>. <em>Check:</em> rebuild a test server from the backup and see the agents reconnect.</li>
+                        <li data-i18n="security_harden.server.logs" data-i18n-html><strong>Send logs somewhere the server cannot rewrite.</strong> Forward the server's log, each agent's log and the system log of managed hosts (where the root helper writes a line for each decision) to a log collector of your own. The server logs the head of the audit chain on every sealing pass, so a copy elsewhere shows if the newest audit entries are later removed. <em>Check:</em> as a user with View Audit Log, call <code>GET /api/v1/audit-log/chain/verify</code> and compare the head it reports with your forwarded log.</li>
+                        <li data-i18n="security_harden.server.otlp" data-i18n-html><strong>Send metrics over TLS.</strong> Collectors that SysManage deploys send metrics to the OTLP receiver (port 4317) in plaintext by default, so that receivers which do not accept TLS keep working. Once your receiver accepts TLS, turn on <strong>Send metrics over TLS</strong> on the <strong>Grafana Integration</strong> card, paste the receiver's CA certificate into <strong>Receiver CA certificate (PEM, optional)</strong> when a private CA signed its certificate, and deploy OpenTelemetry again on each host. See <a href="verified-connections.html#otlp-tls">Verified Connections</a>. <em>Check:</em> on a host, the collector's configuration (for example <code>/etc/otelcol-contrib/config.yaml</code>) shows <code>insecure: false</code> under <code>tls</code> (<code>insecure = false</code> in Alloy's <code>config.alloy</code>), and the receiver still shows the host's metrics.</li>
+                        <li data-i18n="security_harden.server.update" data-i18n-html><strong>Keep the server and agents current.</strong> Security fixes ship in new releases; see <a href="faq.html#process">how security fixes ship</a>. Upgrade the server before its agents.</li>
+                    </ol>
+                </section>
+
+                <section class="next-steps">
+                    <h2 data-i18n="security_arch.next.title" data-i18n-html>Related Pages</h2>
+                    <ul>
+                        <li data-i18n="security_harden.next.verify" data-i18n-html><a href="verify.html">Verify It Yourself</a>: how an auditor checks these claims on a running system.</li>
+                        <li data-i18n="security_harden.next.production" data-i18n-html><a href="../deployment/production-checklist.html">Production Readiness Checklist</a>: the rest of a production deployment.</li>
+                        <li data-i18n="security_harden.next.best" data-i18n-html><a href="best-practices.html">Security Best Practices</a>: more guidance on secrets, accounts and hosts.</li>
+                    </ul>
+                </section>
+            </div>
+        </div>
+    </main>
+
+    <!-- Footer injected automatically by components.js -->
+    <script src="/assets/js/components.js"></script>
+    <script src="/assets/js/i18n.js"></script>
+    <script src="/assets/js/main.js"></script>
+    <script src="/assets/js/navbar.js"></script>
+</body>
+</html>

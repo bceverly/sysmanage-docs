@@ -1961,7 +1961,7 @@
           "persistence": "选择存储在服务器的数据库（<code>server_configuration</code>单例）中，而不是<code>sysmanage.yaml</code>。早期版本使用YAML中的顶级<code>role:</code>密钥；该密钥现在被忽略，因此您可以删除它。更改角色后，请重启SysManage服务器以使其完全生效。",
           "summary": "通过网络界面设置角色--无需编辑配置文件。前往 <strong>设置 → 服务器角色</strong>，并从三个选项中选择一个，每个选项都附有说明，说明了它的含义以及如何使用它：",
           "title": "role: 配置项",
-          "validation": "角色也通过未认证的 <code>GET /api/v1/server-info</code> 端点暴露，该 UI 用于在头部条中渲染一个芯片，以便操作员一目了然地查看他们正在查看的空气隔绝对的一半。经过身份验证的 <code>GET</code>/<code>PUT /api/v1/server-role</code> 端点返回设置屏幕。"
+          "validation": "角色也会通过 <code>GET /api/v1/server-info</code> 报告给已登录的用户和 API 密钥；Web 界面用它在标题栏中显示一个标记，让操作员一眼就能看出自己正在查看隔离网络对中的哪一半。登录之前，该端点只返回产品名称。经过身份验证的 <code>GET</code>/<code>PUT /api/v1/server-role</code> 端点为设置页面提供支持。"
         },
         "header": {
           "description": "双服务器架构用于管理没有互联网访问权限的隔离网络上的主机。一台服务器（Collector）位于公共侧，镜像上游软件包和CVE源，并将其结果刻录到光介质上。另一台服务器（Repository）位于气隙侧，摄取该介质并作为本地镜像提供服务，让受管代理在不接触互联网的情况下正常更新。",
@@ -14894,7 +14894,10 @@
             "tr_expired": "<strong>频繁出现“会话已过期”消息：</strong> 检查服务器和浏览器的时间设置，以及 <code>jwt_auth_timeout</code> 和 <code>jwt_refresh_timeout</code> 值。",
             "tr_totp": "<strong>TOTP 验证码被拒绝：</strong>手机的时钟可能不准确；在设备上启用自动时间，或使用备用代码。",
             "tr_locked": "<strong>账户已锁定：</strong> 请等待锁定期结束，或由具有“解锁用户”角色的用户解锁账户。",
-            "next_tls": "<strong><a href=\"mtls.html\">代理证书和TLS</a>：</strong> 代理流量如何受到保护"
+            "next_tls": "<strong><a href=\"mtls.html\">代理证书和TLS</a>：</strong> 代理流量如何受到保护",
+            "tok_apikey_life": "<strong>API 密钥有效期：</strong>密钥最长有效一年。创建时未设置过期时间的密钥正好获得一年，晚于一年的过期时间会被拒绝。在添加此限制的升级之前没有过期时间的密钥，被设置为自升级日期起一年后过期，<strong>API密钥</strong> 页面会将其标记为 <em>由升级设置</em>。请在此之前创建替代密钥。",
+            "mfa_sso": "通过 OIDC 或 SAML 身份提供程序登录的用户不会被要求提供 SysManage 的第二因素；适用的是身份提供程序的多因素策略。若要让 SysManage 拒绝未使用多个因素的登录，请在提供程序上开启 <strong>要求多因素身份验证登录</strong>（参见 <a href=\"../professional-plus/external-idp.html\">外部身份提供程序</a>）。LDAP 用户通过 SysManage 登录表单登录，因此 SysManage 自己的多因素身份验证适用于他们。",
+            "lockout_apikey": "因登录失败导致的账户锁定不会让该账户的 API 密钥停止工作，否则任何知道用户名的人都能触发锁定。API 密钥有自己的限制：同一客户端地址在一分钟内提交 30 个错误密钥后，服务器会在该分钟剩余时间内返回 HTTP 429。使用 <em>锁定用户</em> 角色设置的锁定会让该账户的 API 密钥停止工作，禁用账户也是如此。这种锁定会一直保持，直到拥有 <em>解锁用户</em> 角色的用户解除它：它不会在锁定期结束后失效，重置密码也不会解除它。"
           }
         },
         "best-practices": {
@@ -17395,7 +17398,8 @@
       "profile": {
         "api_tokens": {
           "description": "用于以脚本方式访问 <code>/api/*</code> 端点的长期有效 API 密钥。创建时需指定名称，可选设置过期时间；密钥（以 <code>smk_</code> 为前缀）仅在创建时显示一次，之后不再显示。密钥拥有与您的用户相同的权限；撤销立即生效。在 API 调用中以 <code>Authorization: Bearer &lt;key&gt;</code> 的形式使用。",
-          "title": "API 令牌"
+          "title": "API 令牌",
+          "lifetime": "密钥最长有效一年：将过期时间留空，即正好获得一年。在添加此限制的升级之前没有过期时间的密钥会标记为 <em>由升级设置</em>，并在升级日期一年后过期；请在此之前创建替代密钥。"
         },
         "audit": {
           "description": "按用户过滤的审核日志视图：您的帐户执行的每项操作（登录、密码更改、主机编辑、角色分配等）。对于验证最近的活动或构建合规性跟踪很有用。",
@@ -17547,7 +17551,7 @@
           "step4": "编辑 <code>/etc/sysmanage.yaml</code>，通过 SysManage venv 的 PyYAML 写入 <code>license.key</code>（捆绑中的 JWT），并禁用 <code>geo_lookup.enabled</code> + <code>geo_lookup.ipapi_fallback_enabled</code> 以防止 DNS 查询离开安全区域进行 IP 地理位置查询。",
           "step5": "填充 SysManage 数据库中的 <code>proplus_module_cache</code> 表，每行对应一个引擎的 <code>.so</code> 文件（模块代码、平台、架构、Python 版本、文件路径、SHA-512 哈希）。模块加载器在启动时查询此表以决定要加载哪些引擎 ---- 没有这些记录它将尝试从 <code>license.sysmanage.org</code> 下载它们并在离线环境中失败。",
           "title": "步骤 4 -- 应用 Pro+ 覆盖层（可选）",
-          "verify": "安装程序然后运行<code>systemctl restart sysmanage</code> 并打印验证激活的命令。使用<code>curl -ks http://localhost:3000/api/v1/server-info | python3 -m json.tool</code> 确认 -- 您应该看到 <code>license_tier: enterprise</code>（或 JWT 中携带的任何层级）和 <code>role_engine_loaded: true</code>。在 Web UI 的导航栏中，角色芯片在硬刷新后会变绿。",
+          "verify": "然后安装程序运行 <code>systemctl restart sysmanage</code>，并打印用于验证激活的命令。使用 API 密钥确认：<code>curl -ks -H 'Authorization: Bearer &lt;api-key&gt;' http://localhost:3000/api/v1/server-info | python3 -m json.tool</code> -- 您应该看到 <code>license_tier: enterprise</code>（或 JWT 中携带的任何层级）和 <code>role_engine_loaded: true</code>。没有凭据时，该端点只返回产品名称。强制刷新后，Web 界面导航栏中的角色标记会变为绿色。",
           "what_it_does": "覆盖的<code>install.sh</code>脚本具有幂等性 -- 在稍后部署更新时安全地重新运行。它执行五个步骤："
         },
         "related": {
@@ -18236,7 +18240,10 @@
           "issuer": "<code>oidc_issuer_url</code> -- IdP 的 HTTPS 根，例如 <code>https://login.example.com</code> 。",
           "redirect": "<code>oidc_redirect_uri</code> -- 用户登录后 IdP 将浏览器弹回的 URL。通常为 <code>https://your-sysmanage.example.com/api/auth/oidc/{provider_id}/callback</code> 。",
           "scopes": "<code>oidc_scopes</code> -- 以空格分隔，默认 <code>openid profile email</code> 。当您需要角色映射时，添加 <code>groups</code>（或 IdP 的组声明范围）。",
-          "title": "OIDC"
+          "title": "OIDC",
+          "https": "颁发者 URL 以及设置了的发现 URL 必须以 <code>https://</code> 开头。保存使用 <code>http://</code> 地址的提供程序会被拒绝，并显示说明原因的错误；之前以 <code>http://</code> 颁发者保存的提供程序在改为 <code>https://</code> 之前无法发起登录。",
+          "verify": "SysManage 在信任每个 ID 令牌之前都会对其进行检查。签名必须能用提供程序发布的签名密钥（其发现文档中的 <code>jwks_uri</code>）验证，所用算法必须是提供程序在 <code>id_token_signing_alg_values_supported</code> 中列出的算法，若未列出任何算法则为 <code>RS256</code>。只接受非对称算法：<code>RS256</code>、<code>RS384</code>、<code>RS512</code>、<code>PS256</code>、<code>PS384</code>、<code>PS512</code>、<code>ES256</code>、<code>ES384</code>、<code>ES512</code> 和 <code>EdDSA</code>。使用 <code>none</code> 或 HMAC 算法签名的令牌会被拒绝。颁发者、受众（当令牌列出多个受众时还包括授权方 <code>azp</code>）、过期时间以及每次登录选定的 nonce 都必须匹配。发现文档、令牌端点和密钥集也必须通过 <code>https://</code> 提供。",
+          "keys": "签名密钥会缓存一小时。如果令牌使用缓存中没有的密钥签名，SysManage 会重新获取密钥集，最多每分钟一次，因此提供程序的常规密钥轮换无需任何操作。"
         },
         "overview": {
           "intro": "<code>external_idp_engine</code> Pro+ 模块执行实际的身份验证 -- 对 AD/LDAP 提供商执行 LDAP 绑定+搜索，或执行 OIDC 授权码交换。OSS 服务器保存配置表、设置 UI，以及在未加载引擎时返回 402 的路由；引擎是无状态的，从不直接访问数据库。",
@@ -18270,7 +18277,8 @@
           "intro": "单点登录将多因素身份验证交由身份提供者负责，SysManage 接受 IdP 返回的令牌。在 OIDC 或 SAML 提供者上开启 <strong>要求多因素身份验证登录</strong> 后，如果令牌未表明用户使用了多个因素登录，SysManage 将拒绝该登录，这样配置错误或被绕过的 IdP 策略就不会再被忽视。该选项默认关闭；对于任何可从互联网访问的控制台，请将其开启。",
           "oidc": "<strong>OIDC：</strong>ID 令牌的 <code>amr</code> 声明必须包含 <code>mfa</code>（RFC 8176）。Microsoft Entra ID 仅在 v1.0 令牌中设置该声明；其 v2.0 令牌完全不带 <code>amr</code>，因此请使用 v1.0 终结点（参见下文的 Microsoft 365 演练）。对于改用 <code>acr</code> 表达保证级别的 IdP，请在 <code>oidc_acr_values</code> 中列出可接受的值；登录时也会请求这些值。",
           "saml": "<strong>SAML：</strong>断言的 <code>AuthnContextClassRef</code> 必须是 <code>saml_mfa_authn_contexts</code> 中的值之一，每行一个；为空表示使用 Microsoft Entra ID 的 <code>http://schemas.microsoft.com/claims/multipleauthn</code>。AuthnRequest 会向 IdP 请求该上下文。",
-          "refused": "被拒绝的登录会返回登录页面，并显示“您的身份提供者未确认多因素登录”，服务器日志会记录该提供者以及令牌实际声明的内容。"
+          "refused": "被拒绝的登录会返回登录页面，并显示“您的身份提供者未确认多因素登录”，服务器日志会记录该提供者以及令牌实际声明的内容。",
+          "local": "通过 OIDC 或 SAML 登录的用户不会被要求提供 SysManage 自己的第二因素：适用的是身份提供程序的多因素策略，而 <strong>要求多因素身份验证登录</strong> 是 SysManage 强制要求它的方式。LDAP 用户通过 SysManage 的登录表单登录，因此 SysManage 自己的多因素身份验证适用于他们。"
         },
         "m365": {
           "title": "演练：Microsoft 365 / Entra ID",
@@ -18283,6 +18291,11 @@
           "jit": "<strong>即时帐户：</strong>设置提供者的租户 ID，并将用户的电子邮件域添加到该租户的电子邮件域中。之后，登录页面会向该域中的每个地址提供此提供者。",
           "mfa": "<strong>多因素登录：</strong>在 Entra 中强制执行（安全默认值或条件访问策略），并开启 <strong>要求多因素身份验证登录</strong>，这样 SysManage 也会拒绝任何未表明多因素登录的令牌。",
           "public_url": "<strong>控制台地址：</strong>将 <code>webui.public_url</code> 设置为用户登录时使用的地址。如果重定向 URI 的主机与之不同，登录交接将永远无法到达控制台，用户在登录后会立即看到“单点登录会话已过期”；服务器日志会列出这两个主机。"
+        },
+        "scim": {
+          "title": "SCIM 置备",
+          "intro": "为提供程序启用 SCIM 后，身份提供程序会通过 <code>/api/scim/v2/{provider_id}/Users</code> 自行创建、更新和停用 SysManage 用户，并使用该提供程序的 SCIM 持有者令牌进行身份验证。置备的用户会关联到该提供程序，因此他们首次单点登录时即可找到他们。",
+          "linking": "SCIM 按电子邮件地址关联账户。当身份提供程序创建的用户的 <code>userName</code>（电子邮件地址）与现有的本地 SysManage 账户匹配时，SysManage 会将该账户关联到该提供程序，而不是再创建一个账户。因此，只应将 SCIM 连接到您信任其能声明电子邮件地址的身份提供程序。SysManage 绝不会关联管理员账户、已关联到其他提供程序的账户，或被本地管理员禁用的账户：对于这些情况，SCIM 会收到 HTTP 409。即时 (JIT) 登录遵循相同的规则。"
         }
       },
       "imagemode": {
@@ -19219,7 +19232,11 @@
         "post_quantum": "规划向后量子密码的迁移",
         "pq_channel": "后量子代理通道",
         "fips": "FIPS 模式与后量子密码",
-        "how_we_build": "SysManage 的构建方式"
+        "how_we_build": "SysManage 的构建方式",
+        "architecture": "安全架构：从一次点击到主机上的一项变更",
+        "blast_radius": "威胁模型与影响范围",
+        "faq": "面向评估人员的安全常见问题",
+        "hardening": "加固指南"
       },
       "integrate": {
         "title": "集成和扩展",
@@ -19308,7 +19325,16 @@
       "r316_upgrades": "<strong>每个平台都支持版本升级：</strong>每个代理都会报告其操作系统的升级方法，“操作系统升级”页面会在<strong>按主机进行版本升级</strong>下列出每台主机，并提供一个<strong>升级</strong>按钮，该按钮在禁用时会说明原因。新增：Debian、通过 leapp 和 ELevate 升级的 RHEL 系列、Amazon Linux 2023、SUSE Linux Enterprise、Alpine 和 NetBSD，以及在重新启动后自行完成的 FreeBSD 升级。Arch Linux、Amazon Linux 2、搭载 Apple silicon 的 Mac 以及 Windows Server 会被拒绝并说明原因。请参阅<a href=\"administration/os-upgrades.html\">操作系统升级</a>。",
       "r316_privilege": "<strong>如实的权限：</strong>以非特权身份运行的代理只能通过 <code>sudo</code>（在 OpenBSD 上为 <code>doas</code>）获得 root 权限，且仅限于其软件包允许列表中的工具，并会报告它是以 root 身份运行、通过 sudo 运行，还是没有 root 权限。控制台会禁用主机无法执行的每个操作并说明原因 -- 无 root 权限、仅限部署计划，或是沙盒化的严格模式 snap 或 Flatpak 构建 -- 而不是发送注定失败的工作。请参阅<a href=\"agent/capabilities.html#privilege\">代理功能</a>。",
       "r316_feeds": "<strong>漏洞和安全公告覆盖范围：</strong>新增 Alpine、SUSE 和 openSUSE、Fedora、Amazon Linux 以及 Arch Linux 的 CVE 来源，并新增 Arch Linux（ASA）、Oracle Linux（ELSA）和 Amazon Linux 2（ALAS2）的安全公告来源，全部默认启用；OpenBSD 勘误现在也默认启用。Debian 和 Oracle Linux 主机重新得到评估；Red Hat 数据按主要版本进行匹配，因此 RHEL 系列主机不会再被误判为无问题；没有任何来源覆盖的主机显示为<em>未评估</em>，绝不会显示为无问题。请参阅<a href=\"professional-plus/vulnerability-scanning.html\">漏洞扫描</a>和<a href=\"professional-plus/advisory-management.html\">安全公告管理</a>。",
-      "r316_fixes": "较小的修复：重新启动 Windows 服务时会先停止再重新启动该服务，而以前只会停止它；会列出 WSL 发行版；OpenBSD 和 NetBSD 会报告其真实的磁盘和分区，FreeBSD 会报告其 NVMe 驱动器；代理的日志时间采用 UTC；在 macOS 和 Windows 上可以浏览和恢复加密备份；无法读取状态的防火墙显示为未知，而不是无；防火墙角色端口在 FreeBSD 和 OpenBSD 上通过 pf 应用，在 NetBSD 上通过 npf 应用，而以前会在未做任何更改的情况下报告成功；可以使用代理支持的每一种软件包管理器卸载软件包；Alpine 主机使用 apk 安装软件包，NetBSD 主机使用 pkgin 或 pkg_add；可以在 Amazon Linux 2023、SUSE Linux Enterprise、Alpine、Arch Linux、FreeBSD、NetBSD、macOS 和 Windows 上管理第三方软件仓库；Amazon Linux 2 以及其他只有 yum 的主机会报告其已安装的软件包。"
+      "r316_fixes": "较小的修复：重新启动 Windows 服务时会先停止再重新启动该服务，而以前只会停止它；会列出 WSL 发行版；OpenBSD 和 NetBSD 会报告其真实的磁盘和分区，FreeBSD 会报告其 NVMe 驱动器；代理的日志时间采用 UTC；在 macOS 和 Windows 上可以浏览和恢复加密备份；无法读取状态的防火墙显示为未知，而不是无；防火墙角色端口在 FreeBSD 和 OpenBSD 上通过 pf 应用，在 NetBSD 上通过 npf 应用，而以前会在未做任何更改的情况下报告成功；可以使用代理支持的每一种软件包管理器卸载软件包；Alpine 主机使用 apk 安装软件包，NetBSD 主机使用 pkgin 或 pkg_add；可以在 Amazon Linux 2023、SUSE Linux Enterprise、Alpine、Arch Linux、FreeBSD、NetBSD、macOS 和 Windows 上管理第三方软件仓库；Amazon Linux 2 以及其他只有 yum 的主机会报告其已安装的软件包。",
+      "r31614_intro": "<strong>升级到 3.16.1.14 或更高版本：</strong>此版本会拒绝早期版本允许的部分连接和登录。升级前请逐项检查以下各点；<a href=\"security/verified-connections.html\">经过验证的连接</a>说明了相关设置。",
+      "r31614_oidc": "<strong>单点登录：</strong>颁发者 URL 或发现 URL 以 <code>http://</code> 开头的 OpenID Connect 提供程序将不再让任何人登录。请在该提供程序的设置中将两者都改为 <code>https://</code>；服务器不再在此处保存 <code>http://</code> URL。请参阅<a href=\"professional-plus/external-idp.html\">外部身份提供程序</a>。",
+      "r31614_api_keys": "<strong>API 密钥：</strong>API 密钥现在最长有效一年。每个原本没有过期时间的有效密钥都获得了一个过期时间，即升级当天起一年后，并在 <strong>API密钥</strong> 页面上显示 <strong>由升级设置</strong>。请在该日期之前为使用这些密钥的脚本创建新密钥。",
+      "r31614_federation": "<strong>联合：</strong>站点及其协调器会拒绝仅以旧方式（只对请求正文）签名的请求，未升级的对等方会收到 HTTP 401。请升级每个站点和协调器。在对等方升级之前，请在接收其请求的服务器上的 <code>/etc/sysmanage.yaml</code> 中设置 <code>federation.accept_legacy_signatures: true</code>（每个此类请求都会记入日志），并在对等方升级后删除该设置。",
+      "r31614_postgresql": "<strong>位于另一台机器上的 PostgreSQL：</strong>服务器只通过经过验证的 TLS 连接另一台机器上的数据库，租户数据库也遵循同一规则。<code>registry.sslmode</code> 默认为 <code>verify-full</code>（证书必须链接到受信任的 CA 并包含主机名），<code>registry.sslrootcert</code> 默认为 <code>system</code>，即操作系统信任的 CA。升级前，请为数据库服务器配置证书，在 <code>registry.sslrootcert</code> 中指定私有 CA 的证书文件，并且仅在通过证书中未包含的地址访问服务器时才使用 <code>verify-ca</code>。如果使用更弱的模式，服务器会在启动时停止并指出这些设置。同一台机器上的数据库（localhost、环回地址或 Unix 套接字）不受影响。",
+      "r31614_agents": "<strong>关闭了证书检查的代理：</strong>配置中含有 <code>server.verify_ssl: false</code> 的代理会拒绝连接，除非服务器的密钥已固定：可以是代理在注册时保存的固定值，也可以是其配置中的 <code>server.server_spki_sha256</code>。如果设置了 <code>server.tls_inspection: true</code>，即使已固定也会拒绝。代理的日志会说明原因。升级此类代理之前，请用 <code>server.ca_bundle</code> 信任服务器的证书颁发机构并将 <code>server.verify_ssl</code> 改回 <code>true</code>，或者添加 <code>server.server_spki_sha256</code>。",
+      "r31614_doas": "<strong>以 <code>_sysmanage</code> 身份运行的 OpenBSD 代理：</strong>doas 只读取 <code>/etc/doas.conf</code>，且任何软件包都不会修改该文件。如果您在其中添加过 SysManage 的 doas 规则行，请将它们替换为代理源代码中 <code>installer/openbsd/files/sysmanage_agent.doas</code> 的当前内容。旧规则允许以任意参数运行 <code>pkg_add</code>、<code>rcctl</code>、<code>syspatch</code> 等程序，这些规则已被删除；代理现在通过其 root 助手运行这些程序，而旧规则并不允许该助手。请用 <code>doas -C /etc/doas.conf</code> 检查该文件。代理以 root 身份运行（即发行版软件包的安装方式）的主机无需更改。",
+      "r31614_roles": "<strong>两个新角色：</strong>创建、编辑、删除和测试告警通知渠道需要 <strong>管理告警</strong>，查看或更改置备（安装源、目录、模板、计算资源、分配、已发现的主机和裸机安装）需要 <strong>管理置备</strong>。升级已将这两个角色授予管理员以及已拥有所有其他角色的每个用户。从事此项工作的其他人员需要由拥有 <strong>编辑用户安全角色</strong> 的用户为其授予这些角色。在此之前，没有 <strong>管理置备</strong> 的用户看不到任何置备数据，只会看到需要该角色的提示。",
+      "r31614_script_approvals": "<strong>脚本运行审批（Enterprise）：</strong>脚本运行的审批现在保存在数据库中，因此服务器的每个工作进程都能看到它们，并且重启后仍然保留。升级时仍在等待审批的运行不会被保留：请在升级后重新申请。24 小时内无人决定的审批会过期。带有机密参数的运行不会把该机密写入数据库，因此请在服务器重启之前审批，或重新申请。已由第二个人批准的运行不会再次被四目审批暂停。"
     },
     "version_tag": "描述 SysManage",
     "version_tag_notes": "发布说明",
@@ -19515,6 +19541,7 @@
       "agents_flatpak": "<strong>Flatpak：</strong>沙箱无法自行更新，因此代理服务在每次启动前运行 <code>flatpak update</code>，而<strong>更新代理</strong>会让代理退出，由 systemd 重新启动它。在代理 3.15.0.29 之前用 Flatpak 安装的代理，再运行一次 <code>sysmanage-service-install.sh</code> 即可如此运行。",
       "agents_checkout": "从源代码检出目录运行的代理会拒绝更新，因为软件包无法替换正在运行的代码。请改为更新该检出目录。",
       "agents_mirror": "<strong>离线环境：</strong>在该主机的代理配置文件中，于 <code>agent_upgrade</code> 下设置 <code>repository_url</code>，让主机指向您自己的代理软件仓库副本，其结构需与 <code>https://repo.sysmanage.org/agent</code> 相同，即 <code>&lt;channel&gt;/latest.txt</code> 和 <code>&lt;channel&gt;/packages/&lt;version&gt;/</code>。只有该文件能指定镜像，服务器永远不能，因此遭入侵的服务器无法让代理从它选择的位置安装软件包。",
+      "agents_mirror_identical": "<strong>镜像必须逐字节包含相同的文件。</strong>不以 root 身份运行的代理只有在新软件包的 SHA-256 与 SysManage 服务器签名的值一致时才会安装。服务器自己从 <code>https://repo.sysmanage.org/agent</code> 读取该值,在隔离网络的服务器上则从它导入并检查过的代理软件包中读取。镜像中重新构建或重新签名的软件包会被拒绝。",
       "agents_pq": "<strong>坚持使用后量子通道的代理需要先升级服务器。</strong>这样的代理已固定服务器的后量子密钥，并且只在后量子密封内轮询以及获取备份密钥和云凭据。如果服务器版本太旧而无法密封，代理将无法轮询，也无法获取这些机密信息，直到服务器升级为止，代理会记录 <code>Not polling: the post-quantum channel is required and this server cannot seal polls (upgrade the server)</code>。请参阅<a href=\"../security/pq-channel.html#seal\">后量子代理通道</a>。",
       "agents_older_server": "<strong>先升级服务器，再升级其代理。</strong>比服务器更新的代理可以工作，但安全性较低：它仅通过 TLS 发送注册和连接令牌，记录一条以 <code>Upgrade the SysManage server</code> 结尾的警告，并像以前一样通过后量子通道连接。代理 3.16.0.9 根本无法向早于 3.16.0.6 的服务器注册。请参阅<a href=\"../security/pq-channel.html#seal\">后量子代理通道</a>。"
     },
@@ -19961,7 +19988,7 @@
       "th_effect": "服务器接受的内容",
       "mode_off": "关闭",
       "mode_off_help": "忽略客户端证书。代理仅凭其主机令牌连接。",
-      "mode_optional": "可选（默认）",
+      "mode_optional": "可选",
       "mode_optional_help": "代理提供的证书必须对其主机有效；没有证书的代理仍可凭其主机令牌连接。较旧的代理可继续正常工作。",
       "mode_enforced": "强制",
       "mode_enforced_help": "每台已批准的主机都必须提供有效证书。没有当前有效证书的主机仍可以申请证书，但除此之外不能做任何事。",
@@ -19979,7 +20006,8 @@
       "cert_issue_symptom": "<strong>症状：</strong>主机列表对一台拥有证书的主机显示 <em>未提供</em>",
       "cert_issue_fix": "<strong>解决方法：</strong>如果主机是在连接期间获得批准的，其证书是在一个打开时未带证书的连接上签发的：代理会在证书存储后立即重新连接以出示它，而早于此版本的代理会在下次重启后出示它。否则，就是 nginx 没有请求证书。请检查 <code>/etc/sysmanage/nginx/agent-mtls.conf</code> 是否存在，以及两个代理位置是否都设置了 <code>X-SSL-Client-Cert</code>，然后运行 <code>nginx -t</code> 并重新加载 nginx。",
       "pending_symptom": "<strong>症状：</strong>主机列表将该主机的证书显示为 <em>无</em>",
-      "pending_fix": "<strong>解决方法：</strong>在主机页面上批准该主机；代理一得知自己已获批准，就会申请证书"
+      "pending_fix": "<strong>解决方法：</strong>在主机页面上批准该主机；代理一得知自己已获批准，就会申请证书",
+      "rollout_default": "新安装从“强制”模式开始。从早期版本升级的服务器会保留原有模式，在设置之前卡片会推荐“强制”：请按照下面的步骤操作，在不切断任何主机的情况下达到该模式。在 nginx 转发第一个代理证书之前，新安装仍会接受未提供证书的主机，这样 nginx 尚未要求证书的服务器上的代理就不会被拒之门外。"
     },
     "agentcfg2": {
       "tls_inspection_desc": "仅在执行 TLS 检查的网络代理会重新签名每个连接的环境中，才将其设置为 <code>true</code>：此时代理会停止固定服务器，并在日志中记录这一点。在其他所有环境中都不要设置它，这样代理会拒绝密钥与其固定值不匹配的服务器。参见<a href=\"../security/mtls.html\">代理证书和 TLS</a>。"
@@ -20169,6 +20197,54 @@
       "h": "配置管理",
       "p1": "来自SysManage的配置文件（Ansible Playbook、DSC文档或Puppet、Salt或Chef运行）是代码，它在主机上运行，作为root或SYSTEM用户，由代理执行。它不受<code>script_execution.enabled</code>覆盖。配置管理默认启用，因此现有安装将继续正常工作。",
       "p2": "要在某台主机上关闭它，请在该主机自身的 <code>sysmanage-agent.yaml</code> 中的 <code>config_management</code> 下设置 <code>enabled: false</code>，然后重启代理。之后代理会拒绝所有配置文件，不运行任何内容，SysManage 会显示配置管理已在该主机的代理配置文件中关闭。只有主机自身的文件可以设置此项：服务器上的任何设置或命令都不能。"
+    },
+    "agent_command_policy": {
+      "h": "命令策略",
+      "p1": "主机可以限定它从 SysManage 接受哪些类型的命令。在主机自己的 <code>sysmanage-agent.yaml</code> 中，于 <code>command_policy</code> 下设置 <code>allow</code>，然后重启代理。默认值 <code>all</code> 接受您的版本提供的所有功能，因此现有安装可继续正常工作。",
+      "p2": "主机不接受的类别中的命令永远不会运行。代理将其答复为被主机的命令策略拒绝，而不是失败：SysManage 中该主机的页面会列出被拒绝的命令，SysManage 也会将这些操作显示为已在主机的代理配置文件中关闭。只有主机自己的文件可以设置它：服务器的任何设置或命令都不能，代理自己的帐户也无法写入该文件。",
+      "inventory": "<code>inventory</code>：SysManage 正常工作所需的只读收集。无论是否列出，始终接受。",
+      "updates": "<code>updates</code>：软件包、更新、版本升级、软件包源和签名密钥、代理更新以及 Ubuntu Pro。",
+      "system": "<code>system</code>：服务、进程、重启和关机、用户和组、主机名、文件、证书、部署计划、FIPS、交换空间、时钟和虚拟机。",
+      "security": "<code>security</code>：恶意软件扫描、隔离和还原，以及网络发现。",
+      "scripts": "<code>scripts</code>：脚本、shell 命令、命令序列、配置文件和自定义指标。其中大多数还需要 <code>script_execution.enabled</code>。",
+      "backups": "<code>backups</code>：备份、还原、云备份以及异地副本。",
+      "p3": "代理无法读取的值会使主机只接受清单命令，代理不认识的类别名称会被忽略。代理会记录这两种情况。",
+      "p4": "代理自己的文件也以同样的方式受到保护。在代理以 <code>sysmanage-agent</code> 用户身份运行的系统上，其配置文件归 root 所有，只有该用户的组可以读取 (<code>0640</code>)；其数据库和日志属于代理，其他用户无法访问 (<code>0750</code>)；其密钥目录 <code>/etc/sysmanage-agent</code> 仅归代理所有 (<code>0700</code>)。在代理以 root 身份运行的系统上（Alpine、OpenBSD、macOS），配置文件仅归 root 所有 (<code>0600</code>)。在 Windows 上，<code>C:\\ProgramData\\SysManage</code> 仅限 SYSTEM 和管理员访问。软件包在每次安装和升级时都会进行这些设置。"
+    },
+    "vconn": {
+      "title": "经过验证的连接",
+      "meta_description": "让每个 SysManage 连接都保持经过验证的默认设置、更改这些默认设置的选项，以及每个选项会拒绝什么：新服务器上的双向 TLS、关闭 verify_ssl 的代理、Proxmox 集群、PostgreSQL、OpenTelemetry、注册和联邦。",
+      "crumb_docs": "文档",
+      "crumb_security": "安全性",
+      "subtitle": "SysManage 建立或接受的每个连接都会经过验证。本页列出默认设置、更改它们的选项，以及每个选项会拒绝什么。",
+      "mtls_title": "新服务器上的双向 TLS",
+      "mtls_p1": "在新服务器上，一旦其证书颁发机构存在，服务器就会请求以 root 运行的重启助手把代理的双向 TLS 片段添加到 nginx。助手只在片段尚不存在时写入它，用 <code>nginx -t</code> 测试 nginx 配置，并且只在测试通过时重新加载 nginx。如果测试失败，它会恢复先前的配置并记录原因，因此错误永远不会让 nginx 停止。",
+      "mtls_p2": "助手根据系统由 systemd、launchd 或 cron 以 root 身份运行。Windows 和 snap 安装不使用它：在这些环境中，请按照<a href=\"mtls.html\">代理证书和 TLS</a>中的说明手动添加片段。",
+      "verify_title": "关闭了 verify_ssl 的代理",
+      "verify_p1": "<code>server.verify_ssl</code> 为 <code>false</code> 的代理，除非服务器密钥已固定，否则会拒绝连接，因为没有其他东西能证明它正在与你的 SysManage 服务器通信。此时它的日志会说明原因以及需要设置什么。",
+      "verify_p2": "可用以下两种方式之一解决：",
+      "verify_li1": "通过 <code>server.ca_bundle</code> 信任服务器的证书颁发机构，并将 <code>server.verify_ssl</code> 改回 <code>true</code>。这是更好的选择。",
+      "verify_li2": "通过 <code>server.server_spki_sha256</code> 固定服务器密钥：即服务器 TLS 公钥的 SHA-256，写成 64 位十六进制数字；在更换密钥期间也可以写成列表。不要同时设置 <code>server.tls_inspection</code>。",
+      "verify_p3": "根据服务器向代理出示的证书计算该值：",
+      "proxmox_title": "使用自有证书的 Proxmox 集群",
+      "proxmox_p1": "连接 Proxmox 计算资源时始终会验证证书。如果集群使用 Proxmox 自己生成的证书，请在添加资源时把 <code>/etc/pve/pve-root-ca.pem</code> 的内容粘贴到<strong>集群 CA 证书（PEM）</strong>中，或通过 API 以 <code>tls_ca_pem</code> 发送。如果集群证书由公共 CA 签发，请留空。任何不是 PEM 证书的内容都会被拒绝。",
+      "pg_title": "位于另一台机器上的 PostgreSQL",
+      "pg_p1": "位于另一台机器上的数据库只通过经过验证的 TLS 连接。本地数据库（<code>localhost</code>、回环地址或 Unix 套接字）保持不变。",
+      "pg_li1": "<code>sslmode</code>：<code>verify-full</code>（默认值：证书必须链接到受信任的 CA 并包含主机名）或 <code>verify-ca</code>（仅验证证书链，适用于通过证书中未列出的地址访问的服务器）。为另一台机器设置更弱的模式会让服务器在启动时停止，并给出说明需要设置什么的消息。",
+      "pg_li2": "<code>sslrootcert</code>：签发数据库服务器证书的 CA 证书文件。默认值 <code>system</code> 表示系统信任的 CA。",
+      "pg_p2": "两者都写在 <code>sysmanage.yaml</code> 的 <code>registry</code> 部分。位于其他机器上的租户数据库，以及 OpenBAO 与它们的连接，也遵循相同的设置。",
+      "pg_p3": "请把 CA 证书复制到服务器上 sysmanage 用户可以读取的位置。在升级数据库位于另一台机器上的服务器之前，请确认该数据库提供 TLS，且其证书链接到该 CA；否则升级后的服务器无法启动。",
+      "otlp_title": "通过 TLS 导出 OpenTelemetry",
+      "otlp_p1": "SysManage 部署的采集器会把指标发送到端口 4317 上的 OTLP 接收方。默认情况下仍与以前一样使用明文，以便不接受 TLS 的接收方继续收到指标。在 Grafana 集成卡片上开启<strong>通过 TLS 发送指标</strong>，采集器就会使用 TLS，并用主机信任的 CA 检查接收方的证书；如果证书由私有 CA 签发，则用<strong>接收方 CA 证书（PEM，可选）</strong>检查。要应用此更改，请在每台主机上重新部署 OpenTelemetry。",
+      "enroll_title": "注册令牌、待批准的主机和重新注册",
+      "enroll_li1": "<strong>令牌有效期：</strong>管理员创建的注册令牌在 30 天后过期，除非选择了其他有效期。仍然可以创建永不过期的令牌，但只有在明确选择<strong>永不</strong>时才行（API 中为 <code>never_expires</code>）。",
+      "enroll_li2": "<strong>待批准的主机：</strong>每个数据库中最多可有 500 台主机同时等待批准。超过此数量后，在主机被批准或删除之前，没有注册令牌或 API 密钥的注册会以 HTTP 429 被拒绝，且拒绝会被记录。可在 <code>sysmanage.yaml</code> 中用 <code>security.max_pending_registrations</code> 更改此上限；设为 0 即关闭。",
+      "enroll_li3": "<strong>重新注册代理：</strong>对于重新安装后丢失凭据的代理，主机页面上的<strong>重新注册代理</strong>会签发一个一次性代码，只显示一次，有效期 24 小时。请将其作为 <code>security.reenroll_code</code> 写入代理配置并重启代理。只有出示该代码的代理才能接管此主机：它会获得新的主机令牌，旧的客户端证书和旧的抗量子身份密钥会被遗忘。在此之前当前凭据仍然有效，没有代码的注册得不到此主机的任何内容。",
+      "fed_title": "联邦签名",
+      "fed_p1": "站点及其协调器会拒绝仅以旧方式签名（只对正文签名）的请求。未升级的对等方会收到带有原因的 HTTP 401。请升级它，或在升级完成前在接收方服务器上设置 <code>federation.accept_legacy_signatures: true</code>。",
+      "nav_title": "导航",
+      "nav_prev": "← 代理证书和 TLS",
+      "nav_next": "网络安全性 →"
     }
   },
   "ent": {
@@ -24752,10 +24828,16 @@
         "nofix": {
           "title": "暂无修复的发现结果",
           "column": "<strong>暂无修复</strong>列显示在漏洞页面、主机的漏洞详情和主机卡片上，统计供应商尚未发布修复版本的主机发现结果，每个漏洞计一次。只要其中有一个为关键级别，该列就显示为红色；最严重的为高时显示为橙色；其工具提示会按严重程度细分该计数。",
-          "hostchips": "在主机的漏洞详情中，每个严重级别的计数只包括已有修复的漏洞，也就是您可以处理的漏洞。暂无修复的漏洞计入旁边的<strong>暂无修复</strong>，将指针悬停在其上即可按严重级别查看明细。点击某个严重级别，只显示该级别中已有修复的发现结果；再次点击即可显示全部发现结果。",
+          "hostchips": "在主机的漏洞详情中，每个漏洞按其最高严重性只计一次，并且只计入以下三种状态之一：<strong>有可用更新</strong>，即已发布修复版本，可通过更新安装；<strong>重启后修复</strong>，即修复已安装，主机重启后生效；<strong>暂无修复</strong>，即供应商尚未发布修复版本。<strong>有可用更新</strong> 下每个严重性的计数只包括更新可以修复的漏洞，也就是可以通过更新处理的漏洞；将鼠标悬停在另外两种状态上会按严重性细分。单击某个严重性会列出其计数所含漏洞的所有发现，漏洞影响的每个软件包各占一行，因此列表与计数一致。当同一漏洞在另一个软件包中更严重时，某一行显示的严重性可能低于您单击的严重性。再次单击该严重性可显示所有发现。",
+          "macos": "仅在较新的 macOS 主要版本中修复的 macOS 发现是有修复的，即升级 macOS，因此计入 <strong>有可用更新</strong>，其中会说明有多少漏洞需要升级 macOS，例如 <strong>有可用更新: 12 (其中 3 个需要升级 macOS)</strong>。每个此类发现都带有 <strong>需要升级 macOS</strong> 标签，漏洞页面和主机卡片会以同一名称显示主机有多少此类发现。<strong>仅显示需要升级 macOS 的发现</strong> 可列出它们。",
           "grade": "风险级别仍会统计所有发现结果，包括暂无修复的结果，因为暂无修复的关键漏洞比暂无修复的低级漏洞分量更重。发现结果始终只涉及主机上实际安装的软件及其已安装的版本。OpenBSD 上尚未应用的安全勘误（erratum）始终有修复方法，即 <code>syspatch</code>，因此从不计为暂无修复。",
           "dedupe": "当一个漏洞影响由同一源代码构建的多个软件包时，例如一个内核 CVE 涉及九个内核软件包，它在按严重程度的合计中只计一次。",
           "alerting": "这些发现结果是否触发告警由您决定。“设置”中“告警”下的<strong>对暂无修复的漏洞发出告警</strong>默认开启，因为暂无修复的漏洞仍然是一种暴露：在供应商发布修复之前，其 CVE 页面通常会说明缓解措施，而告警正是您得知这些信息的途径。关闭它只会让告警静默：<a href=\"alerting.html\">CVE 严重性</a>告警只统计有修复的漏洞，<a href=\"alerting.html#unfixed-cve\">供应商尚未修复的漏洞</a>告警不会触发任何内容，发现结果、<strong>暂无修复</strong>列和风险级别都不会改变。这两个条件的每条告警规则都可以遵循该设置、始终对其告警或从不告警。仅在更新的 macOS 主要版本中修复的发现结果有修复（升级 macOS），因此仍会计入。对该设置或规则选择的每次更改都会记录在审计日志中。"
+        },
+        "reboot": {
+          "title": "重启后修复的发现",
+          "what": "当已经安装了较新的内核而主机仍在运行较旧的内核时，已安装内核修复的正在运行内核的发现会标记为 <strong>重启后修复</strong>，并注明修复它们的内核，例如 <strong>重启后修复（已安装 7.0.0-48）</strong>。已经没有需要更新的内容：将主机重启到已安装的内核即可修复。主机卡片和主机的漏洞详情会在计数旁显示一个 <strong>重启</strong> 按钮，即主机自身的重启，带有其确认、角色和安全检查。在漏洞页面上，它们有单独的一列。",
+          "counted": "这些发现仍计入各严重性总数、风险级别和评级，因为易受攻击的内核正是正在运行的内核。它们不计入 <strong>有可用更新</strong>，单击某个严重性也不会显示它们；<strong>仅显示重启后修复的发现</strong> 会列出它们。重启后的第一次扫描将不再发现它们。"
         }
       },
       "coverage": {
@@ -25537,7 +25619,8 @@
         "description": "React 前端使用 {{c1}} 函数检查用户权限。UI 元素根据这些检查有条件地呈现：",
         "title": "前端权限检查"
       },
-      "title": "实施详情"
+      "title": "实施详情",
+      "upgrade_grants": "添加 <strong>管理告警</strong> 和 <strong>管理置备</strong> 角色的升级会将这两个角色授予管理员以及已拥有所有其他角色的每个用户，因此没有人会失去原有的访问权限。如需授予其他人，请在 <strong>用户</strong> 下该用户页面的 <strong>安全角色</strong> 部分中授予。"
     },
     "overview": {
       "description": "SysManage拥有超过100个安全角色，按功能领域分组，每个用户可以组合任何数量的角色。基于角色的访问控制是每种版本的一部分，包括社区版；需要许可的功能（例如秘密管理）的角色仅在许可该功能时产生作用。",
@@ -25645,7 +25728,11 @@
       "manage_report_templates": "管理报告模板",
       "manage_report_templates_desc": "创建、编辑和删除报告模板，并更改报告品牌（名称、颜色和标志）",
       "manage_dynamic_secrets": "管理动态密钥",
-      "manage_dynamic_secrets_desc": "处理、撤销并重新同步短期动态机密租赁"
+      "manage_dynamic_secrets_desc": "处理、撤销并重新同步短期动态机密租赁",
+      "manage_provisioning": "管理置备",
+      "manage_alerting": "管理告警",
+      "manage_provisioning_desc": "查看和更改置备：安装源、安装分配、已发现的主机、启动介质、置备主机就绪检查、置备模板和计算资源，以及置备新主机。没有此角色的用户看不到置备页面",
+      "manage_alerting_desc": "创建、编辑和删除告警通知渠道（电子邮件、Webhook、Slack、Teams），并通过渠道发送测试。渠道是服务器调用的地址，测试会立即调用它。没有此角色的用户可以看到每个渠道的名称、类型和启用状态，但看不到其设置，例如可能包含令牌的 Webhook URL 和标头"
     },
     "title": "基于角色的访问控制 - SysManage"
   },
@@ -26440,7 +26527,21 @@
       "link": "代理身份 →"
     },
     "whitepapers": "如需面向决策者撰写的概要，请阅读关于<a href=\"/whitepapers/architecture-trust-model.html\">架构与信任模型</a>、<a href=\"/whitepapers/post-quantum-readiness.html\">后量子就绪</a>以及<a href=\"/whitepapers/data-privacy.html\">数据隐私</a>的白皮书。",
-    "sdl_whitepaper": "报告如何处理以及修复如何送达您：<a href=\"/whitepapers/secure-development-lifecycle.html\">安全开发生命周期与漏洞披露</a>。"
+    "sdl_whitepaper": "报告如何处理以及修复如何送达您：<a href=\"/whitepapers/secure-development-lifecycle.html\">安全开发生命周期与漏洞披露</a>。",
+    "model": {
+      "agent": "<a href=\"agent-capabilities.html\">代理能做什么、不能做什么</a>",
+      "architecture": "<a href=\"architecture.html\">安全架构</a>：从一次点击到主机上的一项变更",
+      "description": "确保只有正确的人、通过正确的服务器，才能让代理只做每台主机所允许之事的各项机制，以及它们的局限和检查方法。",
+      "faq": "<a href=\"faq.html\">面向评估人员的安全常见问题</a>",
+      "hardening": "<a href=\"hardening.html\">加固指南</a>",
+      "ir": "<a href=\"incident-response.html\">发生入侵时</a>",
+      "keys": "<a href=\"keys.html\">信任与密钥</a>",
+      "vconn": "<a href=\"verified-connections.html\">经过验证的连接</a>",
+      "link": "从安全架构开始",
+      "threat": "<a href=\"threat-model.html\">威胁模型与影响范围</a>",
+      "title": "如何保障对主机操作的安全",
+      "verify": "<a href=\"verify.html\">亲自验证</a>"
+    }
   },
   "security_page": {
     "features": "安全功能",
@@ -30477,5 +30578,509 @@
         "used": "不满意、二进制格式、构建工具包、签名、半语法检查和测试镜像在持续集成中"
       }
     }
+  },
+  "security_agentcap": {
+    "classes": {
+      "backups": "备份、恢复、云备份和异地副本。恢复操作以 root 身份写入文件。",
+      "intro": "代理接受的每条命令都恰好属于一个类别，如果新增的命令没有类别，测试就会失败。主机接受其自身配置文件中 <code>command_policy</code> 下列出的类别（参见<a href=\"../agent/configuration.html\">代理配置</a>）；默认值 <code>all</code> 接受所有类别。",
+      "inventory": "只读：系统和硬件信息、已安装和可用的软件包、可用更新、服务、进程、用户、证书、合规证据、诊断信息和查询包。始终被接受，因为 SysManage 需要它才能工作。",
+      "refusal": "属于主机不接受的类别的命令永远不会到达其处理程序。代理会以“被主机策略拒绝”作答，服务器在其审计日志中记录这一点，主机页面会列出被拒绝的命令。如果代理无法读取该设置，它只接受 <code>inventory</code>。",
+      "scripts": "服务器发送来运行的代码：脚本、shell 命令、命令序列、配置管理配置文件、自定义指标，以及标记为脚本的部署计划。",
+      "security": "恶意软件扫描、文件的隔离与恢复，以及网络发现。",
+      "system": "服务和进程、重启和关机、本地用户和组、主机名、文件和证书、部署计划、FIPS 模式、交换空间、时钟，以及虚拟机和容器。",
+      "th_class": "类别",
+      "th_what": "它能在主机上做什么",
+      "title": "命令类别",
+      "updates": "安装、更新和删除软件包，版本升级，软件包源及其签名密钥，代理更新和 Ubuntu Pro。软件包安装会以 root 身份运行软件包自带的安装脚本。"
+    },
+    "crumb": "代理能做什么、不能做什么",
+    "lead": "代理接受的每一类命令、它以什么身份运行、哪些功能是有意设计得强大的，以及主机上让这些功能保持关闭的开关。",
+    "meta_description": "SysManage 代理接受的每一类命令、它以什么身份运行、哪些功能是有意设计得强大的、让这些功能保持关闭的开关，以及代理从不做的事。",
+    "never": {
+      "config": "<strong>改写自己的配置。</strong>唯一的例外是：在没有配置文件的情况下首次启动时，它会根据所发现的信息写入一份配置；以及通过克隆到虚拟机所生成副本的首次启动。如果有任何其他代码写入该配置，测试就会失败。",
+      "half": "<strong>只执行格式错误请求的一部分。</strong>命令序列、文件部署、软件包源批次和服务列表中只要有任何一项无效，就会被整体拒绝。",
+      "listen": "<strong>监听连接。</strong>它不打开任何监听的 TCP 端口，而是主动连接到其服务器。它只在两种情况下短暂监听 UDP：在没有配置文件的首次启动中寻找服务器时，以及在您启动的网络发现扫描期间。",
+      "protected": "<strong>让命令覆盖它的信任数据。</strong>部署、计划、命令序列和恢复如果会写入其配置、密钥、服务器固定值或数据库，就会被拒绝。",
+      "shell": "<strong>用收到的字段构建 shell 命令</strong>（上述脚本功能除外）。程序以参数列表的方式运行，可能被解读为选项的值会被拒绝，或被放在 <code>--</code> 之后。",
+      "title": "代理从不做的事",
+      "url": "<strong>从服务器指定的 URL 安装软件包</strong>，或从其自身配置中的仓库以外的任何地方更新自己。"
+    },
+    "next": {
+      "config": "<a href=\"../agent/configuration.html\">代理配置</a>：命令策略、脚本执行和隔离设置。",
+      "harden": "<a href=\"hardening.html\">加固指南</a>：应关闭哪些开关，以及如何检查它们。",
+      "verify": "<a href=\"verify.html\">亲自验证</a>：查看已安装的 sudoers 文件，并在代理日志中看到一次拒绝。"
+    },
+    "powerful": {
+      "ca": "证书颁发机构信任",
+      "ca_sw": "命令策略。",
+      "child": "虚拟机、容器和 WSL",
+      "child_sw": "命令策略。创建的客户机默认关闭脚本执行。",
+      "config": "配置管理（Ansible、DSC、Puppet、Salt、Chef）",
+      "config_sw": "<code>config_management.enabled</code>，默认<strong>开启</strong>，以便现有安装继续工作。在不需要它的主机上将其关闭。root 助手只在已签名的命令内部运行 playbook。",
+      "intro": "有些功能会以 root 或 SYSTEM 身份运行管理员选定的代码或内容，因为这正是它们的用途。此处列出了每项功能以及主机上控制它的开关。这些开关只从主机自己的配置文件中读取；服务器发来的任何消息都无法设置它们。",
+      "metrics": "自定义指标（Professional 及以上版本）",
+      "metrics_sw": "<code>script_execution.enabled</code>；在 <code>require_approval</code> 下一律不运行。",
+      "packages": "软件包安装",
+      "packages_sw": "命令策略。软件包名称会被检查，作为软件包名称给出的 URL 或文件路径会被拒绝。",
+      "plans": "部署计划和文件部署",
+      "plans_sw": "root 助手会再次检查每个步骤和文件上的服务器签名，每种步骤都可以在其规则中关闭。任何计划都不得写入代理自己的文件。",
+      "repos": "第三方软件包源",
+      "repos_sw": "命令策略；在非特权主机上，还有助手允许写入源文件的目录列表。关闭签名检查的软件包源会被拒绝。",
+      "restore": "恢复，以及恢复到另一台主机或新虚拟机",
+      "restore_sw": "命令策略。在服务器上，恢复未签名的快照必须经过确认，并且恢复可以要求第二个人批准（Enterprise）。恢复永远不会还原代理自己的密钥或配置。",
+      "scripts": "脚本，以及已保存和计划的脚本",
+      "scripts_sw": "<code>script_execution.enabled</code>，默认关闭。设置 <code>script_execution.security.require_approval: true</code> 后，主机只运行在 SysManage 中已批准的脚本。",
+      "sequences": "命令序列",
+      "sequences_sw": "其中的 shell 步骤和等待步骤需要 <code>script_execution.enabled</code>。只要有任何步骤格式错误，整个序列就会被拒绝。",
+      "shell": "Shell 命令",
+      "shell_sw": "<code>script_execution.enabled</code>，默认关闭；在 <code>require_approval</code> 下直接拒绝。",
+      "terminal": "远程终端已在计划中，尚未构建。构建完成后，除非主机自己的配置将其开启，否则它将保持关闭。",
+      "th_class": "类别",
+      "th_feature": "功能",
+      "th_switch": "主机上控制它的开关",
+      "title": "有意设计得强大的功能"
+    },
+    "runs_as": {
+      "arch": "在 Arch Linux 上,代理使用 <code>makepkg</code> 从 AUR 自行构建新版本,该工具会根据 PKGBUILD 中的校验和检查源文件,然后由 root 助手使用 <code>pacman -U</code> 安装构建结果。由于没有可供服务器担保的已发布软件包文件,这是唯一一种没有服务器签名 SHA-256 的代理升级。",
+      "openbsd": "在 OpenBSD 上,代理默认以 root 身份运行。如果改为以 <code>_sysmanage</code> 身份运行,其 <code>doas.conf</code> 中的行只允许不带参数的 root 助手和少数几个确切的命令,绝不允许带任意参数的命令;助手只运行代理使用的命令形式。",
+      "package_files": "代理下载的软件包文件(例如用于备份的 restate 发行版或新版本的代理)只由 root 助手安装,而且只有在服务器已对该文件的 SHA-256 签名时才会安装,该哈希由服务器自己从发布者处读取。助手会把文件复制到只有 root 能访问的位置,检查这份副本,然后安装这份副本。",
+      "root_how": "它本来就拥有这些权限。命令签名、主机的命令策略和输入检查就是把关环节。",
+      "root_platforms": "Alpine Linux、OpenBSD、macOS",
+      "services": "代理的账户可以通过 root 助手启动、停止和重启普通服务。因此,以该账户运行的代码可以停止某个服务并使其下线。这是一个已知的拒绝服务风险,因为它不会带来管理员权限而被接受;救援、紧急以及其他会改变主机运行方式的单元会被拒绝。",
+      "th_account": "账户",
+      "th_platform": "平台",
+      "th_root": "它如何获得管理员权限",
+      "title": "代理以什么身份运行",
+      "unpriv_how": "通过其 sudoers 文件（在 Linux 上为 <code>/etc/sudoers.d/sysmanage-agent</code>），其中列出了它可以运行的确切命令；以及通过 root 助手 <code>sysmanage-agent-helper</code>，它会检查自己的参数，并从 root 拥有的 <code>/etc/sysmanage-agent-helper.json</code> 读取其规则。",
+      "unpriv_platforms": "Debian 和 Ubuntu、Red Hat 系列、SUSE、Arch Linux、FreeBSD、NetBSD",
+      "windows": "Windows 系统",
+      "windows_how": "它本来就拥有这些权限，与 root 平台相同。"
+    },
+    "title": "代理能做什么、不能做什么"
+  },
+  "security_arch": {
+    "boundaries": {
+      "agent_link": "<strong>服务器与代理。</strong>代理报告的一切都被视为不可信：每条消息只能涉及它自己的主机，其字段在存储前会经过检查和限制，发送大量消息的代理只会拖慢它自己的连接。服务器发送的一切都必须带有对该主机有效的签名。",
+      "app": "<strong>应用程序及其存储。</strong>应用程序持有数据库凭据和它自己用于 OpenBAO 的令牌。该令牌是最小权限令牌，而不是 OpenBAO 的根令牌。必须保留在数据库中的机密（例如 Ubuntu Pro 密钥和 NVD API 密钥）在数据库中是加密存储的。",
+      "federation": "<strong>控制器与站点。</strong>在联邦中，控制器和站点之间的每个请求都经过签名，并根据注册时固定的对方证书进行检查。站点的报告只能涉及该站点自己的记录。",
+      "host": "<strong>代理账户与 root。</strong>在代理以非特权方式运行的主机上，其配置文件归 root 所有，因此以代理身份运行的任何程序都无法开启脚本执行或放宽命令策略。sudoers 文件和助手的规则只归 root 所有。",
+      "intro": "信任边界是数据从较不可信的一方进入较可信的一方的地方，因此会在那里接受检查。一个 SysManage 安装有以下信任边界：",
+      "network": "<strong>网络与 nginx。</strong>nginx 是唯一在网络上监听的进程。应用程序和 OpenBAO 在环回接口上监听。如果要求应用程序在所有接口上监听，它会改为在环回接口上监听并说明这一点，除非其配置用 <code>api.allow_public_bind</code> 明确认可这一选择。",
+      "supply": "<strong>供应商与您的服务器。</strong>许可的引擎是加载到服务器中的原生代码，因此每个包都必须带有来自编译进服务器的密钥的有效签名；其他任何东西都不会被加载。代理和服务器的软件包来自已签名的仓库，代理永远不会从服务器指定的 URL 安装软件包。",
+      "tenants": "<strong>租户与租户。</strong>启用多租户后，每个租户都有自己的数据库，并使用从 OpenBAO 租用的凭据访问，因此不存在可能被错误过滤的共享表。参见<a href=\"multi-tenancy.html\">多租户安全</a>。",
+      "title": "信任边界"
+    },
+    "crumb": "安全架构",
+    "lead": "一项变更从 Web 界面中的一次点击到在受管主机上运行的程序所经过的路径、途中的每一项检查，以及每项检查所防御的威胁。",
+    "meta_description": "从 SysManage 中的一次点击到受管主机上的一项变更的路径、沿途的每一项检查、每项检查所防御的威胁，以及信任边界所在的位置。",
+    "next": {
+      "agent": "<a href=\"agent-capabilities.html\">代理能做什么、不能做什么</a>：命令类别、有意设计得强大的功能及其开关。",
+      "harden": "<a href=\"hardening.html\">加固指南</a>：从安装到投入生产的检查清单。",
+      "keys": "<a href=\"keys.html\">信任与密钥</a>：每一把密钥、由谁持有以及它能打开什么。",
+      "threat": "<a href=\"threat-model.html\">威胁模型与影响范围</a>：每类攻击者、什么能阻止它，以及每个组件被入侵后会让攻击者得到什么。",
+      "title": "相关页面"
+    },
+    "path": {
+      "agent": "<strong>代理自己的检查。</strong>在任何处理程序运行之前，代理会用服务器的命令密钥检查签名，而它只在自己固定的服务器身份下接受这些命令密钥：命令必须是发给本主机的、未过期的，并带有一个它从未见过的 nonce。在升级期间，尚未持有命令密钥的代理会运行未签名的命令并发出警告，除非其配置设置了 <code>security.require_signed_commands: true</code>；一旦持有命令密钥，它就再也不会退回。然后它检查主机自己的命令策略，即本主机究竟接受哪些类别的命令。处理程序会按照严格的语法验证每个字段（软件包名称、服务名称、路径、地址），并以列表形式传递参数，绝不经过 shell。脚本和 shell 命令还需要主机自己的配置文件中的 <code>script_execution.enabled</code>，该设置默认关闭。<em>防御：</em>伪造、重放和误投的命令，以及为夹带选项、路径或第二条命令而精心构造的输入。",
+      "alt": "从已登录用户到受管主机上一项变更的八个步骤：服务器上的会话、授权、可选的四眼审批和已签名的队列；主机上的 TLS 传送、代理的检查、特权步骤和审计记录。",
+      "audit": "<strong>结果，以及双方的审计记录。</strong>代理报告结果。服务器在其审计日志中记录通过其 API 做出的每一项变更，并将日志封存到带密钥的哈希链中，任何被编辑、删除或重新排序的条目都会显现出来。代理会记录每条命令的类型及其参数名称（机密会被隐去），记录每一次拒绝，root 助手则为它做出的每一个决定向系统日志写入一行。被主机策略拒绝的命令会显示在 SysManage 中该主机的页面上。<em>防御：</em>事后无人能说清的操作。",
+      "caption": "服务器端（上）和主机端（下）。虚线框是可选的；其他每个步骤都适用于每一条命令。",
+      "four_eyes": "<strong>针对整个主机群的权力，需要第二个人（Enterprise）。</strong>开启四眼审批后，针对超过租户阈值数量主机的操作，或者同一个人在一个时间窗口内发出的、累计超过该阈值的一连串单主机命令，都会等待持有相同角色的第二个人。审批执行的正是所存储的那个请求，不多也不少。此功能默认关闭。<em>防御：</em>一个被盗的管理员账户或一次失误一下子波及整个主机群。",
+      "privilege": "<strong>特权步骤。</strong>在 Debian、Ubuntu、Red Hat、SUSE 和 Arch Linux、FreeBSD 和 NetBSD 上，代理以非特权账户 <code>sysmanage-agent</code> 运行。它只能通过其 sudoers 文件和一个归 root 所有的小型助手 <code>sysmanage-agent-helper</code> 获得 root 权限；该助手只接受代理所构建的命令形式，并对部署步骤再次检查服务器的签名。助手从一个代理无法更改的、归 root 所有的文件中读取其规则。在 Alpine Linux、OpenBSD 和 macOS 上，代理以 root 身份运行，在 Windows 上以 SYSTEM 身份运行：在这些平台上，签名、命令策略和输入检查就是把关环节。参见<a href=\"../agent/privileged-execution.html\">特权执行</a>。<em>防御：</em>代理进程中的缺陷或代理进程被接管演变为对主机的完全控制。",
+      "queue": "<strong>队列与签名。</strong>服务器从不在处理请求的代码中直接与代理通信。它把命令写入其数据库中的消息队列，并在那一刻同时用 Ed25519 和 ML-DSA-87 对其签名。签名覆盖命令及其参数、它所针对的那一台主机、签发时间、过期时间和一个随机 nonce。直接写入队列表的行不带任何签名。<em>防御：</em>能够写入数据库、转发消息或重放旧消息，但不持有服务器签名密钥的人。",
+      "roles": "<strong>API 的授权。</strong>每个能向主机发送命令的路由都会针对该具体操作检查一个角色（一百多个细粒度角色，所有版本皆有），并且只在调用者自己的租户中查找主机。当一个发送命令的新路由没有检查任何角色时，构建中的检查就会失败；生成的测试会证明缺少该路由所需角色的用户会被拒绝，而另一个租户的用户无法指定该主机。<em>防御：</em>已登录用户做超出其工作需要的事，以及一个租户触及另一个租户。",
+      "session": "<strong>用户的会话。</strong>用户使用密码（以 Argon2 哈希存储）登录，并在已设置或被要求时使用第二因素；单点登录用户通过其身份提供商登录。每次登录都是一个服务器可以终止的会话：注销会终止它，而更改密码、更改第二因素，或账户被锁定、禁用或删除，都会终止该账户的所有会话。API 密钥只以哈希形式存储，具有 <code>read</code> 范围的密钥只能读取。<em>防御：</em>被猜中和被盗的密码，以及在用户失去使用权后仍然有效的令牌。",
+      "title": "从一次点击到主机上的一项变更",
+      "transport": "<strong>传送。</strong>由代理发起连接，出站连接到 443 端口，没有任何东西会连入代理。连接由 TLS 1.2 或更高版本保护，在两端都支持时使用后量子混合密钥交换。代理会固定其服务器的证书颁发机构和密钥，因此提供其他密钥的服务器或网络代理会被拒绝，即使其证书由受信任的机构颁发。代理会出示自己的客户端证书，新安装从首次启动起就要求该证书。在 TLS 内部，代理和服务器还会运行它们自己的后量子通道。参见<a href=\"mtls.html\">代理证书与 TLS</a>和<a href=\"pq-channel.html\">后量子代理通道</a>。<em>防御：</em>窃听、中间人攻击，以及伪造或错误颁发的证书。"
+    },
+    "title": "安全架构",
+    "why": {
+      "p1": "代理运行在每台受管主机上，有权安装软件、更改配置和重启服务。这正是产品本身，也是系统管理工具所具有的最危险的特性。设计目标是：只有正确的人、通过正确的服务器，才能让代理只做该主机所允许的事；并且任何一个部分被入侵时，影响都会被控制住，而不会蔓延到整个主机群。",
+      "p2": "本页从头到尾跟踪一项操作。<a href=\"threat-model.html\">威胁模型</a>随后逐一分析每类攻击者，并说明这些检查能阻止什么、不能阻止什么。",
+      "title": "为什么这很重要"
+    }
+  },
+  "security_faq": {
+    "a": {
+      "airgap": "可以。软件包、更新和引擎通过介质送达气隙服务器，并在那里以相同的方式接受检查。参见<a href=\"../administration/airgap-deployment.html\">气隙部署</a>。",
+      "audit": "通过 API 做出的每一项变更都记录在审计日志中，并被封存到带密钥的哈希链中，任何被编辑、删除和重新排序的条目都会显现出来；代理和 root 助手还会在每台主机上保留它们自己的日志。参见<a href=\"verify.html\">亲自验证</a>。",
+      "breach_server": "服务器持有为命令签名的密钥，因此控制服务器的人可以在每台主机所允许的范围内向所有已连接的主机发送命令。这类产品无一例外都是如此；关键在于它如何受到约束，以及您如何恢复。参见<a href=\"threat-model.html#blast-server\">服务器的影响范围</a>和<a href=\"incident-response.html\">发生入侵时</a>。",
+      "breach_vendor": "服务器由您运行；我们不持有它的任何密钥，也无法访问它。没有许可证密钥的服务器从不联系我们。获得许可的服务器会联系我们的许可证服务以检查其许可证并下载引擎，并且它只加载签名能通过内置密钥验证的引擎，因此仅控制许可证服务并不能将代码植入您的服务器。控制我们的构建和签名链则可以：这才是需要权衡的风险，也是气隙安装从您检查过的介质获取引擎和软件包的原因。",
+      "forge": "没有服务器的签名密钥就不能。每条命令都针对一台主机签名，带有过期时间和 nonce，代理会拒绝任何未签名、发错主机、已过期或被重放的命令。连接本身由 TLS、固定的服务器身份、客户端证书和后量子通道保护。参见<a href=\"architecture.html\">安全架构</a>。",
+      "phone_home": "代理只与您的服务器通信，以及与主机本身被设置为使用的服务通信：它的软件包仓库、它的备份存储，以及您为它开启的服务，例如 Ubuntu Pro。服务器只为您使用的服务向外连接，例如在拥有许可证密钥时连接许可证服务，以及您启用的漏洞数据源。",
+      "port": "不监听。它向外连接到您服务器的 443 端口，并保持该连接打开。网络上的任何东西都无法连接到它。",
+      "root": "它能做每台主机所允许的事，而每台主机在自己的配置文件中决定这一点，服务器无法更改该文件。除非主机将其开启，否则脚本和 shell 命令处于关闭状态。主机还可以限制它所接受的命令类别；在默认设置下（接受您的版本提供的所有内容），即使脚本已关闭，安装软件包或恢复文件也是以 root 身份运行代码的一种途径。设置为只接受清单命令的主机，除了它的清单之外不会给服务器任何东西。参见<a href=\"agent-capabilities.html\">代理能做什么、不能做什么</a>。",
+      "stolen_admin": "登录时的第二因素、密码更改时即终止的会话，以及 Enterprise 版中的四眼审批：它会让针对超过您设定阈值数量主机的操作，以及累计超过该阈值的一连串命令，等待第二个人。参见<a href=\"hardening.html\">加固指南</a>。",
+      "tenants": "每个租户都有自己的数据库，构建过程会运行测试，用每个发送命令的路由去尝试操作另一个租户的主机。参见<a href=\"multi-tenancy.html\">多租户安全</a>。"
+    },
+    "crumb": "安全常见问题",
+    "lead": "安全团队针对系统管理产品提出的问题，简要作答，并附有详细信息的链接。",
+    "meta_description": "对安全团队针对系统管理产品所提问题的简短直接回答，附有详细信息的链接，以及 SysManage 如何处理漏洞报告和发布安全修复。",
+    "process": {
+      "advisory": "<strong>安全公告：</strong>修复随安全公告一起发布，详细信息在修复可用后才会公开。没有付费的漏洞赏金计划。",
+      "gates": "<strong>每次变更都要通过的检查：</strong>静态分析和依赖项扫描器、针对本代码库特有危险编写的规则（用服务器收到的字段构建的命令、没有角色检查的路由、新增的 sudo 命令）、向每个验证器输入格式错误数据的基于属性的测试、针对最危险弱点类别的测试，以及根据已知提权方法对代理 sudoers 文件进行的检查。针对安全问题的修复会附带一个测试，一旦问题再次出现，该测试就会失败。参见<a href=\"scanning.html\">安全扫描</a>。",
+      "lifecycle": "<strong>完整流程</strong>在白皮书<a href=\"/whitepapers/secure-development-lifecycle.html\">安全开发生命周期与漏洞披露</a>中有所描述。",
+      "report": "<strong>报告：</strong>请使用 GitHub 针对 sysmanage 仓库的私密漏洞报告功能，或发送电子邮件至 security@sysmanage.org。我们会在 48 小时内确认收到报告，并在 7 天内给出初步评估。参见<a href=\"reporting.html\">报告漏洞</a>。",
+      "title": "披露与修复的发布方式",
+      "versions": "<strong>受支持的版本：</strong>安全修复会以新构建的形式进入当前发行线。升级到最新构建即可获得修复。同样的政策也适用于代理。"
+    },
+    "q": {
+      "airgap": "它能在气隙环境中运行吗？",
+      "audit": "我们能证明谁做了什么吗？",
+      "breach_server": "如果我们的 SysManage 服务器被入侵怎么办？",
+      "breach_vendor": "如果你们（供应商）被入侵怎么办？",
+      "forge": "进入我们网络或数据库的人能向主机发送命令吗？",
+      "phone_home": "代理或服务器会与其他任何人通信吗？",
+      "port": "代理会在某个端口上监听吗？",
+      "root": "你们的服务器能在我的主机上以 root 身份运行任何东西吗？",
+      "stolen_admin": "什么能阻止一个被盗的管理员账户清空整个主机群？",
+      "tenants": "一个租户能触及另一个租户的主机或数据吗？"
+    },
+    "title": "面向评估人员的安全常见问题"
+  },
+  "security_harden": {
+    "crumb": "加固指南",
+    "defaults": "<strong>默认已开启的内容。</strong>新安装会生成自己的机密，从首次启动起就要求代理证书，对每条命令签名，让应用程序位于 nginx 之后、仅在环回接口上运行，并且每个代理在交付时都关闭了脚本执行。下面的各项用于堵上默认设置留下的缺口，不会撤销任何默认设置。",
+    "hosts": {
+      "config_mgmt": "<strong>在不使用配置管理的地方将其关闭：</strong><code>config_management.enabled: false</code>。它默认开启，以便现有安装继续工作，而配置文件会以 root 身份运行代码。<em>检查：</em><code>grep -A1 '^config_management' /etc/sysmanage-agent.yaml</code>。",
+      "files": "<strong>检查代理自己的文件。</strong><em>检查：</em><code>ls -ld /etc/sysmanage-agent.yaml /etc/sysmanage-agent /var/lib/sysmanage-agent</code> 显示配置归 root 所有、仅 <code>sysmanage-agent</code> 组可读（<code>0640</code>），且这两个目录对其他用户关闭。在 Windows 上，只有 SYSTEM 和 Administrators 可以打开 <code>C:\\ProgramData\\SysManage</code>。",
+      "helper": "<strong>精简 root 助手的规则</strong>（在代理以非特权方式运行的主机上）。<code>/etc/sysmanage-agent-helper.json</code> 的每个部分都可以设置为 <code>false</code>（例如，在从不接收部署计划的主机上设置 <code>plan_steps</code>）；需要您所关闭部分的功能将在该主机上停止工作。<em>检查：</em><code>ls -l /etc/sysmanage-agent-helper.json</code> 显示它仅归 root 所有且仅 root 可写，这是助手读取该文件之前的必要条件。",
+      "policy": "<strong>收窄命令策略。</strong>在别处管理的主机，或者您只想观察的主机，需要设置 <code>command_policy: {allow: [inventory]}</code>。其他主机只需要您使用的类别；参见<a href=\"agent-capabilities.html\">代理能做什么、不能做什么</a>。<em>检查：</em>主机页面会将被拒绝的操作显示为已在主机的代理配置文件中关闭，并且被拒绝的命令会出现在其被拒绝命令列表中。",
+      "scripts": "<strong>保持脚本执行关闭</strong>（<code>script_execution.enabled: false</code>，即默认值），凡是不需要脚本的地方都应如此。在需要脚本的地方，添加 <code>script_execution.security.require_approval: true</code>，以便只运行已批准的脚本。命令序列从不因脚本审批而被搁置：它们不带审批，由 SysManage 功能构建而非由人输入，并且其 shell 步骤本来就需要开启脚本执行。<em>检查：</em><code>grep -A3 '^script_execution' /etc/sysmanage-agent.yaml</code>。",
+      "title": "每台主机接受什么"
+    },
+    "lead": "从安装到投入生产的检查清单。每一项都说明要做什么，以及如何检查它是否已生效。",
+    "meta_description": "将 SysManage 安装从首次安装推进到生产环境的检查清单：TLS 和固定、第二因素、最小权限角色、收窄每台主机接受的内容、网络部署位置、OpenBAO、备份和日志，每一项都附有检查方法。",
+    "next": {
+      "best": "<a href=\"best-practices.html\">安全最佳实践</a>：关于机密、账户和主机的更多指导。",
+      "production": "<a href=\"../deployment/production-checklist.html\">生产就绪检查清单</a>：生产部署的其余部分。",
+      "verify": "<a href=\"verify.html\">亲自验证</a>：审计人员如何在运行中的系统上检查这些说法。"
+    },
+    "people": {
+      "api": "<strong>限定 API 密钥的范围。</strong>对任何只读取数据的用途使用 <code>read</code> 范围，让每个密钥的有效期保持较短（最长允许一年），并撤销无人使用的密钥。<em>检查：</em>每个用户的用户资料页面上的 API 密钥列表。",
+      "four_eyes": "<strong>开启四眼审批（Enterprise）</strong>，并设置主机数量阈值，超过该数量就必须由第二个人批准。<em>检查：</em>作为测试，将一项操作指向超过阈值数量的主机，并确认它在<strong>等待审批的请求</strong>卡片上等待。",
+      "mfa": "<strong>要求第二因素</strong>：对每个能够更改主机的账户都要求，尤其是管理员。通过单点登录登录的用户依赖其身份提供商自己的第二因素，因此请在那里要求它。<em>检查：</em>以每个此类账户登录，确认系统要求输入第二因素；参见<a href=\"authentication.html\">身份验证</a>。",
+      "recovery": "<strong>保护恢复管理员。</strong>按照设计，它从 <code>/etc/sysmanage.yaml</code> 登录，不需要第二因素。请保持其密码足够长且唯一，并让该文件只能由 root 和服务器读取。<em>检查：</em><code>ls -l /etc/sysmanage.yaml</code> 显示所有者为 <code>root</code>，且其他用户没有访问权限。",
+      "roles": "<strong>只给每个人其工作所需的角色。</strong>将那些改变谁能做什么的角色（编辑用户安全角色）、服务器级设置（管理服务器设置）和租户（管理租户）限制在极少数人手中。<em>检查：</em>在<strong>用户</strong>中审查每个用户的角色；参见<a href=\"rbac.html\">基于角色的访问控制</a>。",
+      "title": "人员与账户"
+    },
+    "server": {
+      "backup": "<strong>备份服务器，并测试恢复。</strong>证书目录、配置、OpenBAO 的文件和数据库合在一起就是您整个主机群的钥匙：请将备份保存在服务器无法覆盖的地方。参见<a href=\"../administration/backup.html\">备份和恢复服务器</a>。<em>检查：</em>从备份重建一台测试服务器，并确认代理重新连接。",
+      "bao": "<strong>让 OpenBAO 的根令牌远离服务器的路径。</strong>服务器使用它自己的最小权限令牌。将 <code>/var/lib/openbao/init.json</code> 复制到远离服务器的地方进行托管，并考虑通过另一个密钥服务解封 OpenBAO，这样解封密钥就不会与它放在一起。<em>检查：</em><code>/etc/sysmanage/openbao-token</code> 中的令牌不是 <code>init.json</code> 中的根令牌。",
+      "keys": "<strong>为存储的机密配置各自的密钥。</strong>在新安装上，在任何人登录之前，在 <code>/etc/sysmanage.yaml</code> 中设置 <code>security.mfa_encryption_key</code> 和 <code>security.at_rest_encryption_key</code>，这样以后更换会话签名密钥时就不会使它们无法读取。参见<a href=\"keys.html\">信任与密钥</a>。",
+      "logs": "<strong>将日志发送到服务器无法改写的地方。</strong>将服务器的日志、每个代理的日志以及受管主机的系统日志（root 助手会为每个决定在其中写入一行）转发到您自己的日志收集器。服务器在每次封存时都会记录审计链的链头，因此其他地方的副本可以显示最新的审计条目后来是否被删除。<em>检查：</em>以拥有“查看审计日志”角色的用户身份调用 <code>GET /api/v1/audit-log/chain/verify</code>，并将其报告的链头与您转发的日志进行比较。",
+      "network": "<strong>让 nginx 保持为唯一的监听者。</strong>不要设置 <code>api.allow_public_bind</code>。将服务器放在代理能访问 443 端口、管理员能访问 Web 界面的位置，除此之外别无他处；代理不需要任何入站端口。<em>检查：</em>在服务器上，<code>ss -tlnp</code> 在公共地址上只列出 nginx；在受管主机上，它不会为代理列出任何端口。",
+      "title": "服务器",
+      "update": "<strong>保持服务器和代理为最新版本。</strong>安全修复随新版本发布；参见<a href=\"faq.html#process\">安全修复的发布方式</a>。先升级服务器，再升级其代理。",
+      "otlp": "<strong>通过 TLS 发送指标。</strong>SysManage 部署的收集器默认以明文向 OTLP 接收方（端口 4317）发送指标，以便不接受 TLS 的接收方继续工作。一旦您的接收方接受 TLS，请在 <strong>Grafana 集成</strong> 卡片上打开 <strong>通过 TLS 发送指标</strong>；如果接收方的证书由私有 CA 签名，请将该 CA 证书粘贴到 <strong>接收方 CA 证书（PEM，可选）</strong> 中，然后在每台主机上重新部署 OpenTelemetry。请参阅<a href=\"verified-connections.html#otlp-tls\">经过验证的连接</a>。<em>检查：</em>在主机上，收集器的配置（例如 <code>/etc/otelcol-contrib/config.yaml</code>）在 <code>tls</code> 下显示 <code>insecure: false</code>（Alloy 的 <code>config.alloy</code> 中为 <code>insecure = false</code>），并且接收方仍然显示该主机的指标。"
+    },
+    "title": "加固指南",
+    "transport": {
+      "enroll": "<strong>使用由当前发行版本的服务器生成的注册令牌注册代理。</strong>它携带服务器身份的指纹，因此即使是代理的首次连接也会被检查，而不是被直接信任。<em>检查：</em>令牌以 <code>.pq1.</code> 结尾，后跟 64 个十六进制字符。",
+      "mtls": "<strong>强制使用代理证书。</strong>从早期版本升级的服务器会保留其原有模式；请按照<a href=\"mtls.html\">代理证书与 TLS</a>操作，在不切断任何主机的情况下达到“强制”模式。<em>检查：</em>“设置”中的<strong>代理证书（双向 TLS）</strong>卡片显示“强制”，并将每台已批准的主机都计为提供了有效证书。",
+      "pin": "<strong>保持固定开启。</strong>只有在网络代理会重新签名所有流量的地方，才在代理上设置 <code>server.tls_inspection: true</code>，并且永远不要关闭证书验证。<em>检查：</em><code>grep -E 'tls_inspection|verify_ssl' /etc/sysmanage-agent.yaml</code> 显示这两项都没有被设置为削弱检查的值。",
+      "pq": "<strong>要求使用后量子通道</strong>，前提是每个代理都已支持它；参见<a href=\"pq-channel.html\">后量子代理通道</a>。<em>检查：</em>“设置”卡片中使用该通道的主机数量与您的主机群相符。",
+      "signed": "<strong>从一开始就拒绝未签名的命令。</strong>一旦服务器开始对命令签名，就在每个代理的配置中设置 <code>security.require_signed_commands: true</code>。已经持有命令密钥的代理无论如何都会拒绝未签名的命令；此设置关闭的是它持有密钥之前的时间窗口。<em>检查：</em>在测试服务器上，将一条针对某台主机的命令直接插入消息队列表，并确认代理在其日志中拒绝了它。",
+      "title": "连接"
+    }
+  },
+  "security_ir": {
+    "crumb": "发生入侵时",
+    "first": "<strong>在更改任何东西之前，</strong>先复制查明事件经过所需的内容：服务器的数据库和日志，以及您从服务器和主机转发出去的日志。轮换密钥和重建机器会销毁证据。",
+    "host": {
+      "rebuild": "<strong>重建它</strong>，并将其作为新主机重新注册。",
+      "remove": "<strong>移除它。</strong>在 SysManage 中删除该主机：它的令牌和证书会立即失效。在强制双向 TLS 时，仅撤销其证书也能切断它。",
+      "sent": "<strong>审查它可能发送了什么。</strong>主机只能报告关于它自己的信息，因此请将其最近的清单和结果视为不可信。轮换部署到它上面的一切：SSH 密钥、证书和机密。",
+      "storage": "<strong>如果它为其他主机存储了备份，</strong>请将其中未加密的备份视为已被读取，检查其上的每个仓库，并对它可能更改过的任何内容依赖异地副本。如果它运行过虚拟机，请检查其客户机。",
+      "title": "受管主机被入侵"
+    },
+    "keys": {
+      "backup": "<strong>备份私钥泄露：</strong>轮换备份策略的密钥；新备份会使用新密钥，而在旧密钥下写入的备份对持有旧密钥的人仍然可读。丢失且没有导出副本：在该密钥下写入的备份将无法恢复。",
+      "ca": "<strong>证书颁发机构或身份密钥丢失：</strong>从服务器的备份中恢复它们。如果没有备份，请按上文所述在每个代理上重置固定值。",
+      "command": "<strong>命令签名密钥：</strong>在服务器上，从其安装目录使用服务器的 Python 运行 <code>python -m backend.security.command_keys --replace</code>。新密钥会立即开始签名，旧密钥被撤回，代理会在首次见到新密钥时获取它。如果身份密钥可能也一并泄露，请将其视为服务器被入侵。",
+      "jwt": "<strong>会话签名密钥泄露：</strong>替换 <code>security.jwt_secret</code> 并重启服务器；所有会话都会终止。关于它还为哪些内容提供密钥，参见<a href=\"keys.html\">信任与密钥</a>。",
+      "title": "密钥丢失或被盗",
+      "vendor": "<strong>供应商密钥</strong>（引擎签名、软件包仓库）：供应商会发布带有新密钥的服务器版本，并公布新的仓库密钥，同时在发行说明中予以说明。如怀疑供应商遭到入侵，请按照<a href=\"reporting.html\">报告漏洞</a>中的说明进行报告。"
+    },
+    "lead": "针对每一种可能丢失或被盗的东西，说明要撤销什么、要轮换什么以及要检查什么。请在需要之前阅读，并与您自己的事件处理流程配合使用。",
+    "meta_description": "当 SysManage 服务器、受管主机、注册令牌、API 密钥或签名密钥被入侵或丢失时应该怎么做：要撤销什么、要轮换什么，以及要检查什么。",
+    "next": {
+      "backup": "<a href=\"../administration/backup.html\">备份和恢复服务器</a>：从备份重建服务器。",
+      "certs": "<a href=\"../runbooks/rotate-certificates.html\">续订服务器证书</a>：替换 nginx 提供的证书。",
+      "threat": "<a href=\"threat-model.html\">威胁模型与影响范围</a>：每种入侵会让攻击者得到什么。"
+    },
+    "server": {
+      "assume": "假定攻击者已经拥有服务器所持有的一切：命令签名密钥、身份密钥和证书颁发机构、会话签名密钥、OpenBAO 及其中的每一项机密、数据库凭据，以及服务器按原样存储的各主机令牌。",
+      "check": "<strong>查明它做了什么。</strong>每个代理的日志列出了它收到的每条命令和它拒绝的每条命令，每台主机系统日志中 root 助手写入的行列出了它以 root 身份运行的内容，因此即使服务器自己的记录被更改，您转发出去的副本也能显示到达每台主机的内容。每台主机的命令策略和开关限定了它可能接受的内容；对于接受一切的主机，应按照其上可能运行过任何东西的情况进行检查。",
+      "hosts": "<strong>将每台主机迁移到新服务器。</strong>在旧服务器无法访问的情况下，重置代理的固定值和证书（在 <code>/opt/sysmanage-agent</code> 中运行 <code>sudo .venv/bin/python -m src.security.pin_reset --certificate</code>），如果新服务器的地址有变化则将代理指向它，重启代理，然后在新服务器上批准它（或使用来自新服务器的注册令牌或注册密钥注册它）。重置了固定值的代理会信任它连接到的第一台服务器，这就是必须先让旧服务器彻底消失的原因。",
+      "isolate": "<strong>切断它。</strong>停止 SysManage 服务或让该机器断开网络。代理会不断尝试重新连接，并且在服务器不在期间不运行任何东西。",
+      "people": "<strong>重置人员的凭据。</strong>每个用户都要设置新密码和新的第二因素，因为第二因素的机密存储在服务器上，并且每个 API 密钥都要被替换。单点登录用户由您的身份提供商负责。",
+      "rebuild": "<strong>在新机器上构建一台干净的服务器</strong>，并使用新的机密：进行全新安装，而不是恢复被入侵的那台。只从您确知早于入侵时间的备份中恢复数据，即便如此，也不要重用其证书目录、配置机密或 OpenBAO。",
+      "secrets": "<strong>轮换服务器持有的每一项机密</strong>：存储在 OpenBAO 中并部署到主机的 SSH 密钥、证书和凭据，数据库密码，第三方密钥（例如 Ubuntu Pro 和 NVD 密钥），以及联邦令牌。在服务器所持有密钥下加密的备份必须视为可读：请轮换备份密钥并重新进行备份。",
+      "title": "服务器被入侵"
+    },
+    "title": "发生入侵时",
+    "tokens": {
+      "api": "<strong>API 密钥：</strong>在其所有者的用户资料页面上撤销它，然后检查审计日志中该用户自密钥可能泄露以来所做的变更。",
+      "enroll": "<strong>注册令牌或注册密钥：</strong>撤销它。拒绝任何您不认识的待处理主机。自动批准主机的注册密钥可能已让不属于您的机器加入：检查自泄露以来注册的主机，并删除任何您不认识的主机。泄露的令牌无法接管现有主机。",
+      "session": "<strong>会话被盗：</strong>更改该账户的密码（这会终止该账户的所有会话），或锁定该账户。然后检查审计日志中它的条目。",
+      "title": "注册令牌、注册密钥或 API 密钥泄露"
+    }
+  },
+  "security_keys": {
+    "agentpq": {
+      "lost": "丢失：管理员在服务器上使用 <code>python -m backend.security.agent_pq_auth --forget HOST_ID</code> 清除记录的密钥，主机会在下次连接时记录它的新密钥。与令牌一起被盗：重新注册该主机，并以同样的方式清除其密钥。",
+      "name": "主机身份密钥（ML-DSA-87）",
+      "opens": "后量子通道中主机这一端，以及主机每次向服务器请求连接时的身份证明。"
+    },
+    "backup": {
+      "p1": "加密的备份策略拥有自己的密钥对（RSA-3072）。主机和存储主机只收到公钥，因此它们可以写入自己无法读取的备份。私钥保存在 OpenBAO 中租户自己的路径下。进行恢复时，代理通过加密连接获取一次私钥，将其保存在只有 root 能读取的文件中，并在恢复结束时删除它。默认情况下，每 365 天就会用新的密钥对替换密钥，只要还有备份需要旧密钥，旧密钥就会被保留。",
+      "p2": "同时持有两种备份角色的管理员可以导出私钥，并用自己的密钥封装，以便在 SysManage 之外妥善保管。请这样做，并将导出内容与 OpenBAO 的托管文件放在一起：私钥丢失的备份任何人都无法恢复。在多租户服务器上，运营方可以访问每个租户的备份密钥；仅由租户持有的密钥已在计划中。",
+      "title": "备份密钥（Professional 及以上版本）"
+    },
+    "bao": {
+      "lost": "在单台机器上，解封密钥与 OpenBAO 放在一起，因此服务器上的 root 可以打开它。若要将其保存在别处，请将 OpenBAO 配置为通过另一个密钥服务解封。将 <code>init.json</code> 的副本托管在远离服务器的地方：没有它，机密将无法恢复。",
+      "name": "OpenBAO 令牌和解封密钥",
+      "opens": "服务器的令牌可以读写服务器自己的机密、租户数据库凭据和备份密钥，除此之外别无其他。根令牌可以打开 OpenBAO 中的一切。",
+      "where": "根令牌和解封密钥位于 <code>/var/lib/openbao/init.json</code>，只有 root 可读。服务器使用另一个单独的最小权限令牌，位于 <code>/etc/sysmanage/openbao-token</code>。"
+    },
+    "ca": {
+      "lost": "丢失：在固定值被重置之前，代理会拒绝使用新证书颁发机构重建的服务器（<a href=\"mtls.html\">代理证书与 TLS</a>）。被盗：同时能够截获流量的攻击者可以提供代理会接受的 TLS 密钥。但命令仍然需要命令密钥，后量子通道仍然需要身份密钥。",
+      "name": "服务器的证书颁发机构",
+      "opens": "每个代理的客户端证书，以及告诉代理其服务器使用哪些 TLS 密钥的声明。代理会固定它。",
+      "where": "证书目录中的 <code>ca.key</code> 和 <code>ca.crt</code>。"
+    },
+    "client": {
+      "lost": "在 SysManage 中撤销该主机的证书；服务器只接受它最后签发的序列号。重新注册也会清除它。",
+      "name": "客户端证书密钥（EC P-256）",
+      "opens": "此主机的双向 TLS。在主机上生成；它永远不会离开主机。"
+    },
+    "cmd": {
+      "lost": "使用服务器的 Python 运行 <code>python -m backend.security.command_keys --replace</code>：旧密钥被撤回，新密钥立即开始签名。对于计划内的更换，<code>--rotate</code> 会在新密钥启用的前一天公布它。参见<a href=\"post-quantum.html\">规划向后量子密码学的迁移</a>。",
+      "name": "命令签名密钥（Ed25519 和 ML-DSA-87）",
+      "opens": "发往每台持有这些密钥的主机的每条命令。每个签名都指明一台主机。",
+      "where": "证书目录中的 <code>server-command-keys.json</code>，只有服务器可读。每个安装一套。"
+    },
+    "crumb": "信任与密钥",
+    "db": {
+      "lost": "在 PostgreSQL 和配置中更改密码。写入队列的行没有签名，因此持有命令密钥的代理会拒绝它们；被编辑的审计条目会在验证链时显现出来。",
+      "name": "数据库凭据",
+      "opens": "服务器保存的每一条记录，包括审计日志和消息队列。",
+      "where": "<code>/etc/sysmanage.yaml</code>。启用多租户时，每个租户的数据库凭据是从 OpenBAO 租用的短期凭据。"
+    },
+    "host": {
+      "intro": "代理将其密钥保存在 <code>/etc/sysmanage-agent</code>（在 Windows 上为 <code>C:\\ProgramData\\SysManage</code>）中，只有代理的账户可读，并将其令牌保存在它自己的数据库中。",
+      "title": "在每台受管主机上"
+    },
+    "identity": {
+      "lost": "像对待命令密钥一样对待它：持有它的人可以公布自己的命令密钥。新的身份密钥必须在每个代理上重新固定；参见<a href=\"pq-channel.html\">后量子代理通道</a>。",
+      "name": "服务器身份密钥（ML-DSA-87）",
+      "opens": "后量子代理通道，以及告诉代理应信任哪些命令密钥的已签名文档。代理会固定它。",
+      "where": "证书目录中的 <code>server-identity-mldsa.key</code>。"
+    },
+    "jwt": {
+      "lost": "被盗：持有它的人可以以任何人的身份登录。替换它，这会终止所有会话。在旧密钥下封存的审计条目仍然可以验证，因为服务器在其状态目录的 <code>audit-chain-keys.json</code> 中保存的是派生出的链密钥，而从不保存该密钥本身。除非在存储这些值之前就已设置了那两个单独的密钥，否则替换它还会使已存储的第二因素和加密设置无法读取：这时用户需要重新设置第二因素，这些设置也需要重新输入。在新安装上，请在任何人登录之前设置这两个密钥。",
+      "name": "会话签名密钥",
+      "opens": "为每个登录令牌签名，并为审计日志的哈希链提供密钥。除非设置了各自的密钥，否则它还为已存储的第二因素机密（<code>security.mfa_encryption_key</code>）以及数据库中保存的其他机密（<code>security.at_rest_encryption_key</code>）的加密提供密钥。",
+      "where": "<code>/etc/sysmanage.yaml</code> 中的 <code>security.jwt_secret</code>（归 root 所有，服务器所在组可读），或在 OpenBAO 中。在安装时生成；如果使用的是公开的示例值，服务器会拒绝启动。"
+    },
+    "auditkeys": {
+      "name": "审计链密钥环",
+      "where": "服务器状态目录中的 <code>audit-chain-keys.json</code>：Linux、macOS、FreeBSD 和 NetBSD 上为 <code>/var/lib/sysmanage</code>，OpenBSD 上为 <code>/var/db/sysmanage</code>，Windows 上为 <code>C:\\ProgramData\\SysManage</code>。若要存放在其他位置，请在 <code>/etc/sysmanage.yaml</code> 中设置 <code>security.audit_chain_keyring</code>。权限为 <code>0600</code>，属于服务器的账户。",
+      "opens": "仅用于验证旧的审计条目。它保存从服务器用于封存的每个会话签名密钥派生出的链密钥，而从不保存密钥本身。替换该密钥之后，已停用的链密钥只用于验证更换之前封存的条目；新条目始终使用当前密钥的链密钥封存。",
+      "lost": "请将它与服务器的其他状态一起备份（参见<a href=\"../administration/backup.html\">备份和恢复服务器</a>）。丢失：在最近一次更换会话签名密钥之前封存的条目，在验证链时会报告未知密钥；之后的条目不受影响。被盗：它不能让任何人登录，但能够同时写入它和数据库的人可以伪造旧条目的封存，因此请像保护证书目录一样保护它。"
+    },
+    "lead": "SysManage 所依赖的每一把密钥和每一项凭据：它存放在哪里、由谁持有、能打开什么，以及丢失或被盗时会发生什么。",
+    "meta_description": "SysManage 安装中的每一把密钥和每一项凭据：它存放在哪里、由谁持有、能打开什么、如何轮换，以及丢失或被盗时该怎么做。",
+    "next": {
+      "ir": "<a href=\"incident-response.html\">发生入侵时</a>：要轮换什么，以及按什么顺序。",
+      "mtls": "<a href=\"mtls.html\">代理证书与 TLS</a>：证书、固定和双向 TLS。",
+      "secrets": "<a href=\"secrets-management.html\">使用 OpenBAO 管理机密</a>：您存储和部署的机密。"
+    },
+    "people": {
+      "api": "<strong>API 密钥</strong>以哈希形式存储，带有范围（<code>read</code> 只能读取）和不超过一年的过期时间。对于设置了第二因素的账户，只有已通过第二因素验证的会话才能创建 API 密钥。",
+      "enroll": "<strong>注册令牌和注册密钥</strong>允许新机器注册。注册令牌属于一个租户，只以哈希形式存储，并在 30 天后过期，除非创建者选择了其他有效期或不设有效期。使用其中任何一种注册的主机在获得批准之前都处于待处理状态，除非该注册密钥被设置为自动批准。撤销可能已泄露的令牌或密钥；它已接纳的主机会保留。",
+      "links": "<strong>密码重置和邀请链接</strong>携带一个 256 位令牌（以哈希形式存储），位于地址中浏览器不会发送给服务器或网络代理的部分。",
+      "title": "人员持有的凭据"
+    },
+    "pins": {
+      "lost": "在有意更换服务器之后，使用代理的 <code>pin_reset</code> 工具重置它们。",
+      "name": "固定值和命令密钥",
+      "opens": "是公钥，不是机密：代理信任的服务器身份（<code>server_pins.json</code>、<code>server_pq_channel.json</code>）以及它接受的命令密钥（<code>server_command_keys.json</code>）。关键在于任何人都无法更改它们，因此任何命令、部署或恢复都不得写入它们。"
+    },
+    "server": {
+      "intro": "证书目录在 Linux、macOS 和 BSD 系统上为 <code>/etc/sysmanage/certs</code>，在 Windows 上为 <code>C:\\ProgramData\\SysManage\\certs</code>。请将它、<code>/etc/sysmanage.yaml</code> 和 OpenBAO 的文件纳入服务器的备份（参见<a href=\"../administration/backup.html\">备份和恢复服务器</a>），并像保护服务器本身一样妥善保管该备份。",
+      "title": "在服务器上"
+    },
+    "th_key": "密钥",
+    "th_lost": "丢失或被盗时",
+    "th_opens": "它能打开什么",
+    "th_where": "存放位置",
+    "title": "信任与密钥",
+    "token": {
+      "lost": "从 SysManage 中该主机的页面重新注册该主机。服务器会给出一个一次性代码；用它注册的代理会获得新令牌，旧令牌立即失效。",
+      "name": "主机令牌",
+      "opens": "以此主机（且仅以此主机）的身份与服务器通信。一旦服务器记录了主机的身份密钥，仅有令牌就不够了。参见<a href=\"agent-identity.html\">代理身份</a>。"
+    },
+    "vendor": {
+      "engine": "<strong>引擎签名密钥</strong>（Ed25519，并附带 ML-DSA-87）在构建时为每个许可引擎和插件包签名。其公钥被编译进服务器，因此放在模块旁边的密钥永远无法为它们担保；更换该密钥会以服务器版本的形式发布。为了让一台被入侵的构建机器不足以发布已签名的引擎，该密钥应存放在何处仍在决定之中。",
+      "license": "<strong>许可证密钥</strong>为许可证文件签名。服务器在首次需要时从许可证服务获取对应的公钥，并保留一份副本。许可证决定服务器可以使用哪些引擎和功能；它无法让服务器加载未签名的引擎。",
+      "packages": "<strong>软件包仓库密钥</strong>为 SysManage 软件包仓库签名。其公钥随安装说明一起发布，您的软件包管理器会根据它检查每个软件包。",
+      "title": "供应商持有的密钥"
+    }
+  },
+  "security_threat": {
+    "attackers": {
+      "title": "攻击者"
+    },
+    "blast": {
+      "account": {
+        "p1": "在代理以 <code>sysmanage-agent</code> 身份运行的地方，该账户持有主机的凭据，因此它可以以该主机的身份与服务器通信。它可以运行 sudoers 文件和 root 助手所允许的内容：来自主机已在使用的仓库的软件包操作、启动和停止普通服务（停止服务是 SysManage 接受的一种拒绝服务，因为代理需要这项能力），以及其功能所使用的命令。有些 sudoers 规则仍然接受任意参数，例如挂载文件系统（许可引擎的脚本会用到）；在这些规则被收窄之前，请将代理的账户视为能够成为 root。它无法更改自己的配置、命令策略、sudoers 文件或助手的规则，这些都归 root 所有，它也无法伪造服务器在部署步骤上的签名。",
+        "p2": "在代理以 root（Alpine Linux、OpenBSD、macOS）或 SYSTEM（Windows）身份运行的地方，它的账户就等于主机本身。",
+        "title": "主机上的代理账户"
+      },
+      "build": {
+        "p": "能够签名和发布的人，可以向每一个会更新的安装推送代码：用仓库密钥签名的软件包，或用引擎密钥签名的引擎。这是系统中价值最高的目标。为了让单台被入侵的构建机器不足以造成危害，引擎签名密钥应存放在何处仍在决定之中。",
+        "title": "构建和发布链"
+      },
+      "host": {
+        "p": "该主机，以及它面向服务器的身份。不包括其他主机，不包括它们的命令，也不包括其他租户。如果它是存储主机，则包括存储在其上的备份（仅当备份未加密时才可读）。如果它运行虚拟机，则包括其上的客户机。",
+        "title": "一台受管主机"
+      },
+      "intro": "完全控制每个组件的攻击者会得到什么，以及仍然约束它的是什么。",
+      "license": {
+        "p": "许可证服务器检查许可证并分发引擎下载。控制它的人可以扣留引擎和许可证、读取客户的许可证记录，并且由于服务器从它那里获取许可证验证密钥，还可以签发解锁功能的许可证。它无法让 SysManage 服务器加载未经签名密钥签名的引擎，因为引擎包在构建时就已签名，而每台服务器都会根据编译进自身的密钥检查它们。没有许可证密钥的服务器从不联系它，气隙服务器则从介质获取引擎。",
+        "title": "许可证服务器"
+      },
+      "operator": {
+        "p": "其角色所允许的一切，限于它所属的租户，并以它的名义记录在审计日志中。管理员账户可以通过 API 对主机做服务器能做的事，受到相同的主机端限制。开启四眼审批（Enterprise）后，针对超过阈值数量主机的操作，以及累计超过阈值的一连串命令，都会等待第二个人。请对每个能够更改主机的账户要求第二因素。",
+        "title": "一个操作员账户"
+      },
+      "server": {
+        "files": "<strong>受保护的文件。</strong>任何命令、部署或恢复都不得写入代理的配置、密钥、固定值或数据库，因此服务器无法放宽主机的策略、将主机转移到另一台服务器，或关闭签名检查。",
+        "helper": "<strong>root 助手的规则</strong>，位于代理以非特权方式运行的主机上一个归 root 所有的文件中，其中每一种特权部署都可以被关闭。",
+        "p1": "服务器持有命令签名密钥、其证书颁发机构、数据库以及它的 OpenBAO 令牌。控制服务器所在主机的人，可以为任何已连接的主机签署任何命令，读取主机报告的一切以及服务器能访问的每一项机密，并批准自己的请求。之所以坦率说明这一点，是因为每一个系统管理产品都是如此：能修复每台主机的工具，也能破坏每台主机。",
+        "p2": "仍然约束它的东西位于每台主机上，在服务器的控制范围之外：",
+        "p3": "将服务器的日志和代理的日志保存在服务器无法改写的地方，以便能够重建被入侵的服务器做过什么。参见<a href=\"incident-response.html\">发生入侵时</a>。",
+        "policy": "<strong>命令策略。</strong>策略只接受 <code>inventory</code> 的主机，除了其清单之外不会给被入侵的服务器任何东西。默认值 <code>all</code> 接受该版本提供的一切，其中包括即使脚本已关闭也能以 root 身份运行代码的途径：安装软件包会运行其安装脚本，而恢复和部署会以 root 身份写入文件。",
+        "scripts": "<strong>脚本执行</strong>（<code>script_execution.enabled</code>，默认关闭）和<strong>配置管理</strong>（<code>config_management.enabled</code>，默认开启）。",
+        "title": "SysManage 服务器"
+      },
+      "site": {
+        "p": "作为服务器，它自己的主机，以及它在控制器上的自身记录。不包括其他站点，也不包括控制器自己的主机。被入侵的控制器可以触及每一个服从它的站点。",
+        "title": "一个联邦站点"
+      },
+      "tenant_admin": {
+        "p": "它自己的租户：其主机、其数据和其用户。不包括其他租户的数据库或主机。服务器级设置和租户列表需要专门的角色（管理服务器设置和管理租户）：请将这些角色保留给运行服务器的人员，而不是租户的管理员。",
+        "title": "一名租户管理员"
+      },
+      "title": "影响范围，逐个组件分析"
+    },
+    "crumb": "威胁模型与影响范围",
+    "federation": {
+      "controller": "<strong>控制器</strong>可以向其站点发送策略和命令，站点会在其主机上执行它们，但受限于每台主机自己的命令策略和开关。因此，对于每一个服从它的站点而言，被入侵的控制器几乎等同于被入侵的服务器。",
+      "remains": "<strong>仍然可能发生的情况：</strong>站点为内容生命周期管理而从控制器下载的内容，受到宣布该内容的已签名命令的保护，但这些字节本身目前还不带哈希值。",
+      "site": "<strong>站点</strong>只能为自己报告：针对发送给其他站点的命令的结果、其他站点的主机记录及其机密租约都会被拒绝，并且它发送的内容受到限制。站点与其控制器之间的每个请求都对其方法、路径、正文、时间和一个 nonce 进行签名，并根据站点注册时固定的证书进行检查。",
+      "title": "被入侵的联邦站点或控制器"
+    },
+    "honest": "<strong>如何阅读本页。</strong>本页描述的是代码的现状，包括尚未解决的问题。凡是某项保护依赖于某个设置的，都会写明该设置。每条命令所经过的路径见<a href=\"architecture.html\">安全架构</a>。",
+    "host": {
+      "reach": "<strong>能够触及：</strong>该主机自己的凭据（其令牌、其客户端证书和密钥，以及其后量子身份密钥），因此它可以以该主机的身份与服务器通信，并报告关于该主机的任何内容。",
+      "remains": "<strong>仍然可能发生的情况：</strong>为该主机报告虚假的清单。为其他主机存储备份的主机（存储主机）持有它们的仓库：使用备份加密时（Professional 及以上版本），它只持有自己无法读取的加密数据；不使用备份加密时，它可以读取这些仓库。无论哪种情况，它都可以删除或损坏它们，因此请保留一份异地副本。运行虚拟机的主机会报告其客户机。当它停止报告某台客户机时，SysManage 会将该客户机的主机记录标记为非活动；它绝不会因为父主机的说法而删除主机记录。",
+      "stop": "<strong>阻止它的是：</strong>它发送的每条消息只能涉及它自己的主机。报告其他主机名称的主机会被拒绝并记入审计，针对发送给其他主机的命令的结果会被忽略，每个字段在存储前都会经过检查和限制，向服务器发送大量消息的主机只会拖慢它自己的连接。命令针对一台主机签名，因此它无法接收或重放另一台主机的命令。它报告的内容以文本形式显示给管理员，绝不会在浏览器中作为代码运行，审计导出还会转义电子表格会视为公式的任何内容。",
+      "title": "受管主机被入侵"
+    },
+    "lead": "SysManage 在设计时所针对的每类攻击者：它能触及什么、什么能阻止它，以及仍然可能发生什么。然后逐个组件说明攻击者入侵该组件后会得到什么。",
+    "local": {
+      "reach": "<strong>能够触及：</strong>代理的任何东西都触及不到。在代理以非特权方式运行的地方，其配置文件归 root 所有，且只有代理所在的组可读；其数据库和日志只有代理可读；其密钥目录也只有代理可读。",
+      "remains": "<strong>仍然可能发生的情况：</strong>操作系统中的本地提权所能带来的任何东西。如果它变成了代理的账户，请参见下文的<a href=\"#blast-agent-account\">代理账户</a>。",
+      "stop": "<strong>阻止它的是：</strong>文件所有权和权限模式，由软件包在每次安装和升级时设置；在 Windows 上，则是一个将代理数据目录限制为 SYSTEM 和 Administrators 的访问控制列表。",
+      "title": "受管主机上的非特权本地用户"
+    },
+    "lowpriv": {
+      "reach": "<strong>能够触及：</strong>其角色所允许的内容，限于它自己的租户。",
+      "remains": "<strong>仍然可能发生的情况：</strong>其角色所授予的任何操作。少数只读路由（例如要求主机重新发送其清单）只需要登录；它们连同各自的理由被列在一个由构建检查的文件中。",
+      "stop": "<strong>阻止它的是：</strong>每个发送命令的路由都会检查该操作所需的角色，生成的测试会以一个持有除所需角色以外所有角色的用户身份运行每个此类路由，并确认请求被拒绝且没有任何内容进入队列。只有管理员才能更改管理员的账户。",
+      "title": "只拥有少量角色的已登录用户"
+    },
+    "meta_description": "SysManage 在设计时所针对的每类攻击者、它能触及什么、什么能阻止它以及仍然可能发生什么，以及每个组件被入侵后会让攻击者得到什么。",
+    "mitm": {
+      "reach": "<strong>能够触及：</strong>代理与服务器之间的加密流量。",
+      "remains": "<strong>仍然可能发生的情况：</strong>阻断流量。代理在首次联系时固定其服务器；当前版本服务器生成的注册令牌携带服务器身份的指纹，因此使用这样的令牌注册时，即使是首次联系也会被检查。在代理上设置 <code>server.tls_inspection: true</code> 会为重新签名所有流量的网络关闭固定；这样的代理只受后量子通道和命令签名保护。除非代理已经固定了其服务器，否则它会拒绝 <code>verify_ssl: false</code>。",
+      "stop": "<strong>阻止它的是：</strong>TLS、代理对其服务器的证书颁发机构和密钥的固定、每个代理出示的客户端证书、TLS 内部的后量子通道，以及每条命令上的签名。即使中间人持有受信任机构为您服务器名称颁发的证书，也仍会被拒绝，因为它的密钥不是代理所固定的那一个。",
+      "title": "代理连接上的中间人"
+    },
+    "next": {
+      "agent": "<a href=\"agent-capabilities.html\">代理能做什么、不能做什么</a>：命令策略背后的命令类别。",
+      "harden": "<a href=\"hardening.html\">加固指南</a>：如何逐步收窄上述每一项。",
+      "ir": "<a href=\"incident-response.html\">发生入侵时</a>：针对上述每种情况该怎么做。"
+    },
+    "server": {
+      "reach": "<strong>能够触及：</strong>每一台已连接的主机，通过签名有效的命令。这在每台主机上意味着什么，请参见下文的<a href=\"#blast-server\">服务器</a>。",
+      "remains": "<strong>仍然可能发生的情况：</strong>在接受默认命令策略的主机上，以 root 身份运行代码。请像保护域控制器一样保护服务器。",
+      "stop": "<strong>阻止它的是：</strong>只有每台主机在其自己的配置文件中为自己做出的决定，而服务器发来的任何消息都无法更改该文件。",
+      "title": "SysManage 服务器被入侵"
+    },
+    "supply": {
+      "remains": "<strong>仍然可能发生的情况：</strong>同时持有引擎签名密钥和下载存储写入权限的构建机器，可以发布一个有效的恶意引擎。将签名工作从负责发布的机器上移走，是尚待完成的工作。参见<a href=\"how-we-build.html\">SysManage 是如何构建的</a>。",
+      "stop": "<strong>阻止它的是：</strong>只有当许可引擎的包带有来自编译进服务器的密钥的有效 Ed25519 签名，并且每个文件都与已签名的文件清单相符时，该引擎才会被加载；如果包中带有 ML-DSA-87 签名，也会一并检查；不存在跳过此检查的开关。只有当引擎更新比服务器正在运行的版本更新时，服务器才会接受它。代理和服务器的软件包来自使用 SysManage 密钥签名的仓库，代理只从其自身配置中的仓库更新自己。代理拒绝从 URL 安装软件包。",
+      "title": "被篡改的软件包或引擎包"
+    },
+    "tenant": {
+      "reach": "<strong>能够触及：</strong>它自己租户的主机和数据，以及其用户在那里所持有的任何角色。",
+      "remains": "<strong>仍然可能发生的情况：</strong>占用服务器的一部分容量。运行多租户服务器的运营方持有每个租户的加密备份的密钥；仅由租户持有的密钥已在计划中。",
+      "stop": "<strong>阻止它的是：</strong>每个租户都有自己的数据库。生成的测试会以一个持有所有角色的租户用户身份登录，并在每个发送命令的路由上指定另一个租户的主机：没有任何内容进入队列，而在路径中指定主机的路由会回答该主机不存在。注册令牌属于一个租户。",
+      "title": "多租户服务器上的恶意租户"
+    },
+    "title": "威胁模型与影响范围",
+    "token": {
+      "reach": "<strong>能够触及：</strong>其所有者能做的一切，直到它过期或被撤销。第二因素保护的是登录，而不是已经签发的令牌。",
+      "remains": "<strong>仍然可能发生的情况：</strong>在令牌被撤销之前冒充其所有者行事。撤销您不再使用的 API 密钥，并让管理员的密钥保持短期有效。",
+      "stop": "<strong>阻止它的是：</strong>访问令牌是短期有效的，并且服务器会在每个请求上检查它们所属的登录是否仍然有效，因此注销、更改密码或锁定账户都会使它们失效。API 密钥以哈希形式存储，可以被限制为只读，并且最长在一年内过期。针对整个主机群的操作可以要求第二个人（Enterprise），每一项变更都记录在审计日志中。",
+      "title": "被盗的会话或 API 密钥"
+    },
+    "unauth": {
+      "reach": "<strong>能够触及：</strong>443 端口上的 nginx（以及只做重定向的 80 端口）、登录页面和主机注册；主机注册不需要登录，因为新代理还没有凭据。在登录之前，服务器只告诉对方它是 SysManage，而不透露其版本或其引擎。受管主机不会为代理打开任何监听的 TCP 端口。",
+      "remains": "<strong>仍然可能发生的情况：</strong>向等待审批的主机列表中添加名称，但有数量上限（默认 500，<code>security.max_pending_registrations</code>），超过上限后，不带凭据的注册会被拒绝；通过故意登录失败来锁定一个它知道用户名的账户；以及针对 Web 服务器的普通拒绝服务攻击。",
+      "stop": "<strong>阻止它的是：</strong>登录按地址限速，账户在多次失败后会被锁定。一次注册只会创建一台等待审批的主机，不会向它发送任何东西。在 10 分钟内提交 30 个错误注册凭据的客户端地址，在该时间窗口的剩余时间内会被拒绝。",
+      "title": "网络上没有账户的人"
+    }
+  },
+  "security_verify": {
+    "crumb": "亲自验证",
+    "host": {
+      "config": "<strong>查看主机自己的开关</strong>，位于 <code>/etc/sysmanage-agent.yaml</code> 中：<code>command_policy</code>、<code>script_execution</code>、<code>config_management</code> 和 <code>security</code>。然后检查代理无法更改它们：<code>ls -l /etc/sysmanage-agent.yaml</code> 必须显示所有者为 <code>root</code>，并且 <code>sudo -u sysmanage-agent touch /etc/sysmanage-agent.yaml</code> 必须失败。",
+      "helper": "<strong>查看 root 助手的规则</strong>（位于 <code>/etc/sysmanage-agent-helper.json</code>），以及它在系统日志中的决定，它以 <code>sysmanage-agent-helper</code> 为名为每个决定写入一行：在 systemd 主机上使用 <code>journalctl -t sysmanage-agent-helper</code>。",
+      "keys": "<strong>确认它强制执行签名。</strong>一旦代理持有命令签名密钥，其日志中会出现 <em>已收到服务器的命令签名密钥；从现在起，此代理只服从用这些密钥签名的命令</em>，并且 <code>server_command_keys.json</code> 位于其密钥目录中。",
+      "listen": "<strong>确认代理没有打开任何端口：</strong><code>ss -tlnp</code>（在其他系统上为 <code>netstat -an</code>）没有显示属于它的监听 TCP 套接字。",
+      "sudoers": "<strong>查看代理可以以 root 身份运行什么。</strong><code>sudo cat /etc/sudoers.d/sysmanage-agent</code> 列出每条命令，<code>sudo -l -U sysmanage-agent</code> 显示 sudo 本身对这些规则的解读。可以用 <code>sudo -l -U sysmanage-agent /usr/bin/find / -exec /bin/sh</code> 询问某个特定的提权方法：当它不被允许时，sudo 不会打印任何命令，并以错误退出。软件包构建过程会根据已安装的 sudoers 文件检查一份此类提权方法的列表。",
+      "title": "在受管主机上"
+    },
+    "lead": "如何在运行中的系统上确认这些页面所声称的内容，而无需轻信文档。发送命令的测试请在测试服务器上运行，不要在生产环境中运行。",
+    "meta_description": "审计人员如何在不信任文档的情况下，在运行中的系统上确认 SysManage 的安全声明：sudoers、命令策略、被拒绝的命令、签名和审计记录。",
+    "next": {
+      "harden": "<a href=\"hardening.html\">加固指南</a>：这些检查所确认的设置。",
+      "scanning": "<a href=\"scanning.html\">安全扫描</a>：每次变更时运行的扫描器和测试。"
+    },
+    "refusals": {
+      "forged": "<strong>伪造的命令。</strong>在测试服务器上，将一条针对某台主机的命令直接插入消息队列表。代理会记录 <em>拒绝了来自服务器的一条命令消息</em>及原因（例如未签名），并且不运行任何东西。",
+      "policy": "<strong>被命令策略拒绝。</strong>在一台测试主机上设置 <code>command_policy: {allow: [inventory]}</code> 并重启代理，然后从 SysManage 重启该主机。代理会记录其命令策略不接受 <code>system</code> 命令，主机页面会列出被拒绝的命令，审计日志也会记录这一点。",
+      "replay": "<strong>被重放的命令。</strong>将一条已送达的已签名命令再次复制到队列中。代理会拒绝它，因为它已经收到过一次；即使在重启之后也是如此，因为代理会保留它见过的 nonce，直到命令过期。",
+      "scripts": "<strong>在关闭了脚本执行的主机上运行脚本。</strong>从 SysManage 在该主机上运行一个脚本：结果会显示该主机上的脚本执行已关闭。",
+      "title": "观察一次命令被拒绝"
+    },
+    "server": {
+      "audit": "<strong>审计记录完整无缺。</strong>以拥有“查看审计日志”角色的用户身份调用 <code>GET /api/v1/audit-log/chain/verify</code>。报告会统计已验证的条目数，并列出所有被编辑的条目、条目被删除处的缺口，以及条目被重新排序处的断链。被保留策略删除的条目会报告为“已修剪”，而不是缺口，因为该策略会为它删除的内容写入一个已签名的标记。将它报告的最新条目与服务器写入其日志、并保存在您自己日志收集器中的 <em>Audit chain head</em>（审计链链头）行进行比较：从末尾删除的条目会在那里显现出来。",
+      "engines": "<strong>引擎是经过签名的。</strong>服务器模块目录中的每个引擎包都带有包含每个文件哈希值的 <code>MANIFEST.json</code>，其签名位于 <code>MANIFEST.sig</code> 中。服务器接受的密钥位于其源代码中，即 <code>backend/licensing/module_signature.py</code>。任何检查不通过的包都不会被加载，服务器会记录原因。",
+      "files": "<strong>root 运行的东西归 root 所有。</strong>安装目录及其 Python 环境归 root 所有，服务器的账户不可写入；<code>/etc/sysmanage</code> 归 root 所有，只有其中的 <code>certs</code> 目录交由服务器使用。",
+      "listen": "<strong>只有一个监听者。</strong><code>ss -tlnp</code> 显示 nginx 在公共地址上监听，而应用程序和 OpenBAO 只在环回接口上监听。",
+      "packages": "<strong>软件包是经过签名的。</strong>在 Debian 和 Ubuntu 上，<code>/etc/apt/sources.list.d</code> 中的 SysManage 源用 <code>signed-by</code> 指定其密钥环；在 RPM 系统上，<code>rpm -K</code> 会根据已导入的 SysManage 密钥检查下载的软件包。",
+      "title": "在服务器上"
+    },
+    "source": {
+      "p1": "服务器和代理都是开源的。服务器的仓库中有一份自动生成的清单，列出代理接受的每条命令、谁可以发送它以及由什么验证其输入（<code>docs/security/command-inventory.md</code>），还有一份对每个有意设计得强大的功能及其控制措施的审查（<code>docs/security/deliberate-rce-features.md</code>）。当代理接受了清单中未列出的命令时，构建就会失败。定义何为已签名命令的 <code>signed_command.py</code>，在服务器仓库和代理仓库中是同一个文件。",
+      "title": "在源代码中"
+    },
+    "title": "亲自验证"
   }
 }

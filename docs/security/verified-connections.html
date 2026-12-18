@@ -1,0 +1,103 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Verified Connections - SysManage Security</title>
+    <meta name="description" data-i18n="docs.vconn.meta_description" data-i18n-attr="content" content="The defaults that keep every SysManage connection verified, the settings that change them, and what each one refuses: mutual TLS on a new server, agents with verify_ssl off, Proxmox clusters, PostgreSQL, OpenTelemetry, enrollment and federation.">
+    <link rel="stylesheet" href="/assets/css/style.css">
+    <link rel="icon" type="image/svg+xml" href="/assets/images/favicon.svg">
+</head>
+<body data-auto-header="documentation" data-auto-footer>
+    <!-- Header injected automatically by components.js -->
+
+    <main class="docs-main">
+        <div class="container">
+            <div class="docs-breadcrumb">
+                <a href="../" data-i18n="docs.vconn.crumb_docs">Documentation</a> > <a href="./" data-i18n="docs.vconn.crumb_security">Security</a> > <span data-i18n="docs.vconn.title">Verified Connections</span>
+            </div>
+
+            <div class="docs-header">
+                <h1 data-i18n="docs.vconn.title">Verified Connections</h1>
+                <p data-i18n="docs.vconn.subtitle">Every connection SysManage makes or accepts is verified. This page lists the defaults, the settings that change them, and what each one refuses.</p>
+            </div>
+            <div class="docs-content">
+                <section id="mtls-first-start">
+                    <h2 data-i18n="docs.vconn.mtls_title">Mutual TLS on a New Server</h2>
+                    <p data-i18n="docs.vconn.mtls_p1" data-i18n-html>On a new server, once its certificate authority exists, the server asks its root restart helper to add the agent mutual TLS snippet to nginx. The helper writes the snippet only if it is not there yet, tests the nginx configuration with <code>nginx -t</code>, and reloads nginx only when the test passes. If the test fails, it puts the previous configuration back and logs why, so a mistake never stops nginx.</p>
+                    <p data-i18n="docs.vconn.mtls_p2" data-i18n-html>The helper runs as root from systemd, launchd or cron, depending on the system. Windows and snap installs do not use it: there, add the snippet by hand as described in <a href="mtls.html">Agent Certificates and TLS</a>.</p>
+                </section>
+
+                <section id="verify-ssl">
+                    <h2 data-i18n="docs.vconn.verify_title">Agents with verify_ssl Turned Off</h2>
+                    <p data-i18n="docs.vconn.verify_p1" data-i18n-html>An agent whose <code>server.verify_ssl</code> is <code>false</code> refuses to connect unless the server's key is pinned, because nothing else would prove that it is talking to your SysManage server. Its log then says why and what to set.</p>
+                    <p data-i18n="docs.vconn.verify_p2">Fix it in one of two ways:</p>
+                    <ul>
+                        <li data-i18n="docs.vconn.verify_li1" data-i18n-html>Trust the server's certificate authority with <code>server.ca_bundle</code> and set <code>server.verify_ssl</code> back to <code>true</code>. This is the better choice.</li>
+                        <li data-i18n="docs.vconn.verify_li2" data-i18n-html>Pin the server's key with <code>server.server_spki_sha256</code>: the SHA-256 of the server's TLS public key as 64 hex digits, or a list of them while the key is being replaced. Do not set <code>server.tls_inspection</code> together with it.</li>
+                    </ul>
+                    <p data-i18n="docs.vconn.verify_p3">To compute the value from the certificate the server presents to agents:</p>
+                    <pre><code>openssl s_client -connect sysmanage.example.com:443 -servername sysmanage.example.com &lt;/dev/null 2&gt;/dev/null \
+  | openssl x509 -pubkey -noout \
+  | openssl pkey -pubin -outform der \
+  | openssl dgst -sha256</code></pre>
+                </section>
+
+                <section id="proxmox-ca">
+                    <h2 data-i18n="docs.vconn.proxmox_title">Proxmox Clusters with Their Own Certificates</h2>
+                    <p data-i18n="docs.vconn.proxmox_p1" data-i18n-html>A Proxmox compute resource is always reached with certificate verification. When the cluster uses the certificates Proxmox made itself, paste the contents of <code>/etc/pve/pve-root-ca.pem</code> into <strong>Cluster CA certificate (PEM)</strong> when you add the resource, or send it as <code>tls_ca_pem</code> through the API. Leave it empty when a public CA signed the cluster's certificate. Anything that is not a PEM certificate is refused.</p>
+                </section>
+
+                <section id="postgresql-tls">
+                    <h2 data-i18n="docs.vconn.pg_title">PostgreSQL on Another Machine</h2>
+                    <p data-i18n="docs.vconn.pg_p1" data-i18n-html>A database on another machine is reached only over verified TLS. A local database (<code>localhost</code>, a loopback address or a Unix socket) is unchanged.</p>
+                    <ul>
+                        <li data-i18n="docs.vconn.pg_li1" data-i18n-html><code>sslmode</code>: <code>verify-full</code> (the default: the certificate must chain to a trusted CA and name the host) or <code>verify-ca</code> (the chain only, for a server reached by an address its certificate does not name). A weaker mode for another machine stops the server at startup with a message that says what to set.</li>
+                        <li data-i18n="docs.vconn.pg_li2" data-i18n-html><code>sslrootcert</code>: the CA certificate file that signed the database server's certificate. The default, <code>system</code>, means the system's trusted CAs.</li>
+                    </ul>
+                    <p data-i18n="docs.vconn.pg_p2" data-i18n-html>Both go in the <code>registry</code> section of <code>sysmanage.yaml</code>. Tenant databases on other machines, and the OpenBAO connections to them, follow the same settings.</p>
+                    <pre><code>registry:
+  host: "db.example.com"
+  sslmode: "verify-full"
+  sslrootcert: "/etc/sysmanage/certs/postgresql-ca.pem"</code></pre>
+                    <p data-i18n="docs.vconn.pg_p3">Copy the CA certificate to the server where the sysmanage user can read it. Before you upgrade a server whose database is on another machine, make sure the database offers TLS with a certificate that chains to that CA; otherwise the upgraded server does not start.</p>
+                </section>
+
+                <section id="otlp-tls">
+                    <h2 data-i18n="docs.vconn.otlp_title">OpenTelemetry Export over TLS</h2>
+                    <p data-i18n="docs.vconn.otlp_p1" data-i18n-html>Collectors that SysManage deploys send metrics to the OTLP receiver on port 4317. By default this stays plaintext, as before, so receivers that do not accept TLS keep getting metrics. Turn on <strong>Send metrics over TLS</strong> on the Grafana integration card to make the collectors use TLS and check the receiver's certificate against the host's trusted CAs, or against <strong>Receiver CA certificate (PEM, optional)</strong> when a private CA signed it. Deploy OpenTelemetry again on each host to apply the change.</p>
+                </section>
+
+                <section id="enrollment">
+                    <h2 data-i18n="docs.vconn.enroll_title">Enrollment Tokens, Pending Hosts and Re-enrolling</h2>
+                    <ul>
+                        <li data-i18n="docs.vconn.enroll_li1" data-i18n-html><strong>Token lifetime:</strong> an enrollment token that an administrator makes expires after 30 days unless another lifetime is chosen. A token that never expires is still possible, but only when <strong>Never</strong> is chosen explicitly (<code>never_expires</code> in the API).</li>
+                        <li data-i18n="docs.vconn.enroll_li2" data-i18n-html><strong>Pending hosts:</strong> at most 500 hosts can wait for approval at once in each database. Past that, a registration without an enrollment token or API key is refused with HTTP 429, and the refusal is logged, until hosts are approved or removed. Change the limit with <code>security.max_pending_registrations</code> in <code>sysmanage.yaml</code>; 0 turns it off.</li>
+                        <li data-i18n="docs.vconn.enroll_li3" data-i18n-html><strong>Re-enroll Agent:</strong> for a reinstalled agent that lost its credential, <strong>Re-enroll Agent</strong> on the host's page issues a one-time code, shown once and valid for 24 hours. Put it in the agent configuration as <code>security.reenroll_code</code> and restart the agent. Only the agent that presents the code takes over the host: it gets a new host token, and the old client certificate and post-quantum identity key are forgotten. Until then the current credential keeps working, and a registration without the code gets nothing of the host.</li>
+                    </ul>
+                </section>
+
+                <section id="federation-signatures">
+                    <h2 data-i18n="docs.vconn.fed_title">Federation Signatures</h2>
+                    <p data-i18n="docs.vconn.fed_p1" data-i18n-html>Sites and their coordinator refuse requests that are signed only the old way, over the body alone. A peer that has not been upgraded gets HTTP 401 with the reason. Upgrade it, or set <code>federation.accept_legacy_signatures: true</code> on the receiving server until it is upgraded.</p>
+                </section>
+            </div>
+
+            <div class="docs-footer">
+                <div class="docs-navigation">
+                    <h3 data-i18n="docs.vconn.nav_title">Navigation</h3>
+                    <div class="nav-links">
+                        <a href="mtls.html" class="nav-link" data-i18n="docs.vconn.nav_prev">← Agent Certificates and TLS</a>
+                        <a href="network-security.html" class="nav-link" data-i18n="docs.vconn.nav_next">Network Security →</a>
+                    </div>
+                </div>
+            </div>
+        </div>
+    </main>
+    <!-- Footer injected automatically by components.js -->
+    <script src="/assets/js/components.js"></script>
+    <script src="/assets/js/i18n.js"></script>
+    <script src="/assets/js/navbar.js"></script>
+    <script src="/assets/js/main.js"></script>
+</body>
+</html>

@@ -346,7 +346,7 @@ server:
   hostname: "127.0.0.1"
   port: 8080
   use_https: false
-  verify_ssl: false
+  verify_ssl: true
 YAML
 cd "$AGENT"
 # The agent needs Python 3.11+ too, so its venv comes from the server's
@@ -651,7 +651,7 @@ vault = cfg.setdefault('vault', {})
 # token '' so the token file is used (a leftover dev-mode token would win).
 vault.update({'enabled': True, 'url': 'http://127.0.0.1:8200', 'token': '',
               'token_file': '/etc/sysmanage/openbao-token', 'dev_mode': False,
-              'verify_ssl': False})
+              'verify_ssl': True})
 cfg['multitenancy'] = {'enabled': True, 'self_service_provisioning': True}
 yaml.safe_dump(cfg, open('/etc/sysmanage.yaml', 'w'), sort_keys=False)
 PY

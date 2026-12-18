@@ -1,0 +1,111 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>What the Agent Can and Cannot Do - SysManage Security</title>
+    <meta name="description" data-i18n="security_agentcap.meta_description" data-i18n-attr="content" content="Every class of command the SysManage agent accepts, what it runs as, which features are deliberately powerful, the switches that keep them off, and what the agent never does.">
+    <link rel="stylesheet" href="/assets/css/style.css">
+    <link rel="icon" type="image/svg+xml" href="/assets/images/favicon.svg">
+</head>
+<body data-auto-header="documentation" data-auto-footer>
+    <!-- Header injected automatically by components.js -->
+
+    <main class="docs-main">
+        <div class="container">
+            <div class="docs-breadcrumb">
+                <a href="../" data-i18n="docs.auto.security.authentication.001">Documentation</a> > <a href="./" data-i18n="docs.auto.security.authentication.002">Security</a> > <span data-i18n="security_agentcap.crumb" data-i18n-html>What the Agent Can and Cannot Do</span>
+            </div>
+
+            <div class="docs-header">
+                <h1 data-i18n="security_agentcap.title" data-i18n-html>What the Agent Can and Cannot Do</h1>
+                <p data-i18n="security_agentcap.lead" data-i18n-html>Every kind of command the agent accepts, what it runs as, which features are powerful on purpose, and the switches on the host that keep them off.</p>
+            </div>
+
+            <div class="docs-content">
+                <section class="docs-section">
+                    <h2 data-i18n="security_agentcap.runs_as.title" data-i18n-html>What the Agent Runs As</h2>
+                    <table class="config-table">
+                        <thead><tr><th data-i18n="security_agentcap.runs_as.th_platform">Platform</th><th data-i18n="security_agentcap.runs_as.th_account">Account</th><th data-i18n="security_agentcap.runs_as.th_root">How it reaches administrator rights</th></tr></thead>
+                        <tbody>
+                            <tr><td data-i18n="security_agentcap.runs_as.unpriv_platforms">Debian and Ubuntu, Red Hat family, SUSE, Arch Linux, FreeBSD, NetBSD</td><td><code>sysmanage-agent</code></td><td data-i18n="security_agentcap.runs_as.unpriv_how" data-i18n-html>Through its sudoers file (<code>/etc/sudoers.d/sysmanage-agent</code> on Linux), which lists the exact commands it may run, and through the root helper <code>sysmanage-agent-helper</code>, which checks its own arguments and reads its rules from the root-owned <code>/etc/sysmanage-agent-helper.json</code>.</td></tr>
+                            <tr><td data-i18n="security_agentcap.runs_as.root_platforms">Alpine Linux, OpenBSD, macOS</td><td>root</td><td data-i18n="security_agentcap.runs_as.root_how">It already has them. The command signature, the host's command policy and the input checks are the gates.</td></tr>
+                            <tr><td data-i18n="security_agentcap.runs_as.windows">Windows</td><td>SYSTEM</td><td data-i18n="security_agentcap.runs_as.windows_how">It already has them, as on the root platforms.</td></tr>
+                        </tbody>
+                    </table>
+                    <p data-i18n="security_agentcap.runs_as.package_files" data-i18n-html>A package file the agent downloads, such as a restate release for backups or a new version of the agent, is installed only by the root helper, and only when the server has signed the file's SHA-256, which the server reads from the publisher itself. The helper copies the file where only root can reach it, checks the copy and installs that copy.</p>
+                    <p data-i18n="security_agentcap.runs_as.arch" data-i18n-html>On Arch Linux the agent builds its new version itself from the AUR with <code>makepkg</code>, which checks the source files against the checksums in the PKGBUILD, and the root helper installs the result with <code>pacman -U</code>. There is no published package file for the server to vouch for, so this is the one agent upgrade without a SHA-256 signed by the server.</p>
+                    <p data-i18n="security_agentcap.runs_as.services" data-i18n-html>The agent's account can start, stop and restart ordinary services through the root helper. Code running as that account could therefore stop a service and take it offline. This is a known denial-of-service risk, accepted because it gives no administrator rights; rescue, emergency and other units that change how the host runs are refused.</p>
+                    <p data-i18n="security_agentcap.runs_as.openbsd" data-i18n-html>On OpenBSD the agent runs as root by default. If you run it as <code>_sysmanage</code> instead, its <code>doas.conf</code> lines grant the root helper with no arguments and a few exact commands, never a command with any arguments; the helper runs only the command forms the agent uses.</p>
+                </section>
+
+                <section class="docs-section">
+                    <h2 data-i18n="security_agentcap.classes.title" data-i18n-html>The Command Classes</h2>
+                    <p data-i18n="security_agentcap.classes.intro" data-i18n-html>Every command the agent accepts belongs to exactly one class, and a test fails when a new command is added without one. A host accepts the classes listed under <code>command_policy</code> in its own configuration file (see <a href="../agent/configuration.html">Agent Configuration</a>); the default, <code>all</code>, accepts every class.</p>
+                    <table class="config-table">
+                        <thead><tr><th data-i18n="security_agentcap.classes.th_class">Class</th><th data-i18n="security_agentcap.classes.th_what">What it can do on the host</th></tr></thead>
+                        <tbody>
+                            <tr><td><code>inventory</code></td><td data-i18n="security_agentcap.classes.inventory" data-i18n-html>Read only: system and hardware information, installed and available packages, available updates, services, processes, users, certificates, compliance evidence, diagnostics and query packs. Always accepted, because SysManage needs it to work.</td></tr>
+                            <tr><td><code>updates</code></td><td data-i18n="security_agentcap.classes.updates" data-i18n-html>Install, update and remove packages, release upgrades, package sources and their signing keys, agent updates and Ubuntu Pro. Package installation runs the package's own installation scripts as root.</td></tr>
+                            <tr><td><code>system</code></td><td data-i18n="security_agentcap.classes.system" data-i18n-html>Services and processes, reboot and shutdown, local users and groups, the hostname, files and certificates, deployment plans, FIPS mode, swap, the clock, and virtual machines and containers.</td></tr>
+                            <tr><td><code>security</code></td><td data-i18n="security_agentcap.classes.security" data-i18n-html>Malware scans, quarantine and restore of files, and network discovery.</td></tr>
+                            <tr><td><code>scripts</code></td><td data-i18n="security_agentcap.classes.scripts" data-i18n-html>Code the server sends to run: scripts, shell commands, command sequences, configuration management profiles, custom metrics and deployment plans marked as scripts.</td></tr>
+                            <tr><td><code>backups</code></td><td data-i18n="security_agentcap.classes.backups" data-i18n-html>Backups, restores, cloud backups and the off-site copy. A restore writes files as root.</td></tr>
+                        </tbody>
+                    </table>
+                    <p data-i18n="security_agentcap.classes.refusal" data-i18n-html>A command of a class the host does not accept never reaches its handler. The agent answers it as refused by the host's policy, the server records that in its audit log, and the host's page lists the refused commands. If the agent cannot read the setting, it accepts <code>inventory</code> only.</p>
+                </section>
+
+                <section class="docs-section">
+                    <h2 data-i18n="security_agentcap.powerful.title" data-i18n-html>Powerful on Purpose</h2>
+                    <p data-i18n="security_agentcap.powerful.intro" data-i18n-html>Some features run code or content an administrator chose, as root or SYSTEM, because that is what they are for. Each is listed here with the switch on the host that controls it. These switches are read only from the host's own configuration file; no message from the server sets them.</p>
+                    <table class="config-table">
+                        <thead><tr><th data-i18n="security_agentcap.powerful.th_feature">Feature</th><th data-i18n="security_agentcap.powerful.th_class">Class</th><th data-i18n="security_agentcap.powerful.th_switch">What controls it on the host</th></tr></thead>
+                        <tbody>
+                            <tr><td data-i18n="security_agentcap.powerful.scripts">Scripts, saved and scheduled scripts</td><td><code>scripts</code></td><td data-i18n="security_agentcap.powerful.scripts_sw" data-i18n-html><code>script_execution.enabled</code>, off by default. With <code>script_execution.security.require_approval: true</code> the host runs only scripts approved in SysManage.</td></tr>
+                            <tr><td data-i18n="security_agentcap.powerful.shell">Shell commands</td><td><code>scripts</code></td><td data-i18n="security_agentcap.powerful.shell_sw" data-i18n-html><code>script_execution.enabled</code>, off by default; refused outright under <code>require_approval</code>.</td></tr>
+                            <tr><td data-i18n="security_agentcap.powerful.sequences">Command sequences</td><td><code>scripts</code></td><td data-i18n="security_agentcap.powerful.sequences_sw" data-i18n-html>Their shell and wait steps need <code>script_execution.enabled</code>. A whole sequence is refused if any step is malformed.</td></tr>
+                            <tr><td data-i18n="security_agentcap.powerful.metrics">Custom metrics (Professional and above)</td><td><code>scripts</code></td><td data-i18n="security_agentcap.powerful.metrics_sw" data-i18n-html><code>script_execution.enabled</code>; none run under <code>require_approval</code>.</td></tr>
+                            <tr><td data-i18n="security_agentcap.powerful.config">Configuration management (Ansible, DSC, Puppet, Salt, Chef)</td><td><code>scripts</code></td><td data-i18n="security_agentcap.powerful.config_sw" data-i18n-html><code>config_management.enabled</code>, <strong>on</strong> by default so existing installs keep working. Turn it off on hosts that do not need it. The root helper runs a playbook only from inside a signed command.</td></tr>
+                            <tr><td data-i18n="security_agentcap.powerful.plans">Deployment plans and file deployment</td><td><code>system</code></td><td data-i18n="security_agentcap.powerful.plans_sw" data-i18n-html>The root helper checks the server's signature on each step and file again, and each kind of step can be turned off in its rules. No plan may write the agent's own files.</td></tr>
+                            <tr><td data-i18n="security_agentcap.powerful.packages">Package installation</td><td><code>updates</code></td><td data-i18n="security_agentcap.powerful.packages_sw" data-i18n-html>The command policy. Names are checked, and a URL or a file path given as a package name is refused.</td></tr>
+                            <tr><td data-i18n="security_agentcap.powerful.repos">Third-party package sources</td><td><code>updates</code></td><td data-i18n="security_agentcap.powerful.repos_sw" data-i18n-html>The command policy, and on unprivileged hosts the helper's list of directories it may write source files to. Sources that turn off signature checks are refused.</td></tr>
+                            <tr><td data-i18n="security_agentcap.powerful.child">Virtual machines, containers and WSL</td><td><code>system</code></td><td data-i18n="security_agentcap.powerful.child_sw" data-i18n-html>The command policy. Guests are created with script execution off.</td></tr>
+                            <tr><td data-i18n="security_agentcap.powerful.ca">Certificate authority trust</td><td><code>system</code></td><td data-i18n="security_agentcap.powerful.ca_sw">The command policy.</td></tr>
+                            <tr><td data-i18n="security_agentcap.powerful.restore">Restores, and restores onto another host or a new virtual machine</td><td><code>backups</code></td><td data-i18n="security_agentcap.powerful.restore_sw" data-i18n-html>The command policy. On the server, a restore of an unsigned snapshot must be acknowledged, and restores can need a second person (Enterprise). A restore never brings back the agent's own keys or configuration.</td></tr>
+                        </tbody>
+                    </table>
+                    <p data-i18n="security_agentcap.powerful.terminal" data-i18n-html>A remote terminal is planned and not built. When it is, it will be off unless the host's own configuration turns it on.</p>
+                </section>
+
+                <section class="docs-section">
+                    <h2 data-i18n="security_agentcap.never.title" data-i18n-html>What the Agent Never Does</h2>
+                    <ul>
+                        <li data-i18n="security_agentcap.never.listen" data-i18n-html><strong>Listen for connections.</strong> It opens no listening TCP port. It connects out to its server. It listens briefly for UDP only while it looks for a server on first start with no configuration file, and during a network discovery scan you start.</li>
+                        <li data-i18n="security_agentcap.never.config" data-i18n-html><strong>Rewrite its own configuration.</strong> The only exceptions are the first start with no configuration file, when it writes one from what it discovered, and the first boot of a copy made by clone to a virtual machine. A test fails if any other code writes it.</li>
+                        <li data-i18n="security_agentcap.never.protected" data-i18n-html><strong>Let a command overwrite its trust.</strong> Deployments, plans, command sequences and restores are refused when they would write its configuration, its keys, its server pins or its database.</li>
+                        <li data-i18n="security_agentcap.never.url" data-i18n-html><strong>Install a package from a URL</strong> the server names, or update itself from anywhere but the repository in its own configuration.</li>
+                        <li data-i18n="security_agentcap.never.shell" data-i18n-html><strong>Build a shell command from a field it received</strong>, outside the script features above. Programs run with argument lists, and values that could be read as options are refused or placed after <code>--</code>.</li>
+                        <li data-i18n="security_agentcap.never.half" data-i18n-html><strong>Half-apply a malformed request.</strong> Command sequences, file deployments, package source batches and service lists are refused whole when any entry is invalid.</li>
+                    </ul>
+                </section>
+
+                <section class="next-steps">
+                    <h2 data-i18n="security_arch.next.title" data-i18n-html>Related Pages</h2>
+                    <ul>
+                        <li data-i18n="security_agentcap.next.config" data-i18n-html><a href="../agent/configuration.html">Agent Configuration</a>: the command policy, script execution and quarantine settings.</li>
+                        <li data-i18n="security_agentcap.next.harden" data-i18n-html><a href="hardening.html">Hardening Guide</a>: which switches to turn off, and how to check them.</li>
+                        <li data-i18n="security_agentcap.next.verify" data-i18n-html><a href="verify.html">Verify It Yourself</a>: read the installed sudoers file and see a refusal in the agent's log.</li>
+                    </ul>
+                </section>
+            </div>
+        </div>
+    </main>
+
+    <!-- Footer injected automatically by components.js -->
+    <script src="/assets/js/components.js"></script>
+    <script src="/assets/js/i18n.js"></script>
+    <script src="/assets/js/main.js"></script>
+    <script src="/assets/js/navbar.js"></script>
+</body>
+</html>

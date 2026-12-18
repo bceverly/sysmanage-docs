@@ -1961,7 +1961,7 @@
           "persistence": "De keuze wordt opgeslagen in de servers database (de <code>server_configuration</code> singleton), niet in <code>sysmanage.yaml</code>. Vroegere releases gebruikten een top-level <code>role:</code> sleutel in YAML; die sleutel wordt nu genegeerd, dus u kunt deze verwijderen. Start de SysManage server opnieuw na het wijzigen van de rol voor het volledige effect.",
           "summary": "Rol instellen vanuit de web-UI -- geen configuratiebestandbewerking vereist. Ga naar <strong>Instellingen → Server Rol</strong> en kies een van drie opties, elk met een uitleg over wat het betekent en hoe het wordt gebruikt:",
           "title": "De role: configuratie-instelling",
-          "validation": "De rol wordt ook blootgesteld via het niet-geauthenticeerde <code>GET /api/v1/server-info</code> eindpunt, dat de webinterface gebruikt om een chip in de headerbalk weer te geven zodat beheerders op een glimp kunnen opvangen welke helft van een air-gap paar ze bekijken. De geauthenticeerde <code>GET</code>/<code>PUT /api/v1/server-role</code> eindpunten leveren de Instellingen scherm."
+          "validation": "De rol wordt ook gemeld door <code>GET /api/v1/server-info</code> aan aangemelde gebruikers en API-sleutels; de webinterface gebruikt die om een chip in de koptekstbalk te tonen, zodat beheerders in één oogopslag zien naar welke helft van een air-gap-paar ze kijken. Vóór het aanmelden geeft dat eindpunt alleen de productnaam terug. De geauthenticeerde eindpunten <code>GET</code>/<code>PUT /api/v1/server-role</code> ondersteunen het scherm Instellingen."
         },
         "header": {
           "description": "Dubbel-serverarchitectuur voor het beheren van hosts op geïsoleerde netwerken zonder internettoegang. Een server (Collector) leeft aan de publieke kant, spiegelt upstream pakket- en CVE-feeds en brandt het resultaat op optische media. Een tweede server (Repository) leeft aan de air-gapped kant, neemt de media in ontvangst, serveert deze als een lokale spiegel en laat beheerde agents normaal bijwerken zonder ooit internet te benutten.",
@@ -14894,7 +14894,10 @@
             "tr_expired": "<strong>Vaak de melding \"sessie verlopen\":</strong> controleer de klokken van de server en de browser, en de waarden van <code>jwt_auth_timeout</code> en <code>jwt_refresh_timeout</code>.",
             "tr_totp": "<strong>TOTP-codes geweigerd:</strong> de klok van de telefoon loopt waarschijnlijk niet gelijk; schakel automatische tijd in op het apparaat, of gebruik een back-upcode.",
             "tr_locked": "<strong>\"Account vergrendeld\":</strong> wacht tot de vergrendelingsperiode voorbij is, of vraag een gebruiker met de rol Gebruiker ontgrendelen om het account te ontgrendelen.",
-            "next_tls": "<strong><a href=\"mtls.html\">Agentcertificaten en TLS</a>:</strong> Hoe agentverkeer wordt beschermd"
+            "next_tls": "<strong><a href=\"mtls.html\">Agentcertificaten en TLS</a>:</strong> Hoe agentverkeer wordt beschermd",
+            "tok_apikey_life": "<strong>Levensduur van API-sleutels:</strong> een sleutel is hoogstens één jaar geldig. Een sleutel die zonder vervaldatum wordt gemaakt, krijgt precies één jaar, en een latere vervaldatum wordt geweigerd. Sleutels die vóór de upgrade die deze limiet invoerde geen vervaldatum hadden, kregen er een die een jaar na de upgradedatum ligt, en de pagina <strong>API-sleutels</strong> markeert ze met <em>Ingesteld door upgrade</em>. Maak vóór die datum vervangende sleutels.",
+            "mfa_sso": "Gebruikers die zich aanmelden via een OIDC- of SAML-identiteitsprovider wordt niet om de tweede factor van SysManage gevraagd; het multi-factorbeleid van de identiteitsprovider geldt. Wilt u dat SysManage een aanmelding weigert die niet meer dan één factor gebruikte, schakel dan <strong>Multi-factoraanmelding vereisen</strong> in bij de provider (zie <a href=\"../professional-plus/external-idp.html\">Externe identiteitsproviders</a>). LDAP-gebruikers melden zich aan via het aanmeldformulier van SysManage, dus de eigen multi-factorauthenticatie van SysManage geldt voor hen.",
+            "lockout_apikey": "Een vergrendeling door mislukte aanmeldingen stopt de API-sleutels van het account niet, omdat anders iedereen die een gebruikersnaam kent er een zou kunnen veroorzaken. API-sleutels hebben in plaats daarvan hun eigen limiet: na 30 foute sleutels binnen een minuut vanaf één clientadres antwoordt de server de rest van die minuut met HTTP 429. Een vergrendeling die met de rol <em>Gebruiker vergrendelen</em> is ingesteld, stopt de API-sleutels van het account wel, net als het uitschakelen van het account. Die vergrendeling blijft staan totdat een gebruiker met de rol <em>Gebruiker ontgrendelen</em> haar opheft: ze verloopt niet na de vergrendelingsperiode, en een wachtwoordreset heft haar niet op."
           }
         },
         "best-practices": {
@@ -17395,7 +17398,8 @@
       "profile": {
         "api_tokens": {
           "description": "Langlevende API-sleutels voor toegang via scripts tot <code>/api/*</code>-eindpunten. Maak er een aan met een naam en een optionele vervaldatum; het geheim (met het voorvoegsel <code>smk_</code>) wordt eenmalig getoond bij het aanmaken en daarna nooit meer. Sleutels hebben dezelfde machtigingen als uw gebruiker; intrekken werkt onmiddellijk. Gebruik de sleutel als <code>Authorization: Bearer &lt;key&gt;</code> bij API-aanroepen.",
-          "title": "API-tokens"
+          "title": "API-tokens",
+          "lifetime": "Een sleutel is hoogstens één jaar geldig: laat de vervaldatum leeg en hij krijgt precies één jaar. Sleutels die vóór de upgrade die deze limiet invoerde geen vervaldatum hadden, zijn gemarkeerd met <em>Ingesteld door upgrade</em> en verlopen een jaar na de upgradedatum; maak vóór die datum vervangende sleutels."
         },
         "audit": {
           "description": "Gefilterde weergave per gebruiker van het auditlogboek: elke actie die uw account heeft ondernomen (login, wachtwoordwijziging, hostbewerkingen, roltoewijzingen, enz.). Handig voor het verifiëren van recente activiteiten of het opbouwen van een nalevingstraject.",
@@ -17547,7 +17551,7 @@
           "step4": "Wijzig <code>/etc/sysmanage.yaml</code> via het SysManage venv's PyYAML: schrijf <code>license.key</code> (de JWT die wordt meegevoerd in de bundle), en schakel <code>geo_lookup.enabled</code> + <code>geo_lookup.ipapi_fallback_enabled</code> uit zodat geen DNS-verzoeken het enclave verlaten voor IP-geolocatieopslag.",
           "step5": "Vult de <code>proplus_module_cache</code>-tabel in de SysManage-database met een rij per engine <code>.so</code>-bestand (module code, platform, architectuur, Python-versie, bestandslocatie, SHA-512 hash). De module loader query't deze tabel bij opstarten om te beslissen welke engines geladen moeten worden -- zonder deze rijen zou het proberen ze te downloaden van <code>license.sysmanage.org</code> en mislukken in een air-gap-situatie.",
           "title": "Stap 4 -- Pas de Pro+ Overlay toe (optioneel)",
-          "verify": "De installer draait vervolgens <code>systemctl restart sysmanage</code> en drukt opdrachten af om de activatie te verifiëren. Bevestig met <code>curl -ks http://localhost:3000/api/v1/server-info | python3 -m json.tool</code> -- je zou <code>license_tier: enterprise</code> (of wat voor tier de JWT draagt) en <code>role_engine_loaded: true</code> moeten zien. De navbar rol-chip in het webinterface verandert na een harde refresh naar groen.",
+          "verify": "Het installatieprogramma voert daarna <code>systemctl restart sysmanage</code> uit en toont opdrachten om de activering te controleren. Bevestig met een API-sleutel: <code>curl -ks -H 'Authorization: Bearer &lt;api-key&gt;' http://localhost:3000/api/v1/server-info | python3 -m json.tool</code> -- u zou <code>license_tier: enterprise</code> (of het niveau dat de JWT bevat) en <code>role_engine_loaded: true</code> moeten zien. Zonder referenties geeft het eindpunt alleen de productnaam terug. De rolchip in de navigatiebalk van de webinterface wordt groen na een geforceerde vernieuwing.",
           "what_it_does": "Het overlay's <code>install.sh</code> is idempotent -- veilig om te heruitvoeren wanneer je een bijgewerkte overlay verzendt. Het voert vijf stappen uit:"
         },
         "related": {
@@ -18236,7 +18240,10 @@
           "issuer": "<code>oidc_issuer_url</code> -- de HTTPS-root van de IdP, bijv. <code>https://login.example.com</code>.",
           "redirect": "<code>oidc_redirect_uri</code> -- de URL waar de IdP de browser naartoe stuurt nadat de gebruiker zich heeft aangemeld. Meestal <code>https://your-sysmanage.example.com/api/auth/oidc/{provider_id}/callback</code>.",
           "scopes": "<code>oidc_scopes</code> -- door spaties gescheiden, standaard <code>openid profile email</code>. Voeg <code>groups</code> (of het groepsclaimbereik van uw IdP) toe als u roltoewijzing wilt.",
-          "title": "OIDC"
+          "title": "OIDC",
+          "https": "De issuer-URL, en de detectie-URL als u die instelt, moeten beginnen met <code>https://</code>. Het opslaan van een provider met een <code>http://</code>-adres wordt geweigerd met een foutmelding die dat zegt, en een provider die eerder met een <code>http://</code>-issuer is opgeslagen, kan geen aanmelding starten totdat deze is gewijzigd in <code>https://</code>.",
+          "verify": "SysManage controleert elk ID-token voordat het dat vertrouwt. De handtekening moet kloppen met een ondertekeningssleutel die de provider publiceert (de <code>jwks_uri</code> in zijn detectiedocument), met een algoritme dat de provider vermeldt in <code>id_token_signing_alg_values_supported</code>, of <code>RS256</code> als hij er geen vermeldt. Alleen asymmetrische algoritmen worden geaccepteerd: <code>RS256</code>, <code>RS384</code>, <code>RS512</code>, <code>PS256</code>, <code>PS384</code>, <code>PS512</code>, <code>ES256</code>, <code>ES384</code>, <code>ES512</code> en <code>EdDSA</code>. Een token dat met <code>none</code> of met een HMAC-algoritme is ondertekend, wordt geweigerd. De issuer, de doelgroep (en de geautoriseerde partij, <code>azp</code>, als het token meerdere doelgroepen noemt), de vervaltijd en een nonce die voor elke aanmelding wordt gekozen, moeten allemaal overeenkomen. Ook het detectiedocument, het token-eindpunt en de sleutelset moeten via <code>https://</code> worden aangeboden.",
+          "keys": "Ondertekeningssleutels worden een uur in de cache bewaard. Een token dat is ondertekend met een sleutel die niet in de cache staat, laat SysManage de sleutelset opnieuw ophalen, hoogstens één keer per minuut, dus routinematige sleutelrotatie bij de provider vereist geen actie."
         },
         "overview": {
           "intro": "De Pro+-module <code>external_idp_engine</code> voert de eigenlijke authenticatie uit -- een LDAP-bind en -zoekopdracht voor AD/LDAP-providers, of een OIDC-uitwisseling van autorisatiecodes. De OSS-server bevat de configuratietabellen, de gebruikersinterface van Instellingen en de routes die 402 retourneren zonder geladen engine; de engine is stateloos en raakt de database nooit rechtstreeks aan.",
@@ -18270,7 +18277,8 @@
           "intro": "Bij single sign-on laat SysManage de meervoudige verificatie over aan de identiteitsprovider en accepteert het het token dat de IdP retourneert. Schakel <strong>Multi-factoraanmelding vereisen</strong> in op een OIDC- of SAML-provider, en SysManage weigert elke aanmelding waarvan het token niet aangeeft dat de gebruiker zich met meer dan één factor heeft aangemeld. Zo blijft een verkeerd geconfigureerd of omzeild IdP-beleid niet langer onopgemerkt. De optie staat standaard uit; schakel haar in voor elke console die vanaf internet bereikbaar is.",
           "oidc": "<strong>OIDC:</strong> de <code>amr</code>-claim van het ID-token moet <code>mfa</code> bevatten (RFC 8176). Microsoft Entra ID stelt deze alleen in v1.0-tokens in; de v2.0-tokens bevatten helemaal geen <code>amr</code>, dus gebruik de v1.0-eindpunten (zie de Microsoft 365-handleiding hieronder). Voor een IdP die het betrouwbaarheidsniveau in plaats daarvan via <code>acr</code> uitdrukt, vermeldt u de geaccepteerde waarden in <code>oidc_acr_values</code>; deze worden ook bij het aanmelden aangevraagd.",
           "saml": "<strong>SAML:</strong> de <code>AuthnContextClassRef</code> van de assertion moet een van de waarden uit <code>saml_mfa_authn_contexts</code> zijn, één per regel; leeg betekent <code>http://schemas.microsoft.com/claims/multipleauthn</code> van Microsoft Entra ID. Het AuthnRequest vraagt de IdP om die context.",
-          "refused": "Een geweigerde aanmelding komt op de inlogpagina terecht met \"Uw identiteitsprovider heeft de meervoudige aanmelding niet bevestigd\", en het serverlogboek legt de provider vast en wat het token in plaats daarvan vermeldde."
+          "refused": "Een geweigerde aanmelding komt op de inlogpagina terecht met \"Uw identiteitsprovider heeft de meervoudige aanmelding niet bevestigd\", en het serverlogboek legt de provider vast en wat het token in plaats daarvan vermeldde.",
+          "local": "Gebruikers die zich aanmelden via OIDC of SAML wordt niet om de eigen tweede factor van SysManage gevraagd: het multi-factorbeleid van de identiteitsprovider geldt, en met <strong>Multi-factoraanmelding vereisen</strong> dwingt SysManage dat af. LDAP-gebruikers melden zich aan via het aanmeldformulier van SysManage, dus de eigen multi-factorauthenticatie van SysManage geldt voor hen."
         },
         "m365": {
           "title": "Stapsgewijze handleiding: Microsoft 365 / Entra ID",
@@ -18283,6 +18291,11 @@
           "jit": "<strong>Just-in-time-accounts:</strong> stel de tenant-ID van de provider in en voeg het e-maildomein van de gebruikers toe aan de e-maildomeinen van die tenant. De aanmeldingspagina biedt deze provider dan aan elk adres in dat domein aan.",
           "mfa": "<strong>Multi-factoraanmelding:</strong> dwing deze af in Entra (standaardinstellingen voor beveiliging of een beleid voor voorwaardelijke toegang) en schakel <strong>Multi-factoraanmelding vereisen</strong> in, zodat SysManage ook elk token weigert dat dit niet aantoont.",
           "public_url": "<strong>Het adres van de console:</strong> stel <code>webui.public_url</code> in op het adres waarvandaan gebruikers zich aanmelden. Als de host van de omleidings-URI daarvan afwijkt, bereikt de overdracht van de aanmelding de console nooit en zien gebruikers direct na het aanmelden \"De single sign-on-sessie is verlopen\"; het serverlogboek vermeldt beide hosts."
+        },
+        "scim": {
+          "title": "SCIM-provisioning",
+          "intro": "Met SCIM ingeschakeld voor een provider maakt, wijzigt en deactiveert de identiteitsprovider zelf SysManage-gebruikers via <code>/api/scim/v2/{provider_id}/Users</code>, en verifieert zich daarbij met het SCIM-bearertoken van de provider. Zo aangemaakte gebruikers zijn aan de provider gekoppeld, zodat hun eerste single sign-on hen vindt.",
+          "linking": "SCIM koppelt accounts op e-mailadres. Wanneer de identiteitsprovider een gebruiker aanmaakt waarvan de <code>userName</code> (het e-mailadres) overeenkomt met een bestaand lokaal SysManage-account, koppelt SysManage dat account aan de provider in plaats van een tweede aan te maken. Verbind SCIM dus alleen met een identiteitsprovider die u vertrouwt om e-mailadressen te bevestigen. SysManage koppelt nooit een beheerdersaccount, een account dat al aan een andere provider is gekoppeld, of een account dat een lokale beheerder heeft uitgeschakeld: SCIM krijgt daarvoor HTTP 409. Just-in-time-aanmelding volgt dezelfde regels."
         }
       },
       "imagemode": {
@@ -19219,7 +19232,11 @@
         "post_quantum": "De overstap naar post-kwantumcryptografie plannen",
         "pq_channel": "Het post-kwantumkanaal voor agents",
         "fips": "FIPS-modus en post-kwantumcryptografie",
-        "how_we_build": "Hoe SysManage wordt gebouwd"
+        "how_we_build": "Hoe SysManage wordt gebouwd",
+        "architecture": "Beveiligingsarchitectuur: van een klik tot een wijziging op een host",
+        "blast_radius": "Dreigingsmodel en impactradius",
+        "faq": "Beveiligings-FAQ voor evaluatoren",
+        "hardening": "Hardeningsgids"
       },
       "integrate": {
         "title": "Integreren en uitbreiden",
@@ -19308,7 +19325,16 @@
       "r316_upgrades": "<strong>Release-upgrades op elk platform:</strong> elke agent meldt de upgrademethode voor zijn besturingssysteem, en de pagina Besturingssysteem-upgrades toont elke host onder <strong>Release-upgrade per host</strong>, met een knop <strong>Upgraden</strong> die zegt waarom hij is uitgeschakeld. Nieuw: Debian, de RHEL-familie via leapp en ELevate, Amazon Linux 2023, SUSE Linux Enterprise, Alpine en NetBSD, en FreeBSD-upgrades die na de herstart vanzelf worden afgerond. Arch Linux, Amazon Linux 2, Macs met Apple silicon en Windows Server worden geweigerd met de reden. Zie <a href=\"administration/os-upgrades.html\">Besturingssysteem-upgrades</a>.",
       "r316_privilege": "<strong>Eerlijke rechten:</strong> een agent die zonder rechten draait, krijgt alleen roottoegang via <code>sudo</code> (<code>doas</code> op OpenBSD), alleen voor de hulpprogramma's op de allowlist van zijn pakket, en meldt of hij als root draait, via sudo of zonder roottoegang. De console schakelt elke actie uit die een host niet kan uitvoeren, met de reden -- geen roottoegang, alleen een uitrolplan, of een gesandboxte strikte snap- of Flatpak-build -- in plaats van werk te sturen dat mislukt. Zie <a href=\"agent/capabilities.html#privilege\">Agent Capaciteiten</a>.",
       "r316_feeds": "<strong>Dekking van kwetsbaarheden en advisories:</strong> nieuwe CVE-bronnen voor Alpine, SUSE en openSUSE, Fedora, Amazon Linux en Arch Linux, en nieuwe advisorybronnen voor Arch Linux (ASA), Oracle Linux (ELSA) en Amazon Linux 2 (ALAS2), allemaal standaard aan; OpenBSD-errata staan nu ook standaard aan. Debian- en Oracle Linux-hosts worden weer beoordeeld, gegevens van Red Hat worden per hoofdrelease vergeleken, zodat hosts uit de RHEL-familie niet langer ten onrechte als schoon worden gelezen, en een host die geen enkele bron dekt, toont <em>niet beoordeeld</em>, nooit schoon. Zie <a href=\"professional-plus/vulnerability-scanning.html\">Kwetsbaarheidsscanning</a> en <a href=\"professional-plus/advisory-management.html\">Adviesbeheer</a>.",
-      "r316_fixes": "Kleinere fixes: het herstarten van een Windows-service stopt die en start hem opnieuw, waar hij voorheen alleen werd gestopt; WSL-distributies worden weergegeven; OpenBSD en NetBSD melden hun echte schijven en partities, en FreeBSD zijn NVMe-schijven; de logtijden van de agent staan in UTC; versleutelde back-ups kunnen op macOS en Windows worden doorzocht en teruggezet; een firewall waarvan de status niet kan worden gelezen, wordt als onbekend getoond in plaats van als geen; poorten van firewallrollen worden toegepast met pf op FreeBSD en OpenBSD en met npf op NetBSD, waar ze voorheen succes meldden zonder iets te wijzigen; pakketten kunnen worden verwijderd met elke pakketbeheerder die de agent ondersteunt; Alpine-hosts installeren pakketten met apk, en NetBSD-hosts met pkgin of pkg_add; repositories van derden kunnen worden beheerd op Amazon Linux 2023, SUSE Linux Enterprise, Alpine, Arch Linux, FreeBSD, NetBSD, macOS en Windows; en Amazon Linux 2 en andere hosts die alleen yum hebben, melden hun geïnstalleerde pakketten."
+      "r316_fixes": "Kleinere fixes: het herstarten van een Windows-service stopt die en start hem opnieuw, waar hij voorheen alleen werd gestopt; WSL-distributies worden weergegeven; OpenBSD en NetBSD melden hun echte schijven en partities, en FreeBSD zijn NVMe-schijven; de logtijden van de agent staan in UTC; versleutelde back-ups kunnen op macOS en Windows worden doorzocht en teruggezet; een firewall waarvan de status niet kan worden gelezen, wordt als onbekend getoond in plaats van als geen; poorten van firewallrollen worden toegepast met pf op FreeBSD en OpenBSD en met npf op NetBSD, waar ze voorheen succes meldden zonder iets te wijzigen; pakketten kunnen worden verwijderd met elke pakketbeheerder die de agent ondersteunt; Alpine-hosts installeren pakketten met apk, en NetBSD-hosts met pkgin of pkg_add; repositories van derden kunnen worden beheerd op Amazon Linux 2023, SUSE Linux Enterprise, Alpine, Arch Linux, FreeBSD, NetBSD, macOS en Windows; en Amazon Linux 2 en andere hosts die alleen yum hebben, melden hun geïnstalleerde pakketten.",
+      "r31614_intro": "<strong>Upgraden naar 3.16.1.14 of later:</strong> deze versie weigert enkele verbindingen en aanmeldingen die eerdere versies toestonden. Controleer elk punt hieronder voordat u upgradet; <a href=\"security/verified-connections.html\">Geverifieerde verbindingen</a> legt de instellingen uit.",
+      "r31614_oidc": "<strong>Single sign-on:</strong> een OpenID Connect-provider waarvan de issuer-URL of discovery-URL met <code>http://</code> begint, meldt niemand meer aan. Wijzig beide in <code>https://</code> in de instellingen van de provider; de server slaat daar geen <code>http://</code>-URL meer op. Zie <a href=\"professional-plus/external-idp.html\">Externe identiteitsproviders</a>.",
+      "r31614_api_keys": "<strong>API-sleutels:</strong> een API-sleutel is nu hoogstens een jaar geldig. Elke geldige sleutel zonder vervaldatum heeft er een gekregen, een jaar na de dag van de upgrade, en toont <strong>Ingesteld door upgrade</strong> op de pagina <strong>API-sleutels</strong>. Maak voor die datum nieuwe sleutels aan voor de scripts die ze gebruiken.",
+      "r31614_federation": "<strong>Federatie:</strong> sites en hun coördinator weigeren verzoeken die alleen op de oude manier zijn ondertekend, over de body alleen, en een peer die niet is geüpgraded krijgt HTTP 401. Upgrade elke site en de coördinator. Zolang een peer niet is geüpgraded, zet u <code>federation.accept_legacy_signatures: true</code> in <code>/etc/sysmanage.yaml</code> op de server die zijn verzoeken ontvangt (elk zo'n verzoek wordt gelogd), en verwijdert u de instelling zodra de peer is geüpgraded.",
+      "r31614_postgresql": "<strong>PostgreSQL op een andere machine:</strong> de server maakt alleen via geverifieerde TLS verbinding met een database op een andere machine, en tenantdatabases volgen dezelfde regel. <code>registry.sslmode</code> is standaard <code>verify-full</code> (het certificaat moet naar een vertrouwde CA leiden en de host noemen) en <code>registry.sslrootcert</code> standaard <code>system</code>, de vertrouwde CA's van het besturingssysteem. Geef de databaseserver voor de upgrade een certificaat, zet het certificaatbestand van een private CA in <code>registry.sslrootcert</code> en gebruik <code>verify-ca</code> alleen waar de server wordt bereikt via een adres dat zijn certificaat niet noemt. Met een zwakkere modus stopt de server bij het starten en noemt hij deze instellingen. Een database op dezelfde machine (localhost, een loopbackadres of een Unix-socket) blijft ongewijzigd.",
+      "r31614_agents": "<strong>Agents met uitgeschakelde certificaatcontrole:</strong> een agent met <code>server.verify_ssl: false</code> in zijn configuratie weigert verbinding te maken, tenzij de sleutel van de server is vastgepind, door de pin die hij bij zijn inschrijving heeft opgeslagen of door <code>server.server_spki_sha256</code> in zijn configuratie. Met <code>server.tls_inspection: true</code> weigert hij zelfs dan. Zijn log vermeldt waarom. Vertrouw voor de upgrade van zo'n agent de certificeringsinstantie van de server met <code>server.ca_bundle</code> en zet <code>server.verify_ssl</code> weer op <code>true</code>, of voeg <code>server.server_spki_sha256</code> toe.",
+      "r31614_doas": "<strong>OpenBSD-agents die als <code>_sysmanage</code> draaien:</strong> doas leest alleen <code>/etc/doas.conf</code>, en geen enkel pakket wijzigt dat bestand. Als u de doas-regels van SysManage daaraan hebt toegevoegd, vervang ze dan door de huidige uit <code>installer/openbsd/files/sysmanage_agent.doas</code> in de broncode van de agent. De oude regels die <code>pkg_add</code>, <code>rcctl</code>, <code>syspatch</code> en andere programma's met willekeurige argumenten toestonden, zijn verdwenen; de agent bereikt die programma's nu via zijn roothelper, die de oude regels niet toestaan. Controleer het bestand met <code>doas -C /etc/doas.conf</code>. Hosts waarop de agent als root draait, zoals het releasepakket hem installeert, hoeven niets te wijzigen.",
+      "r31614_roles": "<strong>Twee nieuwe rollen:</strong> <strong>Waarschuwingen beheren</strong> is nodig om meldingskanalen voor waarschuwingen aan te maken, te bewerken, te verwijderen en te testen, en <strong>Provisioning beheren</strong> om provisioning te bekijken of te wijzigen: installatiebronnen, catalogus, sjablonen, rekenresources, toewijzingen, ontdekte hosts en bare-metalinstallaties. De upgrade gaf beide rollen aan beheerders en aan elke gebruiker die al alle andere rollen had. Iedereen die dit werk verder doet, moet ze krijgen van een gebruiker met <strong>Beveiligingsrollen van gebruiker bewerken</strong>. Tot dan ziet een gebruiker zonder <strong>Provisioning beheren</strong> geen provisioninggegevens, alleen een melding dat de rol nodig is.",
+      "r31614_script_approvals": "<strong>Goedkeuringen van scriptuitvoeringen (Enterprise):</strong> goedkeuringen van scriptuitvoeringen worden nu in de database bewaard, zodat elk werkproces van de server ze ziet en ze een herstart overleven. Een uitvoering die bij de upgrade nog op goedkeuring wacht, wordt niet overgenomen: vraag haar na de upgrade opnieuw aan. Een goedkeuring waarover binnen 24 uur niemand beslist, vervalt. Een uitvoering met een geheime parameter houdt dat geheim buiten de database; keur haar daarom goed voordat de server herstart, of vraag haar opnieuw aan. Een uitvoering die een tweede persoon heeft goedgekeurd, wordt niet nogmaals tegengehouden door goedkeuring van vier ogen."
     },
     "version_tag": "Beschrijft SysManage",
     "version_tag_notes": "Notities over de release",
@@ -19515,6 +19541,7 @@
       "agents_flatpak": "<strong>Flatpak:</strong> de sandbox kan zichzelf niet bijwerken, dus de service van de agent voert vóór elke start <code>flatpak update</code> uit, en <strong>Agent bijwerken</strong> laat de agent stoppen zodat systemd hem opnieuw start. Een agent die vóór agent 3.15.0.29 met Flatpak is geïnstalleerd, krijgt dit door <code>sysmanage-service-install.sh</code> opnieuw uit te voeren.",
       "agents_checkout": "Een agent die vanuit een broncheckout draait, weigert, omdat een pakket de draaiende code niet zou vervangen. Werk in plaats daarvan de checkout bij.",
       "agents_mirror": "<strong>Afgeschermde locaties:</strong> laat een host naar uw eigen kopie van de agentrepository wijzen, met dezelfde indeling <code>&lt;channel&gt;/latest.txt</code> en <code>&lt;channel&gt;/packages/&lt;version&gt;/</code> als <code>https://repo.sysmanage.org/agent</code>, door <code>repository_url</code> onder <code>agent_upgrade</code> in te stellen in het agentconfiguratiebestand van die host. Alleen dat bestand kan een spiegel aanwijzen. De server kan dat nooit, dus een gecompromitteerde server kan een agent geen pakket laten installeren van een plek naar keuze.",
+      "agents_mirror_identical": "<strong>Een mirror moet dezelfde bestanden bevatten, byte voor byte.</strong> Een agent die niet als root draait, installeert het nieuwe pakket alleen als de SHA-256 ervan overeenkomt met die welke de SysManage-server ondertekent. De server leest die zelf van <code>https://repo.sysmanage.org/agent</code> of, op een air-gapped server, uit de agentpakketten die hij heeft geïmporteerd en gecontroleerd. Een opnieuw gebouwd of opnieuw ondertekend pakket in een mirror wordt geweigerd.",
       "agents_pq": "<strong>Agents die het post-kwantumkanaal eisen, hebben eerst een geüpgradede server nodig.</strong> Zo'n agent heeft de post-kwantumsleutel van de server vastgepind, en pollt en haalt back-upsleutels en cloudinloggegevens alleen op binnen het post-kwantumzegel. Een server die te oud is om te verzegelen, laat hem zonder polling en zonder die geheimen totdat de server is geüpgraded, en de agent logt <code>Not polling: the post-quantum channel is required and this server cannot seal polls (upgrade the server)</code>. Zie <a href=\"../security/pq-channel.html#seal\">Het post-kwantumkanaal voor agents</a>.",
       "agents_older_server": "<strong>Werk de server bij vóór zijn agents.</strong> Een agent die nieuwer is dan zijn server werkt, maar minder veilig: hij verstuurt de registratie en zijn verbindingstoken alleen via TLS, logt een waarschuwing die eindigt met <code>Upgrade the SysManage server</code> en maakt zoals voorheen verbinding via het post-quantumkanaal. Agent 3.16.0.9 kan zich helemaal niet registreren bij een server ouder dan 3.16.0.6. Zie <a href=\"../security/pq-channel.html#seal\">Het post-kwantumkanaal voor agents</a>."
     },
@@ -19961,7 +19988,7 @@
       "th_effect": "Wat de server accepteert",
       "mode_off": "Uit",
       "mode_off_help": "Clientcertificaten worden genegeerd. Agents maken verbinding met alleen hun hosttoken.",
-      "mode_optional": "Optioneel (de standaard)",
+      "mode_optional": "Optioneel",
       "mode_optional_help": "Een certificaat dat een agent aanbiedt, moet geldig zijn voor zijn host; een agent zonder certificaat maakt nog steeds verbinding op basis van zijn hosttoken. Oudere agents blijven werken.",
       "mode_enforced": "Afgedwongen",
       "mode_enforced_help": "Elke goedgekeurde host moet een geldig certificaat aanbieden. Een host zonder actueel certificaat mag er nog wel een aanvragen, en verder niets.",
@@ -19979,7 +20006,8 @@
       "cert_issue_symptom": "<strong>Symptomen:</strong> de lijst Hosts toont <em>Niet aangeboden</em> voor een host die een certificaat heeft",
       "cert_issue_fix": "<strong>Oplossingen:</strong> als de host werd goedgekeurd terwijl deze verbonden was, werd zijn certificaat uitgegeven op een verbinding die er geen gebruikte: de agent heropent om het te presenteren zodra het is opgeslagen, en een oudere agent presenteert het na zijn volgende herstart. Anders vraagt nginx er niet om. Controleer of <code>/etc/sysmanage/nginx/agent-mtls.conf</code> bestaat en dat beide agentlocaties <code>X-SSL-Client-Cert</code> instellen, voer dan <code>nginx -t</code> uit en herlaad nginx.",
       "pending_symptom": "<strong>Symptomen:</strong> de lijst Hosts toont het certificaat van de host als <em>Geen</em>",
-      "pending_fix": "<strong>Oplossingen:</strong> keur de host goed op de pagina Hosts; de agent vraagt zijn certificaat aan zodra hij verneemt dat hij is goedgekeurd"
+      "pending_fix": "<strong>Oplossingen:</strong> keur de host goed op de pagina Hosts; de agent vraagt zijn certificaat aan zodra hij verneemt dat hij is goedgekeurd",
+      "rollout_default": "Een nieuwe installatie begint met Afgedwongen. Een server die is bijgewerkt vanaf een eerdere versie behoudt de modus die hij had, en de kaart raadt Afgedwongen aan totdat die is ingesteld: volg de stappen hieronder om daar te komen zonder een host af te sluiten. Totdat nginx het eerste agentcertificaat heeft doorgegeven, accepteert een nieuwe installatie nog een host die er geen aanbiedt, zodat de agents van een server waarvan nginx nog niet om certificaten vraagt, niet worden buitengesloten."
     },
     "agentcfg2": {
       "tls_inspection_desc": "Stel dit alleen in op <code>true</code> waar een TLS-inspecterende proxy elke verbinding opnieuw ondertekent: de agent stopt dan met het pinnen van de server, en logt dat hij dat heeft gedaan. Stel het nergens anders in, zodat een agent een server weigert waarvan de sleutel niet overeenkomt met zijn pins. Zie <a href=\"../security/mtls.html\">Agentcertificaten en TLS</a>."
@@ -20169,6 +20197,54 @@
       "h": "Configuratiebeheer",
       "p1": "Een configuratieprofiel van SysManage (een Ansible playbook, een DSC-document of een run van Puppet, Salt of Chef) is code die op de host wordt uitgevoerd, als root of SYSTEM waar de agent het heeft. Het valt niet onder <code>script_execution.enabled</code>. Configuratiebeheer is standaard ingeschakeld, dus bestaande installaties blijven werken.",
       "p2": "Om het uit te schakelen op een host, zet <code>enabled: false</code> onder <code>config_management</code> in de eigen configuratiebestanden van de host (<code>sysmanage-agent.yaml</code>) en start de agent opnieuw op. De agent weigert dan elke configuratieprofiel en voert geen taken uit, en SysManage toont dat configuratiebeheer is uitgeschakeld in het configuratiebestand van de agent van de host. Alleen het bestand van de host kan dit instellen: geen instelling of opdracht van de server kan."
+    },
+    "agent_command_policy": {
+      "h": "Opdrachtbeleid",
+      "p1": "Een host kan beperken welke soorten opdrachten hij van SysManage accepteert. Stel <code>allow</code> in onder <code>command_policy</code> in het eigen <code>sysmanage-agent.yaml</code> van de host en start de agent opnieuw. De standaardwaarde, <code>all</code>, accepteert alles wat uw editie biedt, zodat bestaande installaties blijven werken.",
+      "p2": "Een opdracht van een klasse die de host niet accepteert, wordt nooit uitgevoerd. De agent beantwoordt hem als geweigerd door het opdrachtbeleid van de host, niet als een fout: de pagina van de host in SysManage toont de geweigerde opdrachten, en SysManage toont die acties als uitgeschakeld in het configuratiebestand van de agent van de host. Alleen het eigen bestand van de host kan dit instellen: geen instelling of opdracht van de server kan dat, en het eigen account van de agent kan het bestand niet schrijven.",
+      "inventory": "<code>inventory</code>: de alleen-lezen-gegevensverzameling die SysManage nodig heeft om te werken. Altijd geaccepteerd, vermeld of niet.",
+      "updates": "<code>updates</code>: pakketten, updates, release-upgrades, pakketbronnen en ondertekeningssleutels, agentupdates en Ubuntu Pro.",
+      "system": "<code>system</code>: services, processen, herstarten en afsluiten, gebruikers en groepen, de hostnaam, bestanden, certificaten, implementatieplannen, FIPS, wisselgeheugen, de klok en virtuele machines.",
+      "security": "<code>security</code>: malwarescans, quarantaine en herstel, en netwerkdetectie.",
+      "scripts": "<code>scripts</code>: scripts, shellopdrachten, opdrachtreeksen, configuratieprofielen en aangepaste metrieken. De meeste hebben ook <code>script_execution.enabled</code> nodig.",
+      "backups": "<code>backups</code>: back-ups, herstelbewerkingen, cloudback-ups en de externe kopie.",
+      "p3": "Een waarde die de agent niet kan lezen, laat de host alleen inventarisopdrachten accepteren, en een klassenaam die hij niet kent, wordt genegeerd. De agent logt beide.",
+      "p4": "De eigen bestanden van de agent zijn op dezelfde manier beschermd. Waar de agent draait als de gebruiker <code>sysmanage-agent</code>, is zijn configuratiebestand eigendom van root en alleen leesbaar voor de groep van die gebruiker (<code>0640</code>), zijn zijn database en logboeken van de agent en van geen andere gebruiker (<code>0750</code>), en is zijn sleutelmap, <code>/etc/sysmanage-agent</code>, alleen van de agent (<code>0700</code>). Waar de agent als root draait (Alpine, OpenBSD, macOS), is het configuratiebestand alleen van root (<code>0600</code>). Op Windows is <code>C:\\ProgramData\\SysManage</code> beperkt tot SYSTEM en beheerders. De pakketten stellen dit in bij elke installatie en upgrade."
+    },
+    "vconn": {
+      "title": "Geverifieerde verbindingen",
+      "meta_description": "De standaardwaarden die elke SysManage-verbinding geverifieerd houden, de instellingen die ze wijzigen en wat elk ervan weigert: wederzijdse TLS op een nieuwe server, agents met verify_ssl uit, Proxmox-clusters, PostgreSQL, OpenTelemetry, registratie en federatie.",
+      "crumb_docs": "Documentatie",
+      "crumb_security": "Beveiliging",
+      "subtitle": "Elke verbinding die SysManage maakt of accepteert, wordt geverifieerd. Deze pagina noemt de standaardwaarden, de instellingen die ze wijzigen en wat elk ervan weigert.",
+      "mtls_title": "Wederzijdse TLS op een nieuwe server",
+      "mtls_p1": "Op een nieuwe server vraagt de server, zodra zijn certificeringsinstantie bestaat, aan zijn root-herstarthulp om het fragment voor wederzijdse TLS van agents aan nginx toe te voegen. De hulp schrijft het fragment alleen als het er nog niet is, test de nginx-configuratie met <code>nginx -t</code> en herlaadt nginx alleen als de test slaagt. Als de test mislukt, zet hij de vorige configuratie terug en logt hij waarom, zodat een fout nginx nooit stopt.",
+      "mtls_p2": "De hulp draait als root vanuit systemd, launchd of cron, afhankelijk van het systeem. Installaties op Windows en als snap gebruiken hem niet: voeg daar het fragment met de hand toe zoals beschreven in <a href=\"mtls.html\">Agentcertificaten en TLS</a>.",
+      "verify_title": "Agents met verify_ssl uitgeschakeld",
+      "verify_p1": "Een agent waarvan <code>server.verify_ssl</code> op <code>false</code> staat, weigert verbinding te maken zolang de sleutel van de server niet is vastgepind, omdat niets anders zou bewijzen dat hij met uw SysManage-server praat. Zijn log zegt dan waarom en wat u moet instellen.",
+      "verify_p2": "Los het op een van deze twee manieren op:",
+      "verify_li1": "Vertrouw de certificeringsinstantie van de server met <code>server.ca_bundle</code> en zet <code>server.verify_ssl</code> terug op <code>true</code>. Dit is de betere keuze.",
+      "verify_li2": "Pin de sleutel van de server vast met <code>server.server_spki_sha256</code>: de SHA-256 van de openbare TLS-sleutel van de server als 64 hexadecimale cijfers, of een lijst daarvan terwijl de sleutel wordt vervangen. Stel <code>server.tls_inspection</code> er niet samen mee in.",
+      "verify_p3": "Zo berekent u de waarde uit het certificaat dat de server aan agents toont:",
+      "proxmox_title": "Proxmox-clusters met eigen certificaten",
+      "proxmox_p1": "Een Proxmox-rekenresource wordt altijd bereikt met certificaatverificatie. Als het cluster de certificaten gebruikt die Proxmox zelf heeft gemaakt, plak dan de inhoud van <code>/etc/pve/pve-root-ca.pem</code> in <strong>CA-certificaat van het cluster (PEM)</strong> wanneer u de resource toevoegt, of stuur het als <code>tls_ca_pem</code> via de API. Laat het leeg als een openbare CA het certificaat van het cluster heeft ondertekend. Alles wat geen PEM-certificaat is, wordt geweigerd.",
+      "pg_title": "PostgreSQL op een andere machine",
+      "pg_p1": "Een database op een andere machine wordt alleen via geverifieerde TLS bereikt. Een lokale database (<code>localhost</code>, een loopbackadres of een Unix-socket) blijft ongewijzigd.",
+      "pg_li1": "<code>sslmode</code>: <code>verify-full</code> (de standaard: het certificaat moet naar een vertrouwde CA leiden en de host noemen) of <code>verify-ca</code> (alleen de keten, voor een server die wordt bereikt via een adres dat zijn certificaat niet noemt). Een zwakkere modus voor een andere machine stopt de server bij het starten met een melding die zegt wat u moet instellen.",
+      "pg_li2": "<code>sslrootcert</code>: het bestand met het CA-certificaat dat het certificaat van de databaseserver heeft ondertekend. De standaard, <code>system</code>, betekent de vertrouwde CA's van het systeem.",
+      "pg_p2": "Beide horen in de sectie <code>registry</code> van <code>sysmanage.yaml</code>. Tenantdatabases op andere machines, en de OpenBAO-verbindingen ernaartoe, volgen dezelfde instellingen.",
+      "pg_p3": "Kopieer het CA-certificaat naar de server, op een plek waar de gebruiker sysmanage het kan lezen. Controleer voordat u een server bijwerkt waarvan de database op een andere machine staat, dat de database TLS aanbiedt met een certificaat dat naar die CA leidt; anders start de bijgewerkte server niet.",
+      "otlp_title": "OpenTelemetry-export via TLS",
+      "otlp_p1": "Collectors die SysManage uitrolt, verzenden metrische gegevens naar de OTLP-ontvanger op poort 4317. Standaard blijft dit zoals voorheen onversleuteld, zodat ontvangers die geen TLS accepteren metrische gegevens blijven ontvangen. Schakel <strong>Metrische gegevens via TLS verzenden</strong> in op de kaart van de Grafana-integratie zodat de collectors TLS gebruiken en het certificaat van de ontvanger controleren met de vertrouwde CA's van de host, of met <strong>CA-certificaat van de ontvanger (PEM, optioneel)</strong> als een privé-CA het heeft ondertekend. Rol OpenTelemetry op elke host opnieuw uit om de wijziging toe te passen.",
+      "enroll_title": "Registratietokens, wachtende hosts en opnieuw registreren",
+      "enroll_li1": "<strong>Levensduur van een token:</strong> een registratietoken dat een beheerder maakt, verloopt na 30 dagen, tenzij een andere levensduur wordt gekozen. Een token dat nooit verloopt, is nog steeds mogelijk, maar alleen als <strong>Nooit</strong> uitdrukkelijk wordt gekozen (<code>never_expires</code> in de API).",
+      "enroll_li2": "<strong>Wachtende hosts:</strong> in elke database kunnen hoogstens 500 hosts tegelijk op goedkeuring wachten. Daarboven wordt een registratie zonder registratietoken of API-sleutel geweigerd met HTTP 429, en de weigering wordt gelogd, totdat hosts worden goedgekeurd of verwijderd. Wijzig de grens met <code>security.max_pending_registrations</code> in <code>sysmanage.yaml</code>; 0 schakelt hem uit.",
+      "enroll_li3": "<strong>Agent opnieuw registreren:</strong> voor een opnieuw geïnstalleerde agent die zijn aanmeldgegevens kwijt is, geeft <strong>Agent opnieuw registreren</strong> op de pagina van de host een eenmalige code uit, die eenmaal wordt getoond en 24 uur geldig is. Zet hem in de agentconfiguratie als <code>security.reenroll_code</code> en start de agent opnieuw. Alleen de agent die de code aanbiedt, neemt de host over: hij krijgt een nieuw hosttoken, en het oude clientcertificaat en de oude post-kwantumidentiteitssleutel worden vergeten. Tot dan blijven de huidige aanmeldgegevens werken, en een registratie zonder de code krijgt niets van de host.",
+      "fed_title": "Federatiehandtekeningen",
+      "fed_p1": "Sites en hun coördinator weigeren verzoeken die alleen op de oude manier zijn ondertekend, over alleen de body. Een peer die niet is bijgewerkt, krijgt HTTP 401 met de reden. Werk hem bij, of stel <code>federation.accept_legacy_signatures: true</code> in op de ontvangende server totdat hij is bijgewerkt.",
+      "nav_title": "Navigatie",
+      "nav_prev": "← Agentcertificaten en TLS",
+      "nav_next": "Netwerkbeveiliging →"
     }
   },
   "ent": {
@@ -24752,10 +24828,16 @@
         "nofix": {
           "title": "Bevindingen waarvoor nog geen oplossing is",
           "column": "De kolom <strong>Nog geen oplossing</strong>, op de pagina Kwetsbaarheden, in de kwetsbaarheidsdetails van een host en op de hostkaart, telt de bevindingen van de host waarvoor de leverancier nog geen gecorrigeerde versie heeft uitgebracht, één per kwetsbaarheid. Hij is rood als een ervan kritiek is en oranje als de ernstigste hoog is, en zijn tooltip splitst het aantal uit naar ernst.",
-          "hostchips": "In de kwetsbaarheidsdetails van een host telt het aantal per ernst alleen de kwetsbaarheden waarvoor een oplossing bestaat, de kwetsbaarheden waar u iets aan kunt doen. Die zonder oplossing worden ernaast geteld onder <strong>Nog geen oplossing</strong>; als u de aanwijzer erboven houdt, ziet u ze per ernst uitgesplitst. Klik op een ernst om alleen de bevindingen daarvan te tonen waarvoor een oplossing bestaat; klik er nogmaals op om alle bevindingen te tonen.",
+          "hostchips": "In het kwetsbaarheidsdetail van een host wordt elke kwetsbaarheid één keer geteld, met haar hoogste ernst, in precies één van drie toestanden: <strong>Update beschikbaar</strong>, er is een gecorrigeerde versie uitgebracht en een update installeert die; <strong>Verholpen na herstart</strong>, de oplossing is al geïnstalleerd en werkt zodra de host opnieuw opstart; <strong>Nog geen oplossing</strong>, de leverancier heeft geen gecorrigeerde versie uitgebracht. Het aantal per ernst, onder <strong>Update beschikbaar</strong>, omvat alleen de kwetsbaarheden die een update verhelpt, de kwetsbaarheden waar u met een update iets aan kunt doen; als u de muis boven de andere twee toestanden houdt, worden ze per ernst uitgesplitst. Klik op een ernst om alle bevindingen te tonen van de kwetsbaarheden die het aantal omvat, één rij voor elk pakket dat een kwetsbaarheid treft, zodat de lijst overeenkomt met het aantal. Een rij kan een lagere ernst tonen dan die waarop u klikte wanneer dezelfde kwetsbaarheid in een ander pakket ernstiger is. Klik nogmaals op de ernst om alle bevindingen te tonen.",
+          "macos": "Een macOS-bevinding die alleen in een nieuwere hoofdversie van macOS is opgelost, heeft een oplossing, een upgrade van macOS, en wordt daarom geteld onder <strong>Update beschikbaar</strong>, dat vermeldt hoeveel van de kwetsbaarheden een macOS-upgrade vereisen, bijvoorbeeld <strong>Update beschikbaar: 12 (3 vereisen een macOS-upgrade)</strong>. Elke zulke bevinding krijgt het label <strong>macOS-upgrade vereist</strong>, en de pagina Kwetsbaarheden en de hostkaart tonen onder dezelfde naam hoeveel een host er heeft. <strong>Alleen bevindingen tonen die een macOS-upgrade vereisen</strong> toont ze.",
           "grade": "Het risiconiveau telt nog steeds elke bevinding mee, ook die zonder oplossing, want een kritieke kwetsbaarheid zonder oplossing weegt zwaarder dan een lage zonder oplossing. Bevindingen gaan altijd alleen over software die echt op de host is geïnstalleerd, in de geïnstalleerde versie. Een nog niet toegepast beveiligingserratum op OpenBSD heeft altijd een oplossing, <code>syspatch</code>, en telt dus nooit als nog geen oplossing.",
           "dedupe": "Als één kwetsbaarheid meerdere pakketten treft die uit dezelfde bron zijn gebouwd, zoals één kernel-CVE in negen kernelpakketten, telt die één keer mee in de totalen per ernst.",
           "alerting": "Of deze bevindingen waarschuwingen geven, bepaalt u zelf. <strong>Waarschuwen bij kwetsbaarheden waarvoor nog geen oplossing is</strong>, onder Instellingen, Waarschuwingen, staat standaard aan, want een kwetsbaarheid zonder oplossing is nog steeds een risico: tot de leverancier een oplossing uitbrengt, beschrijft zijn pagina over de CVE vaak een maatregel, en een waarschuwing is hoe u daarvan hoort. Uitschakelen legt alleen de waarschuwingen het zwijgen op: de waarschuwing <a href=\"alerting.html\">CVE-ernst</a> telt alleen kwetsbaarheden waarvoor een oplossing bestaat, de waarschuwing <a href=\"alerting.html#unfixed-cve\">Kwetsbaarheid zonder oplossing van de leverancier</a> geeft niets, en de bevindingen, de kolom <strong>Nog geen oplossing</strong> en het risiconiveau veranderen niet. Elke waarschuwingsregel voor deze twee voorwaarden kan de instelling volgen, altijd waarschuwen of nooit. Een macOS-bevinding die alleen in een nieuwere hoofdversie is opgelost, heeft een oplossing, macOS upgraden, en telt dus nog steeds mee. Elke wijziging van de instelling of van de keuze van een regel wordt vastgelegd in het auditlogboek."
+        },
+        "reboot": {
+          "title": "Bevindingen die na een herstart verholpen zijn",
+          "what": "Wanneer er al een nieuwere kernel is geïnstalleerd en de host nog een oudere draait, worden de bevindingen van de draaiende kernel die de geïnstalleerde kernel verhelpt gemarkeerd als <strong>Verholpen na herstart</strong>, samen met de kernel die ze verhelpt, bijvoorbeeld <strong>Verholpen na herstart (7.0.0-48 geïnstalleerd)</strong>. Er valt niets meer bij te werken: de oplossing is de host opnieuw op te starten met de geïnstalleerde kernel. De hostkaart en het kwetsbaarheidsdetail van de host tonen het aantal naast een knop <strong>Herstarten</strong>, de eigen herstart van de host, met de bevestiging, de rol en de veiligheidscontroles daarvan. Op de pagina Kwetsbaarheden hebben ze een eigen kolom.",
+          "counted": "Deze bevindingen tellen nog steeds mee in de totalen per ernst, het risiconiveau en het cijfer, omdat de kwetsbare kernel de kernel is die draait. Ze worden niet geteld onder <strong>Update beschikbaar</strong>, en klikken op een ernst toont ze niet; <strong>Alleen bevindingen tonen die na een herstart verholpen zijn</strong> toont ze. De eerste scan na de herstart vindt ze niet meer."
         }
       },
       "coverage": {
@@ -25537,7 +25619,8 @@
         "description": "De React frontend gebruikt de {{c1}} functie om gebruikersrechten te controleren. UI-elementen worden voorwaardelijk weergegeven op basis van deze controles:",
         "title": "Frontend-toestemmingscontroles"
       },
-      "title": "Implementatiedetails"
+      "title": "Implementatiedetails",
+      "upgrade_grants": "De upgrade die de rollen <strong>Waarschuwingen beheren</strong> en <strong>Provisioning beheren</strong> toevoegt, kent beide toe aan beheerders en aan elke gebruiker die al alle andere rollen heeft, zodat niemand toegang verliest die hij had. Ken ze aan anderen toe in de sectie <strong>Beveiligingsrollen</strong> op de pagina van die gebruiker onder <strong>Gebruikers</strong>."
     },
     "overview": {
       "description": "SysManage heeft meer dan 100 individuele beveiligingsrollen, gegroepeerd naar functiebereiken, en elke gebruiker kan een combinatie van hen bezitten. Toegangsbeheer op basis van rollen maakt deel uit van elke editie, inclusief Community; rollen voor functies waarvoor een licentie nodig is (bijvoorbeeld geheimenbeheer) hebben alleen effect waar die functie is gelicentieerd.",
@@ -25645,7 +25728,11 @@
       "manage_report_templates": "Beheer Rapportsjablonen",
       "manage_report_templates_desc": "Rapporten sjablonen aanmaken, bewerken en verwijderen en het rapportmerk wijzigen (naam, kleuren en logo)",
       "manage_dynamic_secrets": "Beheer Dynamische Geheimen",
-      "manage_dynamic_secrets_desc": "Probleem oplossen, intrekken en afstemmen van kortlopende dynamische geheime lease-overeenkomsten"
+      "manage_dynamic_secrets_desc": "Probleem oplossen, intrekken en afstemmen van kortlopende dynamische geheime lease-overeenkomsten",
+      "manage_provisioning": "Provisioning beheren",
+      "manage_alerting": "Waarschuwingen beheren",
+      "manage_provisioning_desc": "Provisioning bekijken en wijzigen: installatiebronnen, installatietoewijzingen, ontdekte hosts, opstartmedia, gereedheidscontroles van de provisioninghost, provisioningsjablonen en rekenresources, en een nieuwe host inrichten. De provisioningpagina's zijn verborgen voor gebruikers zonder deze rol",
+      "manage_alerting_desc": "Meldingskanalen voor waarschuwingen (e-mail, webhook, Slack, Teams) maken, bewerken en verwijderen, en via een kanaal een test versturen. Een kanaal is een adres dat de server aanroept, en een test roept het meteen aan. Zonder deze rol ziet een gebruiker van elk kanaal de naam, het type en of het is ingeschakeld, maar niet de instellingen, zoals webhook-URL's en headers die tokens kunnen bevatten"
     },
     "title": "Rolgebaseerde Toegangscontrole - SysManage"
   },
@@ -26440,7 +26527,21 @@
       "link": "Agentidentiteit →"
     },
     "whitepapers": "Lees voor een samenvatting voor beslissers de witboeken over <a href=\"/whitepapers/architecture-trust-model.html\">architectuur en vertrouwensmodel</a>, <a href=\"/whitepapers/post-quantum-readiness.html\">post-kwantumgereedheid</a> en <a href=\"/whitepapers/data-privacy.html\">gegevensprivacy</a>.",
-    "sdl_whitepaper": "Hoe een melding wordt afgehandeld en hoe een oplossing u bereikt: <a href=\"/whitepapers/secure-development-lifecycle.html\">Veilige ontwikkelingslevenscyclus en openbaarmaking van kwetsbaarheden</a>."
+    "sdl_whitepaper": "Hoe een melding wordt afgehandeld en hoe een oplossing u bereikt: <a href=\"/whitepapers/secure-development-lifecycle.html\">Veilige ontwikkelingslevenscyclus en openbaarmaking van kwetsbaarheden</a>.",
+    "model": {
+      "agent": "<a href=\"agent-capabilities.html\">Wat de agent wel en niet kan</a>",
+      "architecture": "<a href=\"architecture.html\">Beveiligingsarchitectuur</a>: van een klik tot een wijziging op een host",
+      "description": "De mechanismen die ervoor zorgen dat alleen de juiste persoon, via de juiste server, een agent alleen kan laten doen wat elke host toestaat, met hun grenzen en hoe u ze controleert.",
+      "faq": "<a href=\"faq.html\">Beveiligings-FAQ voor evaluatoren</a>",
+      "hardening": "<a href=\"hardening.html\">Hardeningsgids</a>",
+      "ir": "<a href=\"incident-response.html\">Als er iets is gecompromitteerd</a>",
+      "keys": "<a href=\"keys.html\">Vertrouwen en sleutels</a>",
+      "vconn": "<a href=\"verified-connections.html\">Geverifieerde verbindingen</a>",
+      "link": "Begin met de beveiligingsarchitectuur",
+      "threat": "<a href=\"threat-model.html\">Dreigingsmodel en impactradius</a>",
+      "title": "Hoe ingrepen op uw hosts veilig blijven",
+      "verify": "<a href=\"verify.html\">Zelf verifiëren</a>"
+    }
   },
   "security_page": {
     "features": "Beveiligingsfuncties",
@@ -30477,5 +30578,509 @@
         "used": "malcontent, binfmt, buildkit, cosign, semgrep en testafbeeldingen in CI."
       }
     }
+  },
+  "security_agentcap": {
+    "classes": {
+      "backups": "Back-ups, herstelbewerkingen, cloudback-ups en de off-site kopie. Een herstel schrijft bestanden als root.",
+      "intro": "Elke opdracht die de agent accepteert, hoort bij precies één klasse, en een test faalt wanneer een nieuwe opdracht zonder klasse wordt toegevoegd. Een host accepteert de klassen die onder <code>command_policy</code> in zijn eigen configuratiebestand staan (zie <a href=\"../agent/configuration.html\">Agentconfiguratie</a>); de standaardwaarde, <code>all</code>, accepteert elke klasse.",
+      "inventory": "Alleen lezen: systeem- en hardware-informatie, geïnstalleerde en beschikbare pakketten, beschikbare updates, services, processen, gebruikers, certificaten, compliancebewijs, diagnostiek en query-pakketten. Altijd geaccepteerd, omdat SysManage dit nodig heeft om te werken.",
+      "refusal": "Een opdracht van een klasse die de host niet accepteert, bereikt nooit zijn handler. De agent beantwoordt hem als geweigerd door het beleid van de host, de server legt dat vast in zijn auditlogboek, en de pagina van de host toont de geweigerde opdrachten. Als de agent de instelling niet kan lezen, accepteert hij alleen <code>inventory</code>.",
+      "scripts": "Code die de server laat uitvoeren: scripts, shellopdrachten, opdrachtreeksen, profielen voor configuratiebeheer, aangepaste metrieken en implementatieplannen die als scripts zijn gemarkeerd.",
+      "security": "Malwarescans, quarantaine en herstel van bestanden, en netwerkdetectie.",
+      "system": "Services en processen, herstarten en afsluiten, lokale gebruikers en groepen, de hostnaam, bestanden en certificaten, implementatieplannen, FIPS-modus, swap, de klok, en virtuele machines en containers.",
+      "th_class": "Klasse",
+      "th_what": "Wat ze op de host kan doen",
+      "title": "De opdrachtklassen",
+      "updates": "Pakketten installeren, bijwerken en verwijderen, release-upgrades, pakketbronnen en hun ondertekeningssleutels, agentupdates en Ubuntu Pro. Pakketinstallatie voert de eigen installatiescripts van het pakket als root uit."
+    },
+    "crumb": "Wat de agent wel en niet kan",
+    "lead": "Elk soort opdracht dat de agent accepteert, onder welk account het draait, welke functies met opzet krachtig zijn, en de schakelaars op de host die ze uitgeschakeld houden.",
+    "meta_description": "Elke opdrachtklasse die de SysManage-agent accepteert, onder welk account die draait, welke functies bewust krachtig zijn, de schakelaars die ze uitgeschakeld houden, en wat de agent nooit doet.",
+    "never": {
+      "config": "<strong>Zijn eigen configuratie herschrijven.</strong> De enige uitzonderingen zijn de eerste start zonder configuratiebestand, waarbij hij er een schrijft op basis van wat hij heeft gevonden, en de eerste opstart van een kopie die is gemaakt door te klonen naar een virtuele machine. Een test faalt als andere code het schrijft.",
+      "half": "<strong>Een onjuist opgemaakt verzoek half toepassen.</strong> Opdrachtreeksen, bestandsimplementaties, batches van pakketbronnen en servicelijsten worden in hun geheel geweigerd wanneer een item ongeldig is.",
+      "listen": "<strong>Luisteren naar verbindingen.</strong> Hij opent geen luisterende TCP-poort. Hij maakt zelf verbinding met zijn server. Hij luistert alleen kort op UDP terwijl hij bij de eerste start zonder configuratiebestand een server zoekt, en tijdens een netwerkdetectiescan die u start.",
+      "protected": "<strong>Een opdracht zijn vertrouwensbasis laten overschrijven.</strong> Implementaties, plannen, opdrachtreeksen en herstelbewerkingen worden geweigerd wanneer ze zijn configuratie, zijn sleutels, zijn serverpins of zijn database zouden schrijven.",
+      "shell": "<strong>Een shellopdracht opbouwen uit een ontvangen veld</strong>, buiten de scriptfuncties hierboven. Programma's draaien met argumentlijsten, en waarden die als opties kunnen worden gelezen, worden geweigerd of na <code>--</code> geplaatst.",
+      "title": "Wat de agent nooit doet",
+      "url": "<strong>Een pakket installeren vanaf een URL</strong> die de server opgeeft, of zichzelf bijwerken vanaf een andere bron dan de repository in zijn eigen configuratie."
+    },
+    "next": {
+      "config": "<a href=\"../agent/configuration.html\">Agentconfiguratie</a>: het opdrachtbeleid en de instellingen voor scriptuitvoering en quarantaine.",
+      "harden": "<a href=\"hardening.html\">Hardeningsgids</a>: welke schakelaars u uitzet en hoe u ze controleert.",
+      "verify": "<a href=\"verify.html\">Zelf verifiëren</a>: het geïnstalleerde sudoers-bestand lezen en een weigering in het logboek van de agent zien."
+    },
+    "powerful": {
+      "ca": "Vertrouwen in certificeringsinstanties",
+      "ca_sw": "Het opdrachtbeleid.",
+      "child": "Virtuele machines, containers en WSL",
+      "child_sw": "Het opdrachtbeleid. Gasten worden aangemaakt met scriptuitvoering uitgeschakeld.",
+      "config": "Configuratiebeheer (Ansible, DSC, Puppet, Salt, Chef)",
+      "config_sw": "<code>config_management.enabled</code>, standaard <strong>ingeschakeld</strong> zodat bestaande installaties blijven werken. Schakel het uit op hosts die het niet nodig hebben. De root-helper voert een playbook alleen uit vanuit een ondertekende opdracht.",
+      "intro": "Sommige functies voeren code of inhoud uit die een beheerder heeft gekozen, als root of SYSTEM, omdat ze daar nu eenmaal voor bedoeld zijn. Elke functie staat hier vermeld met de schakelaar op de host die haar regelt. Deze schakelaars worden alleen gelezen uit het eigen configuratiebestand van de host; geen enkel bericht van de server stelt ze in.",
+      "metrics": "Aangepaste metrieken (Professional en hoger)",
+      "metrics_sw": "<code>script_execution.enabled</code>; onder <code>require_approval</code> draait er geen enkele.",
+      "packages": "Pakketinstallatie",
+      "packages_sw": "Het opdrachtbeleid. Namen worden gecontroleerd, en een URL of bestandspad dat als pakketnaam wordt opgegeven, wordt geweigerd.",
+      "plans": "Implementatieplannen en bestandsimplementatie",
+      "plans_sw": "De root-helper controleert de handtekening van de server opnieuw bij elke stap en elk bestand, en elk soort stap kan in zijn regels worden uitgeschakeld. Geen enkel plan mag de eigen bestanden van de agent schrijven.",
+      "repos": "Pakketbronnen van derden",
+      "repos_sw": "Het opdrachtbeleid, en op hosts zonder rootrechten de lijst van mappen waarin de helper bronbestanden mag schrijven. Bronnen die handtekeningcontroles uitschakelen, worden geweigerd.",
+      "restore": "Herstelbewerkingen, ook naar een andere host of een nieuwe virtuele machine",
+      "restore_sw": "Het opdrachtbeleid. Op de server moet een herstel van een niet-ondertekende snapshot worden bevestigd, en herstelbewerkingen kunnen een tweede persoon vereisen (Enterprise). Een herstel zet nooit de eigen sleutels of configuratie van de agent terug.",
+      "scripts": "Scripts, opgeslagen en geplande scripts",
+      "scripts_sw": "<code>script_execution.enabled</code>, standaard uitgeschakeld. Met <code>script_execution.security.require_approval: true</code> voert de host alleen scripts uit die in SysManage zijn goedgekeurd.",
+      "sequences": "Opdrachtreeksen",
+      "sequences_sw": "Hun shell- en wachtstappen hebben <code>script_execution.enabled</code> nodig. Een hele reeks wordt geweigerd als een stap onjuist is opgemaakt.",
+      "shell": "Shellopdrachten",
+      "shell_sw": "<code>script_execution.enabled</code>, standaard uitgeschakeld; onder <code>require_approval</code> altijd geweigerd.",
+      "terminal": "Een externe terminal is gepland en nog niet gebouwd. Zodra die er is, staat hij uit, tenzij de eigen configuratie van de host hem inschakelt.",
+      "th_class": "Klasse",
+      "th_feature": "Functie",
+      "th_switch": "Wat het op de host regelt",
+      "title": "Met opzet krachtig"
+    },
+    "runs_as": {
+      "arch": "Op Arch Linux bouwt de agent zijn nieuwe versie zelf uit de AUR met <code>makepkg</code>, dat de bronbestanden controleert tegen de controlesommen in de PKGBUILD, en de root-helper installeert het resultaat met <code>pacman -U</code>. Er is geen gepubliceerd pakketbestand waarvoor de server kan instaan, dus dit is de enige agent-upgrade zonder een door de server ondertekende SHA-256.",
+      "openbsd": "Op OpenBSD draait de agent standaard als root. Als u hem in plaats daarvan als <code>_sysmanage</code> uitvoert, staan zijn <code>doas.conf</code>-regels de root-helper zonder argumenten en enkele exacte opdrachten toe, nooit een opdracht met willekeurige argumenten; de helper voert alleen de opdrachtvormen uit die de agent gebruikt.",
+      "package_files": "Een pakketbestand dat de agent downloadt, zoals een restate-release voor back-ups of een nieuwe versie van de agent, wordt alleen door de root-helper geïnstalleerd, en alleen als de server de SHA-256 van het bestand heeft ondertekend, die de server zelf bij de uitgever ophaalt. De helper kopieert het bestand naar een plek die alleen root kan bereiken, controleert de kopie en installeert die kopie.",
+      "root_how": "Die heeft hij al. De opdrachthandtekening, het opdrachtbeleid van de host en de invoercontroles zijn de poorten.",
+      "root_platforms": "Alpine Linux, OpenBSD en macOS",
+      "services": "Het account van de agent kan via de root-helper gewone services starten, stoppen en opnieuw starten. Code die onder dat account draait, zou dus een service kunnen stoppen en buiten gebruik stellen. Dit is een bekend denial-of-service-risico, geaccepteerd omdat het geen beheerdersrechten oplevert; rescue-, emergency- en andere units die de werking van de host veranderen, worden geweigerd.",
+      "th_account": "Gebruikersaccount",
+      "th_platform": "Besturingssysteem",
+      "th_root": "Hoe hij beheerdersrechten verkrijgt",
+      "title": "Onder welk account de agent draait",
+      "unpriv_how": "Via zijn sudoers-bestand (<code>/etc/sudoers.d/sysmanage-agent</code> op Linux), dat precies de opdrachten opsomt die hij mag uitvoeren, en via de root-helper <code>sysmanage-agent-helper</code>, die zijn eigen argumenten controleert en zijn regels leest uit het bestand <code>/etc/sysmanage-agent-helper.json</code>, dat eigendom is van root.",
+      "unpriv_platforms": "Debian en Ubuntu, Red Hat-familie, SUSE, Arch Linux, FreeBSD, NetBSD",
+      "windows": "Microsoft Windows",
+      "windows_how": "Die heeft hij al, net als op de rootplatforms."
+    },
+    "title": "Wat de agent wel en niet kan"
+  },
+  "security_arch": {
+    "boundaries": {
+      "agent_link": "<strong>Server en agent.</strong> Alles wat een agent rapporteert, wordt als onbetrouwbaar behandeld: elk bericht mag alleen zijn eigen host betreffen, de velden worden gecontroleerd en begrensd voordat ze worden opgeslagen, en een agent die de server overspoelt, vertraagt alleen zijn eigen verbinding. Alles wat de server verstuurt, moet een geldige handtekening voor die host dragen.",
+      "app": "<strong>De applicatie en haar opslag.</strong> De applicatie bezit de databasereferenties en haar eigen token voor OpenBAO. Dat token heeft minimale rechten; het is niet het roottoken van OpenBAO. Geheimen die in de database moeten blijven, zoals de Ubuntu Pro-sleutel en de NVD API-sleutel, zijn daar versleuteld.",
+      "federation": "<strong>Controller en site.</strong> In een federatie wordt elk verzoek tussen een controller en een site ondertekend en gecontroleerd tegen het certificaat van de andere kant dat bij de inschrijving is gepind. De rapporten van een site kunnen alleen de eigen records van die site betreffen.",
+      "host": "<strong>Het agentaccount en root.</strong> Op hosts waar de agent zonder rootrechten draait, is zijn configuratiebestand eigendom van root, zodat niets dat als de agent draait scriptuitvoering kan inschakelen of het opdrachtbeleid kan verruimen. Het sudoers-bestand en de regels van de helper zijn uitsluitend van root.",
+      "intro": "Een vertrouwensgrens is een plek waar gegevens van iets minder betrouwbaars naar iets betrouwbaarders overgaan, en daarom worden ze daar gecontroleerd. Een SysManage-installatie heeft deze:",
+      "network": "<strong>Het netwerk en nginx.</strong> nginx is het enige proces dat op het netwerk luistert. De applicatie en OpenBAO luisteren op de loopback-interface. Wordt de applicatie gevraagd op elke interface te luisteren, dan luistert ze in plaats daarvan op de loopback-interface en meldt ze dat, tenzij haar configuratie die keuze bevestigt met <code>api.allow_public_bind</code>.",
+      "supply": "<strong>De leverancier en uw server.</strong> Gelicentieerde engines zijn native code die in de server wordt geladen, dus elke bundel moet geldige handtekeningen dragen van een sleutel die in de server is meegecompileerd; al het andere wordt niet geladen. Agent- en serverpakketten komen uit ondertekende repository's, en de agent installeert nooit een pakket vanaf een URL die de server opgeeft.",
+      "tenants": "<strong>Tenant en tenant.</strong> Met multi-tenancy ingeschakeld heeft elke tenant een eigen database, bereikt met referenties die van OpenBAO worden geleased, zodat er geen gedeelde tabel is die per ongeluk verkeerd kan worden gefilterd. Zie <a href=\"multi-tenancy.html\">Multi-tenantbeveiliging</a>.",
+      "title": "Vertrouwensgrenzen"
+    },
+    "crumb": "Beveiligingsarchitectuur",
+    "lead": "De weg die een wijziging aflegt van een klik in de webinterface tot een programma dat op een beheerde host draait, elke controle onderweg, en waartegen elke controle beschermt.",
+    "meta_description": "De weg van een klik in SysManage tot een wijziging op een beheerde host, elke controle onderweg, waartegen elke controle beschermt, en waar de vertrouwensgrenzen liggen.",
+    "next": {
+      "agent": "<a href=\"agent-capabilities.html\">Wat de agent wel en niet kan</a>: de opdrachtklassen, de bewust krachtige functies en hun schakelaars.",
+      "harden": "<a href=\"hardening.html\">Hardeningsgids</a>: een checklist van installatie tot productie.",
+      "keys": "<a href=\"keys.html\">Vertrouwen en sleutels</a>: elke sleutel, wie hem bezit en wat hij opent.",
+      "threat": "<a href=\"threat-model.html\">Dreigingsmodel en impactradius</a>: elke aanvaller, wat hem tegenhoudt, en wat het compromitteren van elk onderdeel oplevert.",
+      "title": "Gerelateerde pagina's"
+    },
+    "path": {
+      "agent": "<strong>De eigen controles van de agent.</strong> Voordat een handler draait, controleert de agent de handtekening tegen de opdrachtsleutels van de server, die hij alleen accepteert onder de serveridentiteit die hij heeft gepind: de opdracht moet voor deze host bedoeld zijn, mag niet verlopen zijn en moet een nonce dragen die hij nog niet eerder heeft gezien. Een agent die de opdrachtsleutels nog niet heeft, voert tijdens een upgrade niet-ondertekende opdrachten met een waarschuwing uit, tenzij zijn configuratie <code>security.require_signed_commands: true</code> instelt; zodra hij ze heeft, gaat hij nooit meer terug. Daarna controleert hij het opdrachtbeleid van de host, de opdrachtklassen die deze host überhaupt accepteert. De handler valideert elk veld tegen een strikte grammatica (pakketnamen, servicenamen, paden, adressen) en geeft argumenten door als lijst, nooit via een shell. Scripts en shellopdrachten hebben bovendien <code>script_execution.enabled</code> nodig in het eigen configuratiebestand van de host, wat standaard uitgeschakeld is. <em>Beschermt tegen:</em> vervalste, herhaalde en verkeerd gerichte opdrachten, en invoer die is opgesteld om een optie, een pad of een tweede opdracht binnen te smokkelen.",
+      "alt": "De acht stappen van een aangemelde gebruiker tot een wijziging op een beheerde host: sessie, autorisatie, optionele vier-ogengoedkeuring en de ondertekende wachtrij op de server; aflevering via TLS, de controles van de agent, de bevoorrechte stap en het auditspoor op de host.",
+      "audit": "<strong>Het resultaat, en het auditspoor aan beide kanten.</strong> De agent rapporteert het resultaat. De server legt elke wijziging die via zijn API wordt gedaan vast in zijn auditlogboek en verzegelt het logboek in een sleutelgebonden hashketen die een bewerkte, verwijderde of anders geordende regel zichtbaar maakt. De agent logt het type van elke opdracht en de namen van de parameters (geheimen worden weggelaten), logt elke weigering, en de root-helper schrijft voor elke beslissing die hij neemt één regel naar het systeemlogboek. Een opdracht die door het beleid van de host is geweigerd, verschijnt op de pagina van de host in SysManage. <em>Beschermt tegen:</em> acties waarvoor achteraf niemand verantwoording kan afleggen.",
+      "caption": "De serverkant (boven) en de hostkant (onder). Het gestippelde vak is optioneel; elke andere stap geldt voor elke opdracht.",
+      "four_eyes": "<strong>Een tweede persoon, voor macht over het hele machinepark (Enterprise).</strong> Wanneer vier-ogengoedkeuring aan staat, wacht een actie die op meer hosts is gericht dan de drempel van de tenant, of een reeks opdrachten voor afzonderlijke hosts van één persoon die binnen een tijdvenster samen meer bedraagt, op een tweede persoon met dezelfde rol. Goedkeuring voert precies het opgeslagen verzoek uit. Standaard staat het uit. <em>Beschermt tegen:</em> één gestolen beheerdersaccount, of één vergissing, dat in één keer het hele machinepark bereikt.",
+      "privilege": "<strong>De bevoorrechte stap.</strong> Op Debian, Ubuntu, Red Hat, SUSE en Arch Linux, FreeBSD en NetBSD draait de agent als het account <code>sysmanage-agent</code> zonder rootrechten. Root bereikt hij alleen via zijn sudoers-bestand en een kleine helper die eigendom is van root, <code>sysmanage-agent-helper</code>, die alleen de vormen van opdrachten accepteert die de agent opbouwt en bij implementatiestappen de handtekening van de server opnieuw controleert. De helper leest zijn regels uit een bestand dat eigendom is van root en dat de agent niet kan wijzigen. Op Alpine Linux, OpenBSD en macOS draait de agent als root, en op Windows als SYSTEM: daar zijn de handtekening, het opdrachtbeleid en de invoercontroles de poorten. Zie <a href=\"../agent/privileged-execution.html\">Bevoorrechte uitvoering</a>. <em>Beschermt tegen:</em> een fout in het agentproces, of een overname ervan, die uitgroeit tot volledige controle over de host.",
+      "queue": "<strong>De wachtrij, en de handtekening.</strong> De server praat nooit met een agent vanuit de code die een verzoek afhandelt. Hij schrijft de opdracht in een berichtenwachtrij in zijn database en ondertekent haar op dat moment met zowel Ed25519 als ML-DSA-87. De handtekening dekt de opdracht en haar parameters, de ene host waarvoor ze bedoeld is, wanneer ze is uitgegeven, wanneer ze verloopt en een willekeurige nonce. Een rij die rechtstreeks in de wachtrijtabel wordt geschreven, draagt geen handtekening. <em>Beschermt tegen:</em> iemand die naar de database kan schrijven, berichten kan doorsturen of oude kan herhalen, maar de ondertekeningssleutels van de server niet bezit.",
+      "roles": "<strong>De autorisatie van de API.</strong> Elke route die een opdracht naar een host kan sturen, controleert een rol voor die specifieke actie (meer dan honderd fijnmazige rollen, in elke editie) en zoekt de host alleen op in de eigen tenant van de aanroeper. Een controle in de build faalt wanneer een nieuwe route die opdrachten verstuurt geen rol controleert, en gegenereerde tests bewijzen dat een gebruiker zonder de rol van de route wordt geweigerd en dat een gebruiker van een andere tenant de host niet kan benoemen. <em>Beschermt tegen:</em> een aangemelde gebruiker die meer doet dan zijn taak vereist, en een tenant die een andere bereikt.",
+      "session": "<strong>De sessie van de gebruiker.</strong> Een persoon meldt zich aan met een wachtwoord (opgeslagen als Argon2-hash) en, waar dat is ingesteld of vereist, een tweede factor; gebruikers met single sign-on melden zich aan via hun identiteitsprovider. Elke aanmelding is een sessie die de server kan beëindigen: afmelden beëindigt haar, en een wachtwoordwijziging, een wijziging van de tweede factor, of het vergrendelen, uitschakelen of verwijderen van een account beëindigt elke sessie van dat account. Een API-sleutel wordt alleen als hash opgeslagen, en een sleutel met het bereik <code>read</code> kan alleen lezen. <em>Beschermt tegen:</em> geraden en gestolen wachtwoorden, en een token dat langer geldig blijft dan het recht van de persoon om het te gebruiken.",
+      "title": "Van een klik tot een wijziging op een host",
+      "transport": "<strong>Aflevering.</strong> De agent opent de verbinding, uitgaand naar poort 443, en niets maakt verbinding met hem. TLS 1.2 of hoger beschermt de verbinding, met hybride post-kwantumsleuteluitwisseling waar beide kanten dat ondersteunen. De agent pint de certificeringsinstantie en de sleutel van zijn server, zodat een server of proxy met een andere sleutel wordt geweigerd, zelfs wanneer een vertrouwde instantie het certificaat heeft uitgegeven. De agent biedt een eigen clientcertificaat aan, dat een nieuwe installatie vanaf de eerste start vereist. Binnen TLS gebruiken de agent en de server een eigen post-kwantumkanaal. Zie <a href=\"mtls.html\">Agentcertificaten en TLS</a> en <a href=\"pq-channel.html\">Het post-kwantumkanaal voor agents</a>. <em>Beschermt tegen:</em> afluisteren, een man-in-the-middle, en een vervalst of ten onrechte uitgegeven certificaat."
+    },
+    "title": "Beveiligingsarchitectuur",
+    "why": {
+      "p1": "De agent draait op elke beheerde host met de macht om software te installeren, configuratie te wijzigen en services te herstarten. Dat is het product, en het is ook de gevaarlijkste eigenschap die een systeembeheertool heeft. Het ontwerpdoel is dat alleen de juiste persoon, via de juiste server, een agent alleen kan laten doen wat die host toestaat, en dat het compromitteren van één onderdeel wordt ingedamd in plaats van zich over het hele machinepark te verspreiden.",
+      "p2": "Deze pagina volgt één actie van begin tot eind. Het <a href=\"threat-model.html\">dreigingsmodel</a> behandelt daarna elke aanvaller afzonderlijk en zegt wat deze controles tegenhouden en wat niet.",
+      "title": "Waarom dit belangrijk is"
+    }
+  },
+  "security_faq": {
+    "a": {
+      "airgap": "Ja. Pakketten, updates en engines bereiken een air-gapped server via media en worden daar op dezelfde manier gecontroleerd. Zie <a href=\"../administration/airgap-deployment.html\">Air-gapped implementatie</a>.",
+      "audit": "Elke wijziging die via de API wordt gedaan, staat in het auditlogboek, verzegeld in een sleutelgebonden hashketen die bewerkte, verwijderde en anders geordende regels zichtbaar maakt, en de agents en de root-helper houden op elke host hun eigen logboeken bij. Zie <a href=\"verify.html\">Zelf verifiëren</a>.",
+      "breach_server": "De server bezit de sleutels die opdrachten ondertekenen, dus wie hem beheerst, kan elke verbonden host opdrachten geven binnen wat elke host toestaat. Dat geldt voor elk product van deze soort; waar het om gaat, is hoe het wordt begrensd en hoe u herstelt. Zie <a href=\"threat-model.html#blast-server\">de impactradius van de server</a> en <a href=\"incident-response.html\">Als er iets is gecompromitteerd</a>.",
+      "breach_vendor": "U beheert de server; wij bezitten geen van zijn sleutels en hebben er geen toegang toe. Een server zonder licentiesleutel neemt nooit contact met ons op. Een gelicentieerde server neemt contact op met onze licentiedienst om zijn licentie te controleren en engines te downloaden, en hij laadt alleen engines waarvan de handtekeningen kloppen met sleutels die in hem zijn ingebouwd, dus controle over alleen de licentiedienst brengt geen code in uw server. Controle over onze build- en ondertekeningsketen zou dat wel doen: dat is het risico dat u moet afwegen, en de reden waarom een air-gapped installatie engines en pakketten overneemt van media die u zelf inspecteert.",
+      "forge": "Niet zonder de ondertekeningssleutels van de server. Elke opdracht is ondertekend voor één host, met een vervaltijd en een nonce, en agents weigeren alles wat niet ondertekend, verkeerd gericht, verlopen of herhaald is. De verbinding zelf wordt beschermd door TLS, een gepinde serveridentiteit, clientcertificaten en een post-kwantumkanaal. Zie <a href=\"architecture.html\">Beveiligingsarchitectuur</a>.",
+      "phone_home": "De agent praat alleen met uw server, en met wat de host zelf is ingesteld om te gebruiken: zijn pakketrepository's, zijn back-upopslag, en services die u ervoor inschakelt, zoals Ubuntu Pro. De server maakt alleen uitgaande verbindingen met de services die u gebruikt, zoals de licentiedienst wanneer hij een licentiesleutel heeft en de kwetsbaarheidsfeeds die u inschakelt.",
+      "port": "Nee. Hij maakt uitgaand verbinding met uw server op poort 443 en houdt die verbinding open. Niets op het netwerk kan verbinding met hem maken.",
+      "root": "Hij kan doen wat elke host toestaat, en elke host bepaalt dat in zijn eigen configuratiebestand, dat de server niet kan wijzigen. Scripts en shellopdrachten staan uit, tenzij een host ze inschakelt. Een host kan ook de opdrachtklassen beperken die hij accepteert; met de standaardwaarde, die alles accepteert wat uw editie biedt, is het installeren van een pakket of het herstellen van bestanden een manier om code als root uit te voeren, zelfs met scripts uitgeschakeld. Een host die is ingesteld om alleen inventarisopdrachten te accepteren, geeft de server niets anders dan zijn inventaris. Zie <a href=\"agent-capabilities.html\">Wat de agent wel en niet kan</a>.",
+      "stolen_admin": "Een tweede factor bij het aanmelden, sessies die eindigen wanneer het wachtwoord verandert, en in de Enterprise-editie vier-ogengoedkeuring, waardoor acties op meer hosts dan uw drempel, en reeksen opdrachten die samen meer bedragen, op een tweede persoon wachten. Zie <a href=\"hardening.html\">Hardeningsgids</a>.",
+      "tenants": "Elke tenant heeft een eigen database, en de build voert tests uit die elke route die opdrachten verstuurt, uitproberen op de hosts van een andere tenant. Zie <a href=\"multi-tenancy.html\">Multi-tenantbeveiliging</a>."
+    },
+    "crumb": "Beveiligings-FAQ",
+    "lead": "De vragen die beveiligingsteams stellen over een systeembeheerproduct, kort beantwoord, met links naar de details.",
+    "meta_description": "Korte, directe antwoorden op de vragen die beveiligingsteams stellen over een systeembeheerproduct, met links naar de details, en hoe SysManage omgaat met meldingen van kwetsbaarheden en beveiligingscorrecties uitbrengt.",
+    "process": {
+      "advisory": "<strong>Beveiligingsadviezen:</strong> een correctie wordt uitgebracht met een beveiligingsadvies, en details worden gepubliceerd zodra de correctie beschikbaar is. Er is geen betaald bugbountyprogramma.",
+      "gates": "<strong>Controles bij elke wijziging:</strong> statische analyse en scanners voor afhankelijkheden, regels die zijn geschreven voor de eigen gevaren van deze codebase (een opdracht opgebouwd uit een veld dat de server heeft ontvangen, een route zonder rolcontrole, een nieuwe sudo-opdracht), eigenschapsgebaseerde tests die elke validator onjuist opgemaakte invoer geven, tests voor de gevaarlijkste klassen van zwakheden, en controles van de sudoers-bestanden van de agent tegen bekende escalaties. Een correctie voor een beveiligingsprobleem komt met een test die faalt als het probleem terugkeert. Zie <a href=\"scanning.html\">Beveiligingsscanning</a>.",
+      "lifecycle": "<strong>Het hele proces</strong> wordt beschreven in de whitepaper <a href=\"/whitepapers/secure-development-lifecycle.html\">Veilige ontwikkelingslevenscyclus en openbaarmaking van kwetsbaarheden</a>.",
+      "report": "<strong>Melden:</strong> gebruik de privémelding van kwetsbaarheden van GitHub voor de repository sysmanage, of mail naar security@sysmanage.org. We bevestigen een melding binnen 48 uur en geven binnen 7 dagen een eerste beoordeling. Zie <a href=\"reporting.html\">Een kwetsbaarheid melden</a>.",
+      "title": "Openbaarmaking en hoe correcties worden uitgebracht",
+      "versions": "<strong>Ondersteunde versies:</strong> beveiligingscorrecties gaan in de huidige releaselijn, als een nieuwe build daarvan. Upgrade naar de nieuwste build om een correctie te krijgen. Hetzelfde beleid geldt voor de agent."
+    },
+    "q": {
+      "airgap": "Kan het air-gapped worden gebruikt?",
+      "audit": "Kunnen we aantonen wie wat heeft gedaan?",
+      "breach_server": "Wat als er wordt ingebroken op onze SysManage-server?",
+      "breach_vendor": "Wat als er bij u, de leverancier, wordt ingebroken?",
+      "forge": "Kan iemand die in ons netwerk of onze database binnendringt, opdrachten naar hosts sturen?",
+      "phone_home": "Praat de agent of de server met iemand anders?",
+      "port": "Luistert de agent op een poort?",
+      "root": "Kan uw server zomaar alles als root uitvoeren op mijn hosts?",
+      "stolen_admin": "Wat voorkomt dat één gestolen beheerdersaccount het hele machinepark wist?",
+      "tenants": "Kan een tenant de hosts of gegevens van een andere bereiken?"
+    },
+    "title": "Beveiligings-FAQ voor evaluatoren"
+  },
+  "security_harden": {
+    "crumb": "Hardeningsgids",
+    "defaults": "<strong>Wat al aan staat.</strong> Een nieuwe installatie genereert haar eigen geheimen, vereist agentcertificaten vanaf de eerste start, ondertekent elke opdracht, houdt de applicatie op de loopback-interface achter nginx, en levert elke agent met scriptuitvoering uitgeschakeld. De onderstaande punten sluiten wat de standaardinstellingen open laten, en maken niets ongedaan.",
+    "hosts": {
+      "config_mgmt": "<strong>Schakel configuratiebeheer uit waar het niet wordt gebruikt:</strong> <code>config_management.enabled: false</code>. Het staat standaard aan zodat bestaande installaties blijven werken, en een configuratieprofiel voert code uit als root. <em>Controle:</em> <code>grep -A1 '^config_management' /etc/sysmanage-agent.yaml</code>.",
+      "files": "<strong>Controleer de eigen bestanden van de agent.</strong> <em>Controle:</em> <code>ls -ld /etc/sysmanage-agent.yaml /etc/sysmanage-agent /var/lib/sysmanage-agent</code> toont dat de configuratie eigendom is van root en alleen leesbaar is voor de groep <code>sysmanage-agent</code> (<code>0640</code>), en dat de twee mappen afgesloten zijn voor andere gebruikers. Op Windows mogen alleen SYSTEM en Administrators <code>C:\\ProgramData\\SysManage</code> openen.",
+      "helper": "<strong>Beperk de regels van de root-helper</strong> op hosts waar de agent zonder rootrechten draait. Elke sectie van <code>/etc/sysmanage-agent-helper.json</code> kan op <code>false</code> worden gezet (bijvoorbeeld <code>plan_steps</code> op een host die nooit implementatieplannen ontvangt); een functie die een sectie nodig heeft die u uitschakelt, werkt op die host niet meer. <em>Controle:</em> <code>ls -l /etc/sysmanage-agent-helper.json</code> toont dat het bestand uitsluitend eigendom is van en beschrijfbaar is door root, wat de helper vereist voordat hij het bestand überhaupt leest.",
+      "policy": "<strong>Beperk het opdrachtbeleid.</strong> Een host die elders wordt beheerd, of een host die u alleen wilt observeren, heeft <code>command_policy: {allow: [inventory]}</code> nodig. Andere hebben alleen de klassen nodig die u gebruikt; zie <a href=\"agent-capabilities.html\">Wat de agent wel en niet kan</a>. <em>Controle:</em> de pagina van de host toont de geweigerde acties als uitgeschakeld in het agentconfiguratiebestand van de host, en een geweigerde opdracht verschijnt in de lijst met geweigerde opdrachten.",
+      "scripts": "<strong>Laat scriptuitvoering uitgeschakeld</strong> (<code>script_execution.enabled: false</code>, de standaard) overal waar geen scripts nodig zijn. Waar ze wel nodig zijn, voegt u <code>script_execution.security.require_approval: true</code> toe, zodat alleen goedgekeurde scripts draaien. Opdrachtreeksen worden nooit tegengehouden voor scriptgoedkeuring: ze dragen geen goedkeuring en worden opgebouwd door SysManage-functies, niet ingetypt door een persoon, en hun shellstappen vereisen al dat scriptuitvoering is ingeschakeld. <em>Controle:</em> <code>grep -A3 '^script_execution' /etc/sysmanage-agent.yaml</code>.",
+      "title": "Wat elke host accepteert"
+    },
+    "lead": "Een checklist van installatie tot productie. Elk punt zegt wat u moet doen en hoe u controleert dat het van kracht is.",
+    "meta_description": "Een checklist om een SysManage-installatie van de eerste installatie naar productie te brengen: TLS en pinning, tweede factoren, rollen met minimale rechten, beperken wat elke host accepteert, plaatsing in het netwerk, OpenBAO, back-ups en logboeken, elk met hoe u het controleert.",
+    "next": {
+      "best": "<a href=\"best-practices.html\">Best practices voor beveiliging</a>: meer richtlijnen over geheimen, accounts en hosts.",
+      "production": "<a href=\"../deployment/production-checklist.html\">Checklist voor productiegereedheid</a>: de rest van een productie-implementatie.",
+      "verify": "<a href=\"verify.html\">Zelf verifiëren</a>: hoe een auditor deze beweringen op een draaiend systeem controleert."
+    },
+    "people": {
+      "api": "<strong>Beperk het bereik van API-sleutels.</strong> Gebruik het bereik <code>read</code> voor alles wat alleen leest, houd de geldigheidsduur van elke sleutel kort (een jaar is het langst toegestane), en trek sleutels in die niemand gebruikt. <em>Controle:</em> de lijst met API-sleutels op het profiel van elke gebruiker.",
+      "four_eyes": "<strong>Schakel vier-ogengoedkeuring in (Enterprise)</strong> en stel het aantal hosts in waarboven een tweede persoon moet goedkeuren. <em>Controle:</em> richt bij wijze van test een actie op meer hosts dan de drempel en zie hoe die wacht op de kaart <strong>Verzoeken in afwachting van goedkeuring</strong>.",
+      "mfa": "<strong>Vereis een tweede factor</strong> voor elk account dat hosts kan wijzigen, en vooral voor beheerders. Gebruikers die zich via single sign-on aanmelden, vertrouwen op de tweede factor van hun identiteitsprovider, dus vereis hem daar. <em>Controle:</em> meld u aan als elk van deze accounts en bevestig dat om de tweede factor wordt gevraagd; zie <a href=\"authentication.html\">Authenticatie</a>.",
+      "recovery": "<strong>Bescherm de herstelbeheerder.</strong> Die meldt zich bewust aan zonder tweede factor, vanuit <code>/etc/sysmanage.yaml</code>. Houd zijn wachtwoord lang en uniek, en houd dat bestand alleen leesbaar voor root en de server. <em>Controle:</em> <code>ls -l /etc/sysmanage.yaml</code> toont <code>root</code> als eigenaar en geen toegang voor andere gebruikers.",
+      "roles": "<strong>Geef elke persoon alleen de rollen die zijn taak vereist.</strong> Beperk de rollen die wijzigen wie wat mag doen (Beveiligingsrollen van gebruiker bewerken), serverbrede instellingen (Beheer Serverinstellingen) en tenants (Tenants beheren) tot heel weinig mensen. <em>Controle:</em> bekijk de rollen van elke gebruiker in <strong>Gebruikers</strong>; zie <a href=\"rbac.html\">Rolgebaseerde toegangscontrole</a>.",
+      "title": "Mensen en accounts"
+    },
+    "server": {
+      "backup": "<strong>Maak een back-up van de server en test het herstel.</strong> De certificatenmap, de configuratie, de bestanden van OpenBAO en de database zijn samen de sleutels tot uw machinepark: bewaar de back-up op een plek die de server niet kan overschrijven. Zie <a href=\"../administration/backup.html\">Back-up en herstel van de server</a>. <em>Controle:</em> bouw een testserver opnieuw op vanuit de back-up en zie de agents opnieuw verbinding maken.",
+      "bao": "<strong>Houd het roottoken van OpenBAO buiten bereik van de server.</strong> De server gebruikt een eigen token met minimale rechten. Kopieer <code>/var/lib/openbao/init.json</code> naar een bewaarplaats buiten de server, en overweeg OpenBAO te ontzegelen vanuit een andere sleuteldienst, zodat de ontzegelsleutel er niet naast ligt. <em>Controle:</em> het token in <code>/etc/sysmanage/openbao-token</code> is niet het roottoken in <code>init.json</code>.",
+      "keys": "<strong>Geef opgeslagen geheimen hun eigen sleutels.</strong> Stel op een nieuwe installatie, voordat iemand zich aanmeldt, <code>security.mfa_encryption_key</code> en <code>security.at_rest_encryption_key</code> in <code>/etc/sysmanage.yaml</code> in, zodat het later vervangen van het geheim voor sessieondertekening ze niet onleesbaar maakt. Zie <a href=\"keys.html\">Vertrouwen en sleutels</a>.",
+      "logs": "<strong>Stuur logboeken naar een plek die de server niet kan herschrijven.</strong> Stuur het logboek van de server, het logboek van elke agent en het systeemlogboek van beheerde hosts (waarin de root-helper een regel schrijft voor elke beslissing) door naar een eigen logcollector. De server logt bij elke verzegelingsronde de kop van de auditketen, zodat een kopie elders laat zien of de nieuwste auditregels later worden verwijderd. <em>Controle:</em> roep als gebruiker met Auditlog bekijken <code>GET /api/v1/audit-log/chain/verify</code> aan en vergelijk de kop die het rapporteert met uw doorgestuurde logboek.",
+      "network": "<strong>Houd nginx de enige listener.</strong> Stel <code>api.allow_public_bind</code> niet in. Plaats de server waar agents poort 443 kunnen bereiken en beheerders de webinterface kunnen bereiken, en nergens anders; agents hebben geen inkomende poort nodig. <em>Controle:</em> <code>ss -tlnp</code> toont op de server alleen nginx op openbare adressen, en op een beheerde host geen poort voor de agent.",
+      "title": "De server",
+      "update": "<strong>Houd de server en agents actueel.</strong> Beveiligingscorrecties worden uitgebracht in nieuwe releases; zie <a href=\"faq.html#process\">hoe beveiligingscorrecties worden uitgebracht</a>. Upgrade de server vóór zijn agents.",
+      "otlp": "<strong>Verzend metrische gegevens via TLS.</strong> Collectors die SysManage implementeert, sturen metrische gegevens standaard onversleuteld naar de OTLP-ontvanger (poort 4317), zodat ontvangers die geen TLS accepteren blijven werken. Zodra uw ontvanger TLS accepteert, zet u <strong>Metrische gegevens via TLS verzenden</strong> aan op de kaart <strong>Grafana Integratie</strong>, plakt u het CA-certificaat van de ontvanger in <strong>CA-certificaat van de ontvanger (PEM, optioneel)</strong> als een private CA zijn certificaat heeft ondertekend, en implementeert u OpenTelemetry opnieuw op elke host. Zie <a href=\"verified-connections.html#otlp-tls\">Geverifieerde verbindingen</a>. <em>Controle:</em> op een host toont de configuratie van de collector (bijvoorbeeld <code>/etc/otelcol-contrib/config.yaml</code>) <code>insecure: false</code> onder <code>tls</code> (<code>insecure = false</code> in de <code>config.alloy</code> van Alloy), en de ontvanger toont nog steeds de metrische gegevens van de host."
+    },
+    "title": "Hardeningsgids",
+    "transport": {
+      "enroll": "<strong>Schrijf agents in met een inschrijvingstoken dat is aangemaakt door een actuele release van de server.</strong> Het bevat de vingerafdruk van de identiteit van de server, zodat zelfs de eerste verbinding van de agent wordt gecontroleerd in plaats van blind vertrouwd. <em>Controle:</em> het token eindigt op <code>.pq1.</code> gevolgd door 64 hexadecimale tekens.",
+      "mtls": "<strong>Dwing agentcertificaten af.</strong> Een server die is geüpgraded vanaf een eerdere release behoudt zijn oude modus; volg <a href=\"mtls.html\">Agentcertificaten en TLS</a> om Afgedwongen te bereiken zonder een host af te sluiten. <em>Controle:</em> de kaart <strong>Agentcertificaten (wederzijdse TLS)</strong> in Instellingen toont Afgedwongen en telt elke goedgekeurde host als een host die een geldig certificaat aanbiedt.",
+      "pin": "<strong>Laat pinning ingeschakeld.</strong> Stel <code>server.tls_inspection: true</code> op een agent alleen in waar een proxy al het verkeer opnieuw ondertekent, en schakel certificaatverificatie nooit uit. <em>Controle:</em> <code>grep -E 'tls_inspection|verify_ssl' /etc/sysmanage-agent.yaml</code> toont dat geen van beide zo is ingesteld dat controles worden verzwakt.",
+      "pq": "<strong>Vereis het post-kwantumkanaal</strong> zodra elke agent het ondersteunt; zie <a href=\"pq-channel.html\">Het post-kwantumkanaal voor agents</a>. <em>Controle:</em> het aantal hosts op het kanaal op de kaart in Instellingen komt overeen met uw machinepark.",
+      "signed": "<strong>Weiger niet-ondertekende opdrachten vanaf het begin.</strong> Stel <code>security.require_signed_commands: true</code> in de configuratie van elke agent in zodra zijn server opdrachten ondertekent. Een agent die de opdrachtsleutels al heeft, weigert niet-ondertekende opdrachten sowieso; deze instelling sluit het venster daarvóór. <em>Controle:</em> voeg op een testserver een opdracht voor een host rechtstreeks in de tabel van de berichtenwachtrij in, en zie hoe de agent haar in zijn logboek weigert.",
+      "title": "Verbindingen"
+    }
+  },
+  "security_ir": {
+    "crumb": "Als er iets is gecompromitteerd",
+    "first": "<strong>Voordat u iets wijzigt,</strong> kopieert u wat u nodig hebt om uit te zoeken wat er is gebeurd: de database en logboeken van de server, en de logboeken die u doorstuurt vanaf de server en de hosts. Het roteren van sleutels en het opnieuw opbouwen van machines vernietigt bewijs.",
+    "host": {
+      "rebuild": "<strong>Bouw hem opnieuw op</strong> en schrijf hem opnieuw in als nieuwe host.",
+      "remove": "<strong>Verwijder hem.</strong> Verwijder de host in SysManage: zijn token en certificaat werken direct niet meer. Alleen zijn certificaat intrekken sluit hem ook af, zolang wederzijdse TLS wordt afgedwongen.",
+      "sent": "<strong>Beoordeel wat hij kan hebben verstuurd.</strong> Een host kan alleen over zichzelf rapporteren, dus behandel zijn recente inventaris en resultaten als onbetrouwbaar. Roteer alles wat ernaar is geïmplementeerd: SSH-sleutels, certificaten en geheimen.",
+      "storage": "<strong>Als hij back-ups voor andere hosts opsloeg,</strong> behandel de niet-versleutelde dan als gelezen, controleer elke repository erop, en vertrouw op de off-site kopie voor alles wat hij kan hebben gewijzigd. Als hij virtuele machines draaide, controleer dan zijn gasten.",
+      "title": "Een gecompromitteerde beheerde host"
+    },
+    "keys": {
+      "backup": "<strong>Geheime back-upsleutel, uitgelekt:</strong> roteer de sleutel van het back-upbeleid; nieuwe back-ups gebruiken de nieuwe sleutel, en de back-ups die onder de oude zijn geschreven, blijven leesbaar voor wie die bezit. Verloren zonder geëxporteerde kopie: de back-ups die eronder zijn geschreven, kunnen niet worden hersteld.",
+      "ca": "<strong>Certificeringsinstantie of identiteitssleutel, verloren:</strong> herstel ze uit de back-up van de server. Zonder back-up reset u de pins op elke agent zoals hierboven beschreven.",
+      "command": "<strong>Sleutels voor opdrachtondertekening:</strong> voer op de server <code>python -m backend.security.command_keys --replace</code> uit met de Python van de server vanuit zijn installatiemap. Een nieuwe sleutel ondertekent meteen, de oude wordt ingetrokken, en agents halen de nieuwe op de eerste keer dat ze hem zien. Als de identiteitssleutel ook kan zijn meegenomen, behandel het dan als een gecompromitteerde server.",
+      "jwt": "<strong>Geheim voor sessieondertekening, uitgelekt:</strong> vervang <code>security.jwt_secret</code> en herstart de server; elke sessie eindigt. Zie <a href=\"keys.html\">Vertrouwen en sleutels</a> voor waarvoor het verder als sleutel dient.",
+      "title": "Een verloren of gestolen sleutel",
+      "vendor": "<strong>Een leverancierssleutel</strong> (engine-ondertekening, pakketrepository): de leverancier brengt een serverrelease met nieuwe sleutels uit, publiceert de nieuwe repositorysleutel, en vermeldt dat in de release notes. Meld een vermoedelijke compromittering van de leverancier zoals beschreven in <a href=\"reporting.html\">Een kwetsbaarheid melden</a>."
+    },
+    "lead": "Wat u moet intrekken, wat u moet roteren en wat u moet controleren, voor alles wat verloren of gestolen kan worden. Lees het voordat u het nodig hebt, en volg daarnaast uw eigen incidentproces.",
+    "meta_description": "Wat u moet doen wanneer een SysManage-server, een beheerde host, een inschrijvingstoken, een API-sleutel of een ondertekeningssleutel is gecompromitteerd of verloren: wat u moet intrekken, wat u moet roteren en wat u moet controleren.",
+    "next": {
+      "backup": "<a href=\"../administration/backup.html\">Back-up en herstel van de server</a>: een server opnieuw opbouwen vanuit zijn back-up.",
+      "certs": "<a href=\"../runbooks/rotate-certificates.html\">Vernieuw het servercertificaat</a>: het certificaat vervangen dat nginx aanbiedt.",
+      "threat": "<a href=\"threat-model.html\">Dreigingsmodel en impactradius</a>: wat elke compromittering een aanvaller oplevert."
+    },
+    "server": {
+      "assume": "Ga ervan uit dat de aanvaller alles heeft wat de server bezat: de sleutels voor opdrachtondertekening, de identiteitssleutel en de certificeringsinstantie, het geheim voor sessieondertekening, OpenBAO en elk geheim daarin, de databasereferenties, en de tokens van de hosts, die de server ongewijzigd opslaat.",
+      "check": "<strong>Zoek uit wat hij heeft gedaan.</strong> Het logboek van elke agent toont elke opdracht die hij heeft ontvangen en elke opdracht die hij heeft geweigerd, en de regels van de root-helper in het systeemlogboek van elke host tonen wat hij als root heeft uitgevoerd, zodat de kopieën die u hebt doorgestuurd laten zien wat elke host heeft bereikt, zelfs als de eigen gegevens van de server zijn gewijzigd. Het opdrachtbeleid en de schakelaars van elke host begrenzen wat hij kan hebben geaccepteerd; hosts die alles accepteren, moeten worden gecontroleerd alsof er van alles op is uitgevoerd.",
+      "hosts": "<strong>Verplaats elke host naar de nieuwe server.</strong> Reset, terwijl de oude server onbereikbaar is, de pins en het certificaat van de agent (<code>sudo .venv/bin/python -m src.security.pin_reset --certificate</code> vanuit <code>/opt/sysmanage-agent</code>), richt hem op de nieuwe server als het adres is gewijzigd, herstart hem en keur hem goed op de nieuwe server (of schrijf hem in met een inschrijvingstoken of registratiesleutel van de nieuwe server). Een agent met gereset pins vertrouwt de eerste server die hij bereikt, en daarom moet de oude eerst weg zijn.",
+      "isolate": "<strong>Sluit hem af.</strong> Stop de SysManage-service of haal de machine van het netwerk. Agents blijven proberen opnieuw verbinding te maken en voeren niets uit zolang de server weg is.",
+      "people": "<strong>Reset de inloggegevens van mensen.</strong> Elke gebruiker stelt een nieuw wachtwoord en een nieuwe tweede factor in, omdat de geheimen van de tweede factoren op de server waren opgeslagen, en elke API-sleutel wordt vervangen. Gebruikers met single sign-on worden gedekt door uw identiteitsprovider.",
+      "rebuild": "<strong>Bouw een schone server</strong> op een nieuwe machine, met nieuwe geheimen: een verse installatie, geen herstel van de gecompromitteerde server. Herstel gegevens alleen uit een back-up waarvan u weet dat die van vóór de compromittering is, en hergebruik zelfs dan niet de certificatenmap, de configuratiegeheimen of OpenBAO daarvan.",
+      "secrets": "<strong>Roteer elk geheim dat de server bezat</strong>: de SSH-sleutels, certificaten en referenties die in OpenBAO zijn opgeslagen en naar hosts zijn geïmplementeerd, databasewachtwoorden, sleutels van derden zoals de Ubuntu Pro- en NVD-sleutels, en federatietokens. Back-ups die zijn versleuteld met sleutels die de server bezat, moeten als leesbaar worden behandeld: roteer de back-upsleutels en maak nieuwe back-ups.",
+      "title": "Een gecompromitteerde server"
+    },
+    "title": "Als er iets is gecompromitteerd",
+    "tokens": {
+      "api": "<strong>API-sleutel:</strong> trek hem in op het profiel van de eigenaar, en controleer daarna in het auditlogboek de wijzigingen van die gebruiker sinds de sleutel kan zijn uitgelekt.",
+      "enroll": "<strong>Inschrijvingstoken of registratiesleutel:</strong> trek het of hem in. Weiger elke wachtende host die u niet herkent. Een registratiesleutel die hosts automatisch goedkeurde, kan machines hebben toegelaten die niet van u zijn: controleer de hosts die zich sinds het lek hebben geregistreerd en verwijder alle die u niet herkent. Een uitgelekt token kan geen bestaande host overnemen.",
+      "session": "<strong>Een gestolen sessie:</strong> wijzig het wachtwoord van het account, wat elke sessie van dat account beëindigt, of vergrendel het account. Controleer daarna de regels ervan in het auditlogboek.",
+      "title": "Een uitgelekt inschrijvingstoken, uitgelekte registratiesleutel of API-sleutel"
+    }
+  },
+  "security_keys": {
+    "agentpq": {
+      "lost": "Verloren: een beheerder wist de vastgelegde sleutel op de server met <code>python -m backend.security.agent_pq_auth --forget HOST_ID</code>, en de host legt zijn nieuwe sleutel vast wanneer hij de volgende keer verbinding maakt. Samen met het token gestolen: schrijf de host opnieuw in en wis zijn sleutel op dezelfde manier.",
+      "name": "Identiteitssleutel van de host (ML-DSA-87)",
+      "opens": "De kant van de host in het post-kwantumkanaal, en zijn identiteitsbewijs elke keer dat hij de server om een verbinding vraagt."
+    },
+    "backup": {
+      "p1": "Een versleuteld back-upbeleid heeft een eigen sleutelpaar (RSA-3072). Hosts en opslaghosts ontvangen alleen de publieke sleutel, zodat ze back-ups kunnen schrijven die ze niet kunnen lezen. De geheime sleutel wordt bewaard in OpenBAO, onder het eigen pad van de tenant. Voor een herstel haalt de agent hem één keer op, via de versleutelde verbinding, bewaart hem in een bestand dat alleen root kan lezen, en verwijdert hem wanneer het herstel eindigt. Sleutels worden standaard elke 365 dagen vervangen door een nieuw paar, en oudere sleutels worden bewaard zolang een back-up ze nog nodig heeft.",
+      "p2": "Een beheerder met beide back-uprollen kan de geheime sleutels exporteren, verzegeld voor een eigen sleutel, om ze buiten SysManage veilig te bewaren. Doe dat, en bewaar de export bij de in bewaring gegeven bestanden van OpenBAO: een back-up waarvan de geheime sleutel verloren is, kan door niemand worden hersteld. Op een multi-tenant server kan de operator de back-upsleutels van elke tenant bereiken; sleutels die alleen de tenant bezit, zijn gepland.",
+      "title": "Back-upsleutels (Professional en hoger)"
+    },
+    "bao": {
+      "lost": "Op één machine ligt de ontzegelsleutel naast OpenBAO, dus root op de server opent het. Om hem elders te bewaren, configureert u OpenBAO om te ontzegelen vanuit een andere sleuteldienst. Geef een kopie van <code>init.json</code> in bewaring buiten de server: zonder die kopie kunnen de geheimen niet worden hersteld.",
+      "name": "OpenBAO-tokens en ontzegelsleutel",
+      "opens": "Het token van de server leest en schrijft de eigen geheimen van de server, de databasereferenties van tenants en back-upsleutels, en verder niets. Het roottoken opent alles in OpenBAO.",
+      "where": "Het roottoken en de ontzegelsleutel staan in <code>/var/lib/openbao/init.json</code>, alleen leesbaar voor root. De server gebruikt een apart token met minimale rechten, in <code>/etc/sysmanage/openbao-token</code>."
+    },
+    "ca": {
+      "lost": "Verloren: agents weigeren een server die met een nieuwe instantie opnieuw is opgebouwd, totdat hun pins zijn gereset (<a href=\"mtls.html\">Agentcertificaten en TLS</a>). Gestolen: een aanvaller die ook verkeer kan onderscheppen, zou een TLS-sleutel kunnen aanbieden die de agents accepteren. Opdrachten zouden nog steeds de opdrachtsleutels nodig hebben, en het post-kwantumkanaal heeft nog steeds de identiteitssleutel nodig.",
+      "name": "De certificeringsinstantie van de server",
+      "opens": "Het clientcertificaat van elke agent, en de verklaring die agents vertelt welke TLS-sleutels hun server gebruikt. Agents pinnen haar.",
+      "where": "<code>ca.key</code> en <code>ca.crt</code> in de certificatenmap."
+    },
+    "client": {
+      "lost": "Trek het certificaat van de host in SysManage in; de server accepteert alleen het serienummer dat hij het laatst heeft uitgegeven. Opnieuw inschrijven wist het ook.",
+      "name": "Sleutel van het clientcertificaat (EC P-256)",
+      "opens": "Wederzijdse TLS voor deze host. Gegenereerd op de host; hij verlaat de host nooit."
+    },
+    "cmd": {
+      "lost": "Voer <code>python -m backend.security.command_keys --replace</code> uit met de Python van de server: de oude sleutel wordt ingetrokken en een nieuwe ondertekent meteen. Voor een geplande wissel kondigt <code>--rotate</code> de nieuwe sleutel een dag voordat hij wordt gebruikt aan. Zie <a href=\"post-quantum.html\">De overstap naar post-kwantumcryptografie plannen</a>.",
+      "name": "Sleutels voor opdrachtondertekening (Ed25519 en ML-DSA-87)",
+      "opens": "Elke opdracht naar elke host die ze bezit. Elke handtekening noemt één host.",
+      "where": "<code>server-command-keys.json</code> in de certificatenmap, alleen leesbaar voor de server. Eén set per installatie."
+    },
+    "crumb": "Vertrouwen en sleutels",
+    "db": {
+      "lost": "Wijzig het wachtwoord in PostgreSQL en in de configuratie. Rijen die in de wachtrij worden geschreven, zijn niet ondertekend, dus agents die de opdrachtsleutels bezitten, weigeren ze; een bewerkte auditregel valt op wanneer de keten wordt geverifieerd.",
+      "name": "Databasereferenties",
+      "opens": "Elk record dat de server bijhoudt, inclusief het auditlogboek en de berichtenwachtrij.",
+      "where": "<code>/etc/sysmanage.yaml</code>. Met multi-tenancy zijn de databasereferenties van elke tenant kortlevende leases van OpenBAO."
+    },
+    "host": {
+      "intro": "De agent bewaart zijn sleutels in <code>/etc/sysmanage-agent</code> (<code>C:\\ProgramData\\SysManage</code> op Windows), alleen leesbaar voor het account van de agent, en zijn token in zijn eigen database.",
+      "title": "Op elke beheerde host"
+    },
+    "identity": {
+      "lost": "Behandel hem als de opdrachtsleutels: wie hem bezit, kan eigen opdrachtsleutels aankondigen. Een nieuwe identiteitssleutel moet op elke agent opnieuw worden gepind; zie <a href=\"pq-channel.html\">Het post-kwantumkanaal voor agents</a>.",
+      "name": "Identiteitssleutel van de server (ML-DSA-87)",
+      "opens": "Het post-kwantumkanaal voor agents, en het ondertekende document dat agents vertelt welke opdrachtsleutels ze moeten vertrouwen. Agents pinnen hem.",
+      "where": "<code>server-identity-mldsa.key</code> in de certificatenmap."
+    },
+    "jwt": {
+      "lost": "Gestolen: wie het bezit, kan zich als wie dan ook aanmelden. Vervang het, wat elke sessie beëindigt. Auditregels die onder het oude geheim zijn verzegeld, blijven verifieerbaar, omdat de server de afgeleide ketensleutels bewaart, nooit het geheim, in <code>audit-chain-keys.json</code> in zijn statusmap. Tenzij de twee aparte sleutels waren ingesteld voordat die waarden werden opgeslagen, maakt vervanging ook opgeslagen tweede factoren en versleutelde instellingen onleesbaar: gebruikers stellen dan hun tweede factor opnieuw in, en die instellingen worden opnieuw ingevoerd. Stel op een nieuwe installatie beide sleutels in voordat iemand zich aanmeldt.",
+      "name": "Geheim voor sessieondertekening",
+      "opens": "Ondertekent elk aanmeldtoken en dient als sleutel voor de hashketen van het auditlogboek. Tenzij hun eigen sleutels zijn ingesteld, dient het ook als sleutel voor de versleuteling van opgeslagen geheimen van tweede factoren (<code>security.mfa_encryption_key</code>) en van andere geheimen die in de database worden bewaard (<code>security.at_rest_encryption_key</code>).",
+      "where": "<code>security.jwt_secret</code> in <code>/etc/sysmanage.yaml</code> (eigendom van root, leesbaar voor de groep van de server) of in OpenBAO. Gegenereerd bij de installatie; de server weigert te starten met een gepubliceerde voorbeeldwaarde."
+    },
+    "auditkeys": {
+      "name": "Sleutelbos van de auditketen",
+      "where": "<code>audit-chain-keys.json</code> in de statusmap van de server: <code>/var/lib/sysmanage</code> op Linux, macOS, FreeBSD en NetBSD, <code>/var/db/sysmanage</code> op OpenBSD, <code>C:\\ProgramData\\SysManage</code> op Windows. Stel <code>security.audit_chain_keyring</code> in <code>/etc/sysmanage.yaml</code> in om het bestand ergens anders te bewaren. Modus <code>0600</code>, eigendom van het account van de server.",
+      "opens": "Het verifiëren van oude auditregels, meer niet. Het bevat de ketensleutel die is afgeleid van elk geheim voor sessieondertekening waarmee de server heeft verzegeld, nooit een geheim zelf. Nadat het geheim is vervangen, verifiëren de buiten gebruik gestelde sleutels alleen regels die vóór de wijziging zijn verzegeld; nieuwe regels worden altijd verzegeld met de sleutel van het huidige geheim.",
+      "lost": "Maak er een back-up van samen met de rest van de status van de server (zie <a href=\"../administration/backup.html\">Back-up en herstel van de server</a>). Kwijt: regels die vóór de laatste wijziging van het geheim voor sessieondertekening zijn verzegeld, melden een onbekende sleutel wanneer de keten wordt geverifieerd; latere regels blijven onaangetast. Gestolen: niemand kan zich ermee aanmelden, maar wie zowel naar dit bestand als naar de database kan schrijven, zou zegels op oude regels kunnen vervalsen. Bescherm het daarom zoals de certificatenmap."
+    },
+    "lead": "Elke sleutel en referentie waarop SysManage vertrouwt: waar die staat, wie die bezit, wat die opent, en wat er gebeurt als die verloren of gestolen wordt.",
+    "meta_description": "Elke sleutel en referentie in een SysManage-installatie: waar die staat, wie die bezit, wat die opent, hoe die wordt geroteerd, en wat u moet doen als die verloren of gestolen wordt.",
+    "next": {
+      "ir": "<a href=\"incident-response.html\">Als er iets is gecompromitteerd</a>: wat u moet roteren, in welke volgorde.",
+      "mtls": "<a href=\"mtls.html\">Agentcertificaten en TLS</a>: certificaten, pinning en wederzijdse TLS.",
+      "secrets": "<a href=\"secrets-management.html\">Geheimenbeheer met OpenBAO</a>: de geheimen die u opslaat en implementeert."
+    },
+    "people": {
+      "api": "<strong>API-sleutels</strong> worden als hashes opgeslagen en hebben een bereik (<code>read</code> kan alleen lezen) en een vervaldatum die hoogstens een jaar in de toekomst ligt. Voor een account met een tweede factor kan alleen een sessie die deze heeft doorlopen er een aanmaken.",
+      "enroll": "<strong>Inschrijvingstokens en registratiesleutels</strong> laten een nieuwe machine zich registreren. Inschrijvingstokens horen bij één tenant, worden alleen als hash opgeslagen en verlopen na 30 dagen, tenzij degene die er een aanmaakt een andere levensduur kiest, of geen. Een host die met een van beide is geregistreerd, blijft wachtend totdat hij is goedgekeurd, tenzij de registratiesleutel is aangemaakt om automatisch goed te keuren. Trek er een in die kan zijn uitgelekt; de hosts die ermee zijn toegelaten, blijven.",
+      "links": "<strong>Links voor wachtwoordherstel en uitnodigingen</strong> bevatten een 256-bits token, opgeslagen als hash, in het deel van het adres dat browsers niet naar servers of proxy's sturen.",
+      "title": "Referenties die mensen bezitten"
+    },
+    "pins": {
+      "lost": "Reset ze na een bewuste wisseling van server met het hulpprogramma <code>pin_reset</code> van de agent.",
+      "name": "Pins en opdrachtsleutels",
+      "opens": "Publieke sleutels, geen geheimen: de serveridentiteit die de agent vertrouwt (<code>server_pins.json</code>, <code>server_pq_channel.json</code>) en de opdrachtsleutels die hij accepteert (<code>server_command_keys.json</code>). Waar het om gaat, is dat niemand ze kan wijzigen, dus geen enkele opdracht, implementatie of herstelbewerking mag ze schrijven."
+    },
+    "server": {
+      "intro": "De certificatenmap is <code>/etc/sysmanage/certs</code> op Linux, macOS en de BSD's, en <code>C:\\ProgramData\\SysManage\\certs</code> op Windows. Neem die map, <code>/etc/sysmanage.yaml</code> en de bestanden van OpenBAO op in de back-up van de server (zie <a href=\"../administration/backup.html\">Back-up en herstel van de server</a>), en bewaar die back-up net zo veilig als de server zelf.",
+      "title": "Op de server"
+    },
+    "th_key": "Sleutel",
+    "th_lost": "Als hij verloren of gestolen wordt",
+    "th_opens": "Wat hij opent",
+    "th_where": "Waar hij staat",
+    "title": "Vertrouwen en sleutels",
+    "token": {
+      "lost": "Schrijf de host opnieuw in vanaf zijn pagina in SysManage. De server geeft een eenmalige code; de agent die zich ermee registreert, krijgt een nieuw token, en het oude werkt direct niet meer.",
+      "name": "Hosttoken",
+      "opens": "Met de server praten als deze host, en alleen als deze host. Zodra de server de identiteitssleutel van de host heeft vastgelegd, is het token alleen niet genoeg. Zie <a href=\"agent-identity.html\">Agentidentiteit</a>."
+    },
+    "vendor": {
+      "engine": "<strong>De sleutel voor engine-ondertekening</strong> (Ed25519, met ML-DSA-87 ernaast) ondertekent elke gelicentieerde engine- en pluginbundel wanneer die wordt gebouwd. De publieke sleutels zijn in de server meegecompileerd, zodat een sleutel naast de modules nooit voor ze kan instaan; een wijziging ervan wordt uitgebracht als serverrelease. Waar hij wordt bewaard, zodat één gecompromitteerde buildmachine niet volstaat om een ondertekende engine te publiceren, is nog niet besloten.",
+      "license": "<strong>De licentiesleutel</strong> ondertekent licentiebestanden. De server haalt de bijbehorende publieke sleutel op bij de licentiedienst de eerste keer dat hij die nodig heeft, en bewaart een kopie. Een licentie bepaalt welke engines en functies een server mag gebruiken; ze kan een server niet een engine laten laden die niet is ondertekend.",
+      "packages": "<strong>De sleutel van de pakketrepository</strong> ondertekent de SysManage-pakketrepository's. De publieke sleutel wordt gepubliceerd bij de installatie-instructies, en uw pakketbeheerder controleert elk pakket ertegen.",
+      "title": "Sleutels die de leverancier bezit"
+    }
+  },
+  "security_threat": {
+    "attackers": {
+      "title": "Aanvallers"
+    },
+    "blast": {
+      "account": {
+        "p1": "Waar de agent draait als <code>sysmanage-agent</code>, bezit dat account de referenties van de host, dus kan het als de host met de server praten. Het kan uitvoeren wat het sudoers-bestand en de root-helper toestaan: pakketbewerkingen uit de repository's die de host al gebruikt, het starten en stoppen van gewone services (het stoppen van een service is een denial of service die SysManage aanvaardt, omdat de agent dat nodig heeft), en de opdrachten die zijn functies gebruiken. Sommige sudoers-regels accepteren nog willekeurige argumenten, zoals het koppelen van bestandssystemen, wat de scripts van de gelicentieerde engines gebruiken; totdat die zijn ingeperkt, moet u het account van de agent behandelen als in staat om root te worden. Het kan zijn eigen configuratie, het opdrachtbeleid, het sudoers-bestand of de regels van de helper niet wijzigen, die allemaal van root zijn, en het kan de handtekening van de server op een implementatiestap niet vervalsen.",
+        "p2": "Waar de agent draait als root (Alpine Linux, OpenBSD, macOS) of SYSTEM (Windows), is zijn account de host.",
+        "title": "Het account van de agent op een host"
+      },
+      "build": {
+        "p": "Wie kan ondertekenen en publiceren, kan code leveren aan elke installatie die bijwerkt: een pakket ondertekend met de repositorysleutel, of een engine ondertekend met de enginesleutel. Dit is voor aanvallers het waardevolste doel in het systeem. Waar de sleutel voor engine-ondertekening staat, zodat één gecompromitteerde buildmachine niet volstaat, is nog niet besloten.",
+        "title": "De build- en publicatieketen"
+      },
+      "host": {
+        "p": "Die host, en zijn identiteit tegenover de server. Niet andere hosts, niet hun opdrachten, niet andere tenants. Als het een opslaghost is, de back-ups die erop zijn opgeslagen (alleen leesbaar als ze niet versleuteld zijn). Als hij virtuele machines draait, de gasten erop.",
+        "title": "Eén beheerde host"
+      },
+      "intro": "Wat een aanvaller die elk onderdeel volledig beheerst, krijgt, en wat hem dan nog begrenst.",
+      "license": {
+        "p": "De licentieserver controleert licenties en verstrekt enginedownloads. Wie hem beheerst, kan engines en licenties achterhouden, de licentierecords van klanten lezen en, omdat servers hun verificatiesleutel voor licenties ervan betrekken, licenties uitgeven die functies ontgrendelen. Hij kan een SysManage-server niet een engine laten laden die de ondertekeningssleutel niet heeft ondertekend, omdat bundels worden ondertekend wanneer ze worden gebouwd en elke server ze controleert tegen sleutels die in hem zijn meegecompileerd. Een server zonder licentiesleutel neemt er nooit contact mee op, en een air-gapped server haalt engines van media.",
+        "title": "De licentieserver"
+      },
+      "operator": {
+        "p": "Alles wat zijn rollen toestaan, in de tenants waartoe het behoort, vastgelegd in het auditlogboek onder zijn naam. Een beheerdersaccount kan via de API doen wat de server met hosts kan doen, binnen dezelfde grenzen aan de hostkant. Met vier-ogengoedkeuring ingeschakeld (Enterprise) wachten acties op meer hosts dan de drempel, en reeksen opdrachten die samen meer bedragen, op een tweede persoon. Vereis een tweede factor voor elk account dat hosts kan wijzigen.",
+        "title": "Een operatoraccount"
+      },
+      "server": {
+        "files": "<strong>Beschermde bestanden.</strong> Geen enkele opdracht, implementatie of herstelbewerking mag de configuratie, sleutels, pins of database van de agent schrijven, dus de server kan het beleid van een host niet verruimen, de host niet naar een andere server verplaatsen en de handtekeningcontrole niet uitschakelen.",
+        "helper": "<strong>De regels van de root-helper</strong>, in een bestand dat eigendom is van root op hosts waar de agent zonder rootrechten draait, waarin elk soort bevoorrechte implementatie kan worden uitgeschakeld.",
+        "p1": "De server bezit de sleutels voor opdrachtondertekening, zijn certificeringsinstantie, de database en zijn OpenBAO-token. Wie de serverhost beheerst, kan elke opdracht voor elke verbonden host ondertekenen, alles lezen wat hosts hebben gerapporteerd en elk geheim dat de server kan bereiken, en zijn eigen verzoeken goedkeuren. Dit wordt ronduit gezegd omdat het voor elk systeembeheerproduct geldt: het hulpmiddel dat elke host kan repareren, kan elke host beschadigen.",
+        "p2": "Wat hem dan nog begrenst, staat op elke host, buiten het bereik van de server:",
+        "p3": "Bewaar de logboeken van de server en van de agents op een plek die de server niet kan herschrijven, zodat kan worden gereconstrueerd wat een gecompromitteerde server heeft gedaan. Zie <a href=\"incident-response.html\">Als er iets is gecompromitteerd</a>.",
+        "policy": "<strong>Het opdrachtbeleid.</strong> Een host waarvan het beleid alleen <code>inventory</code> accepteert, geeft een gecompromitteerde server niets anders dan zijn inventaris. De standaardwaarde, <code>all</code>, accepteert alles wat de editie biedt, en daaronder vallen manieren om code als root uit te voeren, zelfs met scripts uitgeschakeld: het installeren van een pakket voert de installatiescripts ervan uit, en herstelbewerkingen en implementaties schrijven bestanden als root.",
+        "scripts": "<strong>Scriptuitvoering</strong> (<code>script_execution.enabled</code>, standaard uitgeschakeld) en <strong>configuratiebeheer</strong> (<code>config_management.enabled</code>, standaard ingeschakeld).",
+        "title": "De SysManage-server"
+      },
+      "site": {
+        "p": "Zijn eigen hosts, als server, en zijn eigen records bij de controller. Niet andere sites, en niet de eigen hosts van de controller. Een gecompromitteerde controller bereikt elke site die hem gehoorzaamt.",
+        "title": "Een gefedereerde site"
+      },
+      "tenant_admin": {
+        "p": "Zijn eigen tenant: de hosts, gegevens en gebruikers daarvan. Niet de databases of hosts van andere tenants. Serverbrede instellingen en de lijst met tenants vereisen eigen rollen (Beheer Serverinstellingen en Tenants beheren): houd die voor de mensen die de server beheren, niet voor de beheerders van een tenant.",
+        "title": "Een tenantbeheerder"
+      },
+      "title": "Impactradius, per onderdeel"
+    },
+    "crumb": "Dreigingsmodel en impactradius",
+    "federation": {
+      "controller": "<strong>Een controller</strong> kan beleid en opdrachten naar zijn sites sturen, en de sites voeren die uit op hun hosts, binnen het eigen opdrachtbeleid en de schakelaars van elke host. Een gecompromitteerde controller komt daarom voor elke site die hem gehoorzaamt dicht bij een gecompromitteerde server.",
+      "remains": "<strong>Wat mogelijk blijft:</strong> inhoud die een site voor contentlevenscyclusbeheer van de controller downloadt, wordt gedekt door de ondertekende opdracht die haar aankondigt, maar de bytes zelf dragen nog geen hash.",
+      "site": "<strong>Een site</strong> kan alleen voor zichzelf rapporteren: resultaten van opdrachten die naar andere sites zijn gestuurd, hostrecords van andere sites en hun geheime leases worden geweigerd, en wat hij verstuurt, is begrensd. Elk verzoek tussen sites en hun controller wordt ondertekend over methode, pad, body, tijd en een nonce, en gecontroleerd tegen het certificaat dat is gepind toen de site werd ingeschreven.",
+      "title": "Een gecompromitteerde federatiesite of controller"
+    },
+    "honest": "<strong>Hoe u deze pagina leest.</strong> Ze beschrijft de code zoals die is, inclusief wat nog niet is gedicht. Waar een bescherming van een instelling afhangt, wordt de instelling genoemd. De weg die elke opdracht aflegt, staat op <a href=\"architecture.html\">Beveiligingsarchitectuur</a>.",
+    "host": {
+      "reach": "<strong>Kan bereiken:</strong> de eigen referenties van die host (zijn token, zijn clientcertificaat en sleutel, en zijn post-kwantumidentiteitssleutel), dus kan hij als die host met de server praten en alles over die host rapporteren.",
+      "remains": "<strong>Wat mogelijk blijft:</strong> valse inventaris voor die host. Een host die back-ups voor anderen opslaat (een opslaghost), bewaart hun repository's: met back-upversleuteling (Professional en hoger) bewaart hij alleen versleutelde gegevens die hij niet kan lezen, en zonder versleuteling kan hij ze lezen. Hoe dan ook kan hij ze verwijderen of beschadigen, dus bewaar een off-site kopie. Een host die virtuele machines draait, rapporteert zijn gasten. Wanneer hij er een niet meer rapporteert, markeert SysManage het hostrecord van die gast als inactief; het verwijdert nooit een hostrecord omdat een bovenliggende host dat zei.",
+      "stop": "<strong>Wat hem tegenhoudt:</strong> elk bericht dat hij verstuurt, mag alleen zijn eigen host betreffen. Een host die de naam van een andere host rapporteert, wordt geweigerd en geaudit, resultaten voor opdrachten die naar andere hosts zijn gestuurd, worden genegeerd, elk veld wordt gecontroleerd en begrensd voordat het wordt opgeslagen, en een host die de server overspoelt, vertraagt alleen zijn eigen verbinding. Opdrachten worden ondertekend voor één host, dus hij kan die van een andere host niet ontvangen of herhalen. Wat hij rapporteert, wordt aan beheerders getoond als tekst, nooit als code uitgevoerd in de browser, en auditexports maskeren alles wat een spreadsheet als formule zou behandelen.",
+      "title": "Een gecompromitteerde beheerde host"
+    },
+    "lead": "Elke aanvaller waartegen SysManage is ontworpen: wat hij kan bereiken, wat hem tegenhoudt en wat mogelijk blijft. Daarna, per onderdeel, wat een aanvaller krijgt door het te compromitteren.",
+    "local": {
+      "reach": "<strong>Kan bereiken:</strong> niets van de agent. Waar de agent zonder rootrechten draait, is zijn configuratiebestand eigendom van root en alleen leesbaar voor de groep van de agent, zijn database en logboeken alleen voor de agent, en zijn sleutelmap alleen voor de agent.",
+      "remains": "<strong>Wat mogelijk blijft:</strong> alles wat een lokale escalatie van bevoegdheden in het besturingssysteem oplevert. Als hij het account van de agent wordt, zie <a href=\"#blast-agent-account\">het agentaccount</a> hieronder.",
+      "stop": "<strong>Wat hem tegenhoudt:</strong> bestandseigendom en -modi, ingesteld door het pakket bij elke installatie en upgrade, en op Windows een toegangslijst die de gegevensmap van de agent beperkt tot SYSTEM en Administrators.",
+      "title": "Een lokale gebruiker zonder rootrechten op een beheerde host"
+    },
+    "lowpriv": {
+      "reach": "<strong>Kan bereiken:</strong> wat zijn rollen toestaan, in zijn eigen tenant.",
+      "remains": "<strong>Wat mogelijk blijft:</strong> alles wat zijn rollen toekennen. Een paar routes die alleen lezen, zoals hosts vragen hun inventaris opnieuw te sturen, vereisen alleen een aanmelding; ze staan, elk met de reden, in een bestand dat de build controleert.",
+      "stop": "<strong>Wat hem tegenhoudt:</strong> elke route die een opdracht verstuurt, controleert de rol voor die actie, en gegenereerde tests voeren elke zo'n route uit als een gebruiker die elke rol heeft behalve de benodigde, en bevestigen dat het verzoek wordt geweigerd en dat er niets in de wachtrij wordt gezet. Alleen een beheerder mag het account van een beheerder wijzigen.",
+      "title": "Een aangemelde gebruiker met weinig rollen"
+    },
+    "meta_description": "Elke aanvaller waartegen SysManage is ontworpen, wat hij kan bereiken, wat hem tegenhoudt en wat mogelijk blijft, en wat het compromitteren van elk onderdeel een aanvaller oplevert.",
+    "mitm": {
+      "reach": "<strong>Kan bereiken:</strong> het versleutelde verkeer tussen agents en de server.",
+      "remains": "<strong>Wat mogelijk blijft:</strong> verkeer blokkeren. Een agent pint zijn server bij het eerste contact; een inschrijvingstoken van een actuele server bevat de vingerafdruk van de identiteit van de server, zodat zelfs het eerste contact wordt gecontroleerd wanneer u ermee inschrijft. Het instellen van <code>server.tls_inspection: true</code> op een agent schakelt pinning uit voor netwerken die al het verkeer opnieuw ondertekenen; alleen het post-kwantumkanaal en de opdrachthandtekeningen beschermen zo'n agent. Een agent weigert <code>verify_ssl: false</code>, tenzij hij zijn server al heeft gepind.",
+      "stop": "<strong>Wat hem tegenhoudt:</strong> TLS, de pin van de agent op de certificeringsinstantie en de sleutel van zijn server, het clientcertificaat dat elke agent aanbiedt, het post-kwantumkanaal binnen TLS, en de handtekening op elke opdracht. Een tussenpersoon met een certificaat dat een vertrouwde instantie voor de naam van uw server heeft uitgegeven, wordt toch geweigerd, omdat zijn sleutel niet de sleutel is die de agent heeft gepind.",
+      "title": "Een man-in-the-middle op de agentverbinding"
+    },
+    "next": {
+      "agent": "<a href=\"agent-capabilities.html\">Wat de agent wel en niet kan</a>: de opdrachtklassen achter het opdrachtbeleid.",
+      "harden": "<a href=\"hardening.html\">Hardeningsgids</a>: hoe u elk hiervan stap voor stap beperkt.",
+      "ir": "<a href=\"incident-response.html\">Als er iets is gecompromitteerd</a>: wat u voor elk geval hierboven moet doen."
+    },
+    "server": {
+      "reach": "<strong>Kan bereiken:</strong> elke verbonden host, via geldig ondertekende opdrachten. Zie <a href=\"#blast-server\">de server</a> hieronder voor wat dat op elke host betekent.",
+      "remains": "<strong>Wat mogelijk blijft:</strong> op een host die het standaard opdrachtbeleid accepteert, code als root uitvoeren. Bescherm de server zoals een domeincontroller.",
+      "stop": "<strong>Wat hem tegenhoudt:</strong> alleen wat elke host zelf bepaalt, in zijn eigen configuratiebestand, dat geen enkel bericht van de server kan wijzigen.",
+      "title": "Een gecompromitteerde SysManage-server"
+    },
+    "supply": {
+      "remains": "<strong>Wat mogelijk blijft:</strong> een buildmachine die zowel de sleutel voor engine-ondertekening als schrijftoegang tot de downloadopslag heeft, zou een geldige kwaadaardige engine kunnen publiceren. Het ondertekenen loskoppelen van de machines die publiceren, is openstaand werk. Zie <a href=\"how-we-build.html\">Hoe SysManage wordt gebouwd</a>.",
+      "stop": "<strong>Wat hem tegenhoudt:</strong> een gelicentieerde engine wordt alleen geladen als zijn bundel een geldige Ed25519-handtekening draagt van een sleutel die in de server is meegecompileerd en elk bestand overeenkomt met het ondertekende manifest, waarbij ook een ML-DSA-87-handtekening wordt gecontroleerd waar de bundel die heeft; er is geen schakelaar om dit over te slaan. Een server neemt een engine-update alleen over als die nieuwer is dan de engine die hij draait. Agent- en serverpakketten komen uit repository's die zijn ondertekend met de SysManage-sleutel, en de agent werkt zichzelf alleen bij vanuit de repository in zijn eigen configuratie. De agent weigert een pakket vanaf een URL te installeren.",
+      "title": "Een gemanipuleerd pakket of gemanipuleerde enginebundel"
+    },
+    "tenant": {
+      "reach": "<strong>Kan bereiken:</strong> de hosts en gegevens van zijn eigen tenant, met de rollen die zijn gebruikers daar hebben.",
+      "remains": "<strong>Wat mogelijk blijft:</strong> een deel van de capaciteit van de server gebruiken. De operator die een multi-tenant server beheert, bezit de sleutels van de versleutelde back-ups van elke tenant; sleutels die alleen de tenant bezit, zijn gepland.",
+      "stop": "<strong>Wat hem tegenhoudt:</strong> elke tenant heeft een eigen database. Gegenereerde tests melden zich aan als een gebruiker van één tenant die elke rol heeft, en noemen op elke route die opdrachten verstuurt een host van een andere tenant: er wordt niets in de wachtrij gezet, en de routes die de host in hun pad noemen, antwoorden dat hij niet bestaat. Inschrijvingstokens horen bij één tenant.",
+      "title": "Een vijandige tenant op een multi-tenant server"
+    },
+    "title": "Dreigingsmodel en impactradius",
+    "token": {
+      "reach": "<strong>Kan bereiken:</strong> alles wat de eigenaar kan, totdat het verloopt of wordt ingetrokken. Een tweede factor beschermt de aanmelding, niet een token dat al is uitgegeven.",
+      "remains": "<strong>Wat mogelijk blijft:</strong> handelen als de eigenaar totdat het token wordt ingetrokken. Trek API-sleutels in die u niet meer gebruikt, en houd beheerderssleutels kortlevend.",
+      "stop": "<strong>Wat hem tegenhoudt:</strong> toegangstokens zijn kortlevend, en de server controleert bij elk verzoek dat de aanmelding waartoe ze behoren nog actief is, dus afmelden, het wachtwoord wijzigen of het account vergrendelen beëindigt ze. API-sleutels worden als hashes opgeslagen, kunnen tot lezen worden beperkt en verlopen binnen hoogstens een jaar. Acties op het hele machinepark kunnen een tweede persoon vereisen (Enterprise), en elke wijziging staat in het auditlogboek.",
+      "title": "Een gestolen sessie of API-sleutel"
+    },
+    "unauth": {
+      "reach": "<strong>Kan bereiken:</strong> nginx op poort 443 (en poort 80, die alleen doorverwijst), de aanmeldpagina, en hostregistratie, die geen aanmelding vereist omdat een nieuwe agent nog geen referenties heeft. Vóór de aanmelding vertelt de server alleen dat hij SysManage is, niet zijn versie of zijn engines. Beheerde hosts openen geen luisterende TCP-poort voor de agent.",
+      "remains": "<strong>Wat mogelijk blijft:</strong> namen toevoegen aan de lijst met hosts die op goedkeuring wachten, tot een limiet (standaard 500, <code>security.max_pending_registrations</code>) waarboven registraties zonder referentie worden geweigerd; een account waarvan hij de gebruikersnaam kent vergrendelen door mislukte aanmeldingen, en gewone denial of service tegen de webserver.",
+      "stop": "<strong>Wat hem tegenhoudt:</strong> aanmelden wordt per adres afgeremd, en een account wordt na herhaalde mislukkingen vergrendeld. Een registratie maakt alleen een host aan die op goedkeuring wacht, en daarnaar wordt niets gestuurd. Een clientadres dat binnen 10 minuten 30 onjuiste inschrijvingsreferenties aanbiedt, wordt voor de rest van dat venster geweigerd.",
+      "title": "Iemand op het netwerk, zonder account"
+    }
+  },
+  "security_verify": {
+    "crumb": "Zelf verifiëren",
+    "host": {
+      "config": "<strong>Lees de eigen schakelaars van de host</strong> in <code>/etc/sysmanage-agent.yaml</code>: <code>command_policy</code>, <code>script_execution</code>, <code>config_management</code> en <code>security</code>. Controleer daarna dat de agent ze niet kan wijzigen: <code>ls -l /etc/sysmanage-agent.yaml</code> moet <code>root</code> als eigenaar tonen, en <code>sudo -u sysmanage-agent touch /etc/sysmanage-agent.yaml</code> moet mislukken.",
+      "helper": "<strong>Lees de regels van de root-helper</strong> in <code>/etc/sysmanage-agent-helper.json</code>, en zijn beslissingen in het systeemlogboek, waar hij per beslissing één regel schrijft onder de naam <code>sysmanage-agent-helper</code>: <code>journalctl -t sysmanage-agent-helper</code> op systemd-hosts.",
+      "keys": "<strong>Bevestig dat hij handtekeningen afdwingt.</strong> Het logboek van de agent meldt <em>Opdrachtondertekeningssleutels van de server ontvangen; vanaf nu gehoorzaamt deze agent alleen opdrachten die ermee zijn ondertekend</em> zodra hij ze heeft, en <code>server_command_keys.json</code> staat in zijn sleutelmap.",
+      "listen": "<strong>Bevestig dat de agent geen poort opent:</strong> <code>ss -tlnp</code> (of elders <code>netstat -an</code>) toont geen luisterende TCP-socket voor hem.",
+      "sudoers": "<strong>Lees wat de agent als root mag uitvoeren.</strong> <code>sudo cat /etc/sudoers.d/sysmanage-agent</code> toont elke opdracht, en <code>sudo -l -U sysmanage-agent</code> laat zien hoe sudo dat zelf interpreteert. Vraag naar een specifieke escalatie met <code>sudo -l -U sysmanage-agent /usr/bin/find / -exec /bin/sh</code>: als die niet is toegestaan, toont sudo geen opdracht en eindigt het met een fout. De pakketbuilds controleren een lijst van zulke escalaties tegen het geïnstalleerde sudoers-bestand.",
+      "title": "Op een beheerde host"
+    },
+    "lead": "Hoe u op een draaiend systeem bevestigt wat deze pagina's beweren, zonder de documentatie op haar woord te geloven. Voer de tests die opdrachten versturen uit op een testserver, niet in productie.",
+    "meta_description": "Hoe een auditor de beveiligingsbeweringen van SysManage op een draaiend systeem bevestigt zonder de documentatie te vertrouwen: sudoers, het opdrachtbeleid, geweigerde opdrachten, handtekeningen en het auditspoor.",
+    "next": {
+      "harden": "<a href=\"hardening.html\">Hardeningsgids</a>: de instellingen die deze controles bevestigen.",
+      "scanning": "<a href=\"scanning.html\">Beveiligingsscanning</a>: de scanners en tests die bij elke wijziging draaien."
+    },
+    "refusals": {
+      "forged": "<strong>Een vervalste opdracht.</strong> Voeg op een testserver een opdracht voor een host rechtstreeks in de tabel van de berichtenwachtrij in. De agent logt <em>Opdrachtbericht van de server geweigerd</em> met de reden, bijvoorbeeld dat het niet is ondertekend, en voert niets uit.",
+      "policy": "<strong>Door het opdrachtbeleid.</strong> Stel op een testhost <code>command_policy: {allow: [inventory]}</code> in en herstart de agent, en herstart de host daarna vanuit SysManage. De agent logt dat zijn opdrachtbeleid geen <code>system</code>-opdrachten accepteert, de pagina van de host toont de geweigerde opdracht, en het auditlogboek legt die vast.",
+      "replay": "<strong>Een herhaalde opdracht.</strong> Kopieer een afgeleverde, ondertekende opdracht opnieuw in de wachtrij. De agent weigert haar omdat ze al eens is ontvangen, ook na een herstart, omdat hij de nonces die hij heeft gezien bewaart totdat de opdracht verloopt.",
+      "scripts": "<strong>Een script op een host met scriptuitvoering uitgeschakeld.</strong> Voer er vanuit SysManage een script op uit: het resultaat zegt dat scriptuitvoering op die host is uitgeschakeld.",
+      "title": "Een geweigerde opdracht zien"
+    },
+    "server": {
+      "audit": "<strong>Het auditspoor is intact.</strong> Roep als gebruiker met Auditlog bekijken <code>GET /api/v1/audit-log/chain/verify</code> aan. Het rapport telt de geverifieerde regels en toont bewerkte regels, gaten waar regels zijn verwijderd, en verbroken schakels waar ze anders zijn geordend. Regels die door een bewaarbeleid zijn verwijderd, worden gemeld als opgeschoond, niet als gaten, omdat het beleid een ondertekende markering schrijft van wat het verwijdert. Vergelijk de nieuwste regel die het rapporteert met de regels <em>Audit chain head</em> die de server naar zijn logboek schrijft, bewaard in uw eigen logcollector: regels die aan het eind zijn verwijderd, worden daar zichtbaar.",
+      "engines": "<strong>Engines zijn ondertekend.</strong> Elke enginebundel in de modulemap van de server bevat <code>MANIFEST.json</code> met de hash van elk bestand, en de handtekening daarvan in <code>MANIFEST.sig</code>. De sleutels die de server accepteert, staan in zijn broncode, in <code>backend/licensing/module_signature.py</code>. Een bundel die een controle niet doorstaat, wordt niet geladen, en de server logt waarom.",
+      "files": "<strong>Root bezit wat root uitvoert.</strong> De installatiemap en de Python-omgeving ervan zijn eigendom van root en niet beschrijfbaar voor het account van de server, en <code>/etc/sysmanage</code> is eigendom van root, waarbij alleen de map <code>certs</code> aan de server is overgelaten.",
+      "listen": "<strong>Eén listener.</strong> <code>ss -tlnp</code> toont nginx op openbare adressen, en de applicatie en OpenBAO alleen op de loopback-interface.",
+      "packages": "<strong>Pakketten zijn ondertekend.</strong> Op Debian en Ubuntu noemt de SysManage-bron in <code>/etc/apt/sources.list.d</code> zijn sleutelbos met <code>signed-by</code>; op RPM-systemen controleert <code>rpm -K</code> een gedownload pakket tegen de geïmporteerde SysManage-sleutel.",
+      "title": "Op de server"
+    },
+    "source": {
+      "p1": "De server en de agent zijn open source. De repository van de server bevat een gegenereerde inventaris van elke opdracht die de agent accepteert, wie die mag versturen en wat de invoer ervan valideert (<code>docs/security/command-inventory.md</code>), en een beoordeling van elke bewust krachtige functie met de bijbehorende maatregelen (<code>docs/security/deliberate-rce-features.md</code>). De build faalt wanneer de agent een opdracht accepteert die niet in de inventaris staat. <code>signed_command.py</code>, dat definieert wat een ondertekende opdracht is, is hetzelfde bestand in de repository's van de server en de agent.",
+      "title": "In de broncode"
+    },
+    "title": "Zelf verifiëren"
   }
 }

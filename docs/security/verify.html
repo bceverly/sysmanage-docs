@@ -1,0 +1,80 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Verify It Yourself - SysManage Security</title>
+    <meta name="description" data-i18n="security_verify.meta_description" data-i18n-attr="content" content="How an auditor confirms SysManage's security claims on a running system without trusting the documentation: sudoers, the command policy, refused commands, signatures and the audit trail.">
+    <link rel="stylesheet" href="/assets/css/style.css">
+    <link rel="icon" type="image/svg+xml" href="/assets/images/favicon.svg">
+</head>
+<body data-auto-header="documentation" data-auto-footer>
+    <!-- Header injected automatically by components.js -->
+
+    <main class="docs-main">
+        <div class="container">
+            <div class="docs-breadcrumb">
+                <a href="../" data-i18n="docs.auto.security.authentication.001">Documentation</a> > <a href="./" data-i18n="docs.auto.security.authentication.002">Security</a> > <span data-i18n="security_verify.crumb" data-i18n-html>Verify It Yourself</span>
+            </div>
+
+            <div class="docs-header">
+                <h1 data-i18n="security_verify.title" data-i18n-html>Verify It Yourself</h1>
+                <p data-i18n="security_verify.lead" data-i18n-html>How to confirm what these pages claim on a running system, without taking the documentation's word for it. Run the tests that send commands on a test server, not in production.</p>
+            </div>
+
+            <div class="docs-content">
+                <section class="docs-section">
+                    <h2 data-i18n="security_verify.host.title" data-i18n-html>On a Managed Host</h2>
+                    <ul>
+                        <li data-i18n="security_verify.host.sudoers" data-i18n-html><strong>Read what the agent may run as root.</strong> <code>sudo cat /etc/sudoers.d/sysmanage-agent</code> lists every command, and <code>sudo -l -U sysmanage-agent</code> shows what sudo itself makes of it. Ask about a specific escalation with <code>sudo -l -U sysmanage-agent /usr/bin/find / -exec /bin/sh</code>: when it is not allowed, sudo prints no command and exits with an error. The package builds check a list of such escalations against the installed sudoers file.</li>
+                        <li data-i18n="security_verify.host.helper" data-i18n-html><strong>Read the root helper's rules</strong> in <code>/etc/sysmanage-agent-helper.json</code>, and its decisions in the system log, where it writes one line per decision under the name <code>sysmanage-agent-helper</code>: <code>journalctl -t sysmanage-agent-helper</code> on systemd hosts.</li>
+                        <li data-i18n="security_verify.host.config" data-i18n-html><strong>Read the host's own switches</strong> in <code>/etc/sysmanage-agent.yaml</code>: <code>command_policy</code>, <code>script_execution</code>, <code>config_management</code> and <code>security</code>. Then check that the agent cannot change them: <code>ls -l /etc/sysmanage-agent.yaml</code> must show <code>root</code> as owner, and <code>sudo -u sysmanage-agent touch /etc/sysmanage-agent.yaml</code> must fail.</li>
+                        <li data-i18n="security_verify.host.listen" data-i18n-html><strong>Confirm the agent opens no port:</strong> <code>ss -tlnp</code> (or <code>netstat -an</code> elsewhere) shows no listening TCP socket for it.</li>
+                        <li data-i18n="security_verify.host.keys" data-i18n-html><strong>Confirm it enforces signatures.</strong> The agent's log says <em>Received the server's command-signing keys; from now on this agent obeys only commands signed with them</em> once it holds them, and <code>server_command_keys.json</code> is in its key directory.</li>
+                    </ul>
+                </section>
+
+                <section class="docs-section">
+                    <h2 data-i18n="security_verify.refusals.title" data-i18n-html>See a Command Refused</h2>
+                    <ul>
+                        <li data-i18n="security_verify.refusals.policy" data-i18n-html><strong>By the command policy.</strong> On a test host, set <code>command_policy: {allow: [inventory]}</code> and restart the agent, then reboot the host from SysManage. The agent logs that its command policy does not accept <code>system</code> commands, the host's page lists the refused command, and the audit log records it.</li>
+                        <li data-i18n="security_verify.refusals.forged" data-i18n-html><strong>A forged command.</strong> On a test server, insert a command for a host directly into the message queue table. The agent logs <em>Refused a command message from the server</em> with the reason, for example that it is not signed, and runs nothing.</li>
+                        <li data-i18n="security_verify.refusals.replay" data-i18n-html><strong>A replayed command.</strong> Copy a delivered, signed command into the queue again. The agent refuses it because it was already received once, also after a restart, since it keeps the nonces it has seen until the command expires.</li>
+                        <li data-i18n="security_verify.refusals.scripts" data-i18n-html><strong>A script on a host with script execution off.</strong> Run a script on it from SysManage: the result says script execution is turned off on that host.</li>
+                    </ul>
+                </section>
+
+                <section class="docs-section">
+                    <h2 data-i18n="security_verify.server.title" data-i18n-html>On the Server</h2>
+                    <ul>
+                        <li data-i18n="security_verify.server.listen" data-i18n-html><strong>One listener.</strong> <code>ss -tlnp</code> shows nginx on public addresses and the application and OpenBAO on the loopback interface only.</li>
+                        <li data-i18n="security_verify.server.files" data-i18n-html><strong>Root owns what root runs.</strong> The installation directory and its Python environment are owned by root and not writable by the server's account, and <code>/etc/sysmanage</code> is owned by root with only its <code>certs</code> directory left to the server.</li>
+                        <li data-i18n="security_verify.server.audit" data-i18n-html><strong>The audit trail is intact.</strong> As a user with View Audit Log, call <code>GET /api/v1/audit-log/chain/verify</code>. The report counts the verified entries and lists any edited entries, gaps where entries were deleted and broken links where they were reordered. Entries removed by a retention policy are reported as pruned, not as gaps, because the policy writes a signed marker of what it removes. Compare the newest entry it reports with the <em>Audit chain head</em> lines the server writes to its log, kept in your own log collector: entries removed from the end show there.</li>
+                        <li data-i18n="security_verify.server.engines" data-i18n-html><strong>Engines are signed.</strong> Each engine bundle in the server's modules directory carries <code>MANIFEST.json</code> with the hash of every file, and its signature in <code>MANIFEST.sig</code>. The keys the server accepts are in its source code, in <code>backend/licensing/module_signature.py</code>. A bundle that fails any check is not loaded, and the server logs why.</li>
+                        <li data-i18n="security_verify.server.packages" data-i18n-html><strong>Packages are signed.</strong> On Debian and Ubuntu, the SysManage source in <code>/etc/apt/sources.list.d</code> names its keyring with <code>signed-by</code>; on RPM systems <code>rpm -K</code> checks a downloaded package against the imported SysManage key.</li>
+                    </ul>
+                </section>
+
+                <section class="docs-section">
+                    <h2 data-i18n="security_verify.source.title" data-i18n-html>In the Source</h2>
+                    <p data-i18n="security_verify.source.p1" data-i18n-html>The server and the agent are open source. The server's repository holds a generated inventory of every command the agent accepts, who may send it and what validates its input (<code>docs/security/command-inventory.md</code>), and a review of every deliberately powerful feature with its controls (<code>docs/security/deliberate-rce-features.md</code>). The build fails when the agent accepts a command the inventory does not list. <code>signed_command.py</code>, which defines what a signed command is, is the same file in the server and agent repositories.</p>
+                </section>
+
+                <section class="next-steps">
+                    <h2 data-i18n="security_arch.next.title" data-i18n-html>Related Pages</h2>
+                    <ul>
+                        <li data-i18n="security_verify.next.harden" data-i18n-html><a href="hardening.html">Hardening Guide</a>: the settings these checks confirm.</li>
+                        <li data-i18n="security_verify.next.scanning" data-i18n-html><a href="scanning.html">Security Scanning</a>: the scanners and tests that run on every change.</li>
+                    </ul>
+                </section>
+            </div>
+        </div>
+    </main>
+
+    <!-- Footer injected automatically by components.js -->
+    <script src="/assets/js/components.js"></script>
+    <script src="/assets/js/i18n.js"></script>
+    <script src="/assets/js/main.js"></script>
+    <script src="/assets/js/navbar.js"></script>
+</body>
+</html>

@@ -55,8 +55,11 @@
                         <li data-i18n="docs.proplus.idp.oidc.scopes" data-i18n-html><code>oidc_scopes</code> -- space-separated, default <code>openid profile email</code>. Add <code>groups</code> (or your IdP's group claim scope) when you want role mapping.</li>
                         <li data-i18n="docs.proplus.idp.oidc.discovery" data-i18n-html><code>oidc_discovery_url</code> -- optional override for the well-known discovery doc. Defaults to <code>{issuer}/.well-known/openid-configuration</code>.</li>
                         <li data-i18n="docs.proplus.idp.oidc.group_claim" data-i18n-html><code>oidc_group_claim</code> -- name of the ID-token claim that lists the user's groups (default <code>groups</code>; some IdPs use <code>roles</code> or a custom name).</li>
+                        <li data-i18n="docs.proplus.idp.oidc.https" data-i18n-html>The issuer URL, and the discovery URL when you set one, must start with <code>https://</code>. Saving a provider with an <code>http://</code> address is refused with an error that says so, and a provider saved earlier with an <code>http://</code> issuer cannot start a sign-in until it is changed to <code>https://</code>.</li>
                     </ul>
                     <p data-i18n="docs.proplus.idp.oidc.flow" data-i18n-html>After the email step, the login page shows a <strong>Sign in with</strong> button for each provider the address may use. It sends the browser to <code>/api/auth/oidc/{provider_id}/start</code>, which 302s to the IdP's authorization endpoint with a CSRF-protecting <code>state</code> token. After the user signs in, the IdP returns to <code>/api/auth/oidc/{provider_id}/callback?code=…&amp;state=…</code> and the engine exchanges the code for an ID token. The <code>sub</code> claim is matched against the user's <code>external_subject</code> column to locate the local account.</p>
+                    <p data-i18n="docs.proplus.idp.oidc.verify" data-i18n-html>SysManage checks every ID token before it trusts it. The signature must verify against a signing key the provider publishes (the <code>jwks_uri</code> in its discovery document), with an algorithm the provider lists in <code>id_token_signing_alg_values_supported</code>, or <code>RS256</code> when it lists none. Only asymmetric algorithms are accepted: <code>RS256</code>, <code>RS384</code>, <code>RS512</code>, <code>PS256</code>, <code>PS384</code>, <code>PS512</code>, <code>ES256</code>, <code>ES384</code>, <code>ES512</code> and <code>EdDSA</code>. A token signed with <code>none</code> or with an HMAC algorithm is refused. The issuer, the audience (and the authorized party, <code>azp</code>, when the token names several audiences), the expiry and a nonce chosen for each sign-in must all match. The discovery document, the token endpoint and the key set must be served over <code>https://</code> as well.</p>
+                    <p data-i18n="docs.proplus.idp.oidc.keys" data-i18n-html>Signing keys are cached for an hour. A token signed with a key the cache does not hold makes SysManage fetch the key set again, at most once a minute, so routine key rotation at the provider needs no action.</p>
                 </section>
 
                 <section>
@@ -78,6 +81,7 @@
                         <li data-i18n="docs.proplus.idp.mfa.saml" data-i18n-html><strong>SAML:</strong> the assertion's <code>AuthnContextClassRef</code> must be one of <code>saml_mfa_authn_contexts</code>, one per line; empty means Microsoft Entra ID's <code>http://schemas.microsoft.com/claims/multipleauthn</code>. The AuthnRequest asks the IdP for that context.</li>
                     </ul>
                     <p data-i18n="docs.proplus.idp.mfa.refused" data-i18n-html>A refused sign-in lands on the login page with "Your identity provider did not confirm multi-factor sign-in", and the server log records the provider and what the token said instead.</p>
+                    <p data-i18n="docs.proplus.idp.mfa.local" data-i18n-html>Users who sign in through OIDC or SAML are not asked for SysManage's own second factor: the identity provider's multi-factor policy applies, and <strong>Require multi-factor sign-in</strong> is how SysManage insists on it. LDAP users sign in through SysManage's sign-in form, so SysManage's own multi-factor authentication applies to them.</p>
                 </section>
 
                 <section>
@@ -121,6 +125,12 @@
                         <li data-i18n="docs.proplus.idp.account.subject" data-i18n-html><code>external_subject</code> -- IdP-side stable identifier. For LDAP this is the user's full DN; for OIDC it's the <code>sub</code> claim. Used to re-link if the userid changes.</li>
                     </ul>
                     <p data-i18n="docs.proplus.idp.account.first_login" data-i18n-html>OIDC and SAML users need a sysmanage account linked to their identity before their first sign-in, unless the provider has JIT provisioning enabled; without one, the sign-in lands back on the login page saying so. LDAP users authenticate via the password form and follow the existing user-creation flow.</p>
+                </section>
+
+                <section>
+                    <h2 data-i18n="docs.proplus.idp.scim.title" data-i18n-html>SCIM Provisioning</h2>
+                    <p data-i18n="docs.proplus.idp.scim.intro" data-i18n-html>With SCIM turned on for a provider, the identity provider creates, updates and deactivates SysManage users itself through <code>/api/scim/v2/{provider_id}/Users</code>, authenticating with the provider's SCIM bearer token. Provisioned users are linked to the provider, so their first single sign-on finds them.</p>
+                    <p data-i18n="docs.proplus.idp.scim.linking" data-i18n-html>SCIM links accounts by email address. When the identity provider creates a user whose <code>userName</code> (the email address) matches an existing local SysManage account, SysManage links that account to the provider instead of creating a second one. Connect SCIM only to an identity provider you trust to assert email addresses. SysManage never links an administrator account, an account already linked to another provider, or an account a local administrator disabled: SCIM gets HTTP 409 for those. Just-in-time sign-in follows the same rules.</p>
                 </section>
 
                 <section>

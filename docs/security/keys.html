@@ -1,0 +1,150 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Trust and Keys - SysManage Security</title>
+    <meta name="description" data-i18n="security_keys.meta_description" data-i18n-attr="content" content="Every key and credential in a SysManage installation: where it lives, who holds it, what it opens, how it rotates, and what to do if it is lost or stolen.">
+    <link rel="stylesheet" href="/assets/css/style.css">
+    <link rel="icon" type="image/svg+xml" href="/assets/images/favicon.svg">
+</head>
+<body data-auto-header="documentation" data-auto-footer>
+    <!-- Header injected automatically by components.js -->
+
+    <main class="docs-main">
+        <div class="container">
+            <div class="docs-breadcrumb">
+                <a href="../" data-i18n="docs.auto.security.authentication.001">Documentation</a> > <a href="./" data-i18n="docs.auto.security.authentication.002">Security</a> > <span data-i18n="security_keys.crumb" data-i18n-html>Trust and Keys</span>
+            </div>
+
+            <div class="docs-header">
+                <h1 data-i18n="security_keys.title" data-i18n-html>Trust and Keys</h1>
+                <p data-i18n="security_keys.lead" data-i18n-html>Every key and credential that SysManage relies on: where it lives, who holds it, what it opens, and what happens if it is lost or stolen.</p>
+            </div>
+
+            <div class="docs-content">
+                <section class="docs-section">
+                    <h2 data-i18n="security_keys.server.title" data-i18n-html>On the Server</h2>
+                    <p data-i18n="security_keys.server.intro" data-i18n-html>The certificates directory is <code>/etc/sysmanage/certs</code> on Linux, macOS and the BSDs and <code>C:\ProgramData\SysManage\certs</code> on Windows. Include it, <code>/etc/sysmanage.yaml</code> and OpenBAO's files in the server's backup (see <a href="../administration/backup.html">Backing Up and Recovering the Server</a>), and keep that backup as safe as the server itself.</p>
+                    <table class="config-table">
+                        <thead><tr><th data-i18n="security_keys.th_key">Key</th><th data-i18n="security_keys.th_where">Where it lives</th><th data-i18n="security_keys.th_opens">What it opens</th><th data-i18n="security_keys.th_lost">If it is lost or stolen</th></tr></thead>
+                        <tbody>
+                            <tr>
+                                <td data-i18n="security_keys.cmd.name">Command-signing keys (Ed25519 and ML-DSA-87)</td>
+                                <td data-i18n="security_keys.cmd.where" data-i18n-html><code>server-command-keys.json</code> in the certificates directory, readable by the server alone. One set per installation.</td>
+                                <td data-i18n="security_keys.cmd.opens">Every command to every host that holds them. Each signature names one host.</td>
+                                <td data-i18n="security_keys.cmd.lost" data-i18n-html>Run <code>python -m backend.security.command_keys --replace</code> with the server's Python: the old key is withdrawn and a new one signs at once. For a planned change, <code>--rotate</code> announces the new key a day before it is used. See <a href="post-quantum.html">Planning the Move to Post-Quantum Cryptography</a>.</td>
+                            </tr>
+                            <tr>
+                                <td data-i18n="security_keys.identity.name">Server identity key (ML-DSA-87)</td>
+                                <td data-i18n="security_keys.identity.where" data-i18n-html><code>server-identity-mldsa.key</code> in the certificates directory.</td>
+                                <td data-i18n="security_keys.identity.opens">The post-quantum agent channel, and the signed document that tells agents which command keys to trust. Agents pin it.</td>
+                                <td data-i18n="security_keys.identity.lost" data-i18n-html>Treat it like the command keys: whoever holds it can announce command keys of their own. A new identity key must be pinned again on every agent; see <a href="pq-channel.html">The Post-Quantum Agent Channel</a>.</td>
+                            </tr>
+                            <tr>
+                                <td data-i18n="security_keys.ca.name">The server's certificate authority</td>
+                                <td data-i18n="security_keys.ca.where" data-i18n-html><code>ca.key</code> and <code>ca.crt</code> in the certificates directory.</td>
+                                <td data-i18n="security_keys.ca.opens">Every agent's client certificate, and the statement that tells agents which TLS keys their server uses. Agents pin it.</td>
+                                <td data-i18n="security_keys.ca.lost" data-i18n-html>Lost: agents refuse a server rebuilt with a new authority until their pins are reset (<a href="mtls.html">Agent Certificates and TLS</a>). Stolen: an attacker who can also intercept traffic could present a TLS key the agents accept. Commands would still need the command keys, and the post-quantum channel still needs the identity key.</td>
+                            </tr>
+                            <tr>
+                                <td data-i18n="security_keys.jwt.name">Session-signing secret</td>
+                                <td data-i18n="security_keys.jwt.where" data-i18n-html><code>security.jwt_secret</code> in <code>/etc/sysmanage.yaml</code> (owned by root, readable by the server's group) or in OpenBAO. Generated at installation; the server refuses to start with a published example value.</td>
+                                <td data-i18n="security_keys.jwt.opens" data-i18n-html>Signs every sign-in token and keys the audit log's hash chain. Unless their own keys are set, it also keys the encryption of stored second-factor secrets (<code>security.mfa_encryption_key</code>) and of other secrets kept in the database (<code>security.at_rest_encryption_key</code>).</td>
+                                <td data-i18n="security_keys.jwt.lost">Stolen: whoever holds it can sign in as anyone. Replace it, which ends every session. Audit entries sealed under the old secret still verify, because the server keeps the derived chain keys, never the secret, in <code>audit-chain-keys.json</code> in its state directory. Unless the two separate keys were set before those values were stored, replacing it also makes stored second factors and encrypted settings unreadable: users then set up their second factor again, and those settings are entered again. On a new installation, set both keys before anyone signs in.</td>
+                            </tr>
+                            <tr>
+                                <td data-i18n="security_keys.auditkeys.name">Audit chain keyring</td>
+                                <td data-i18n="security_keys.auditkeys.where" data-i18n-html><code>audit-chain-keys.json</code> in the server's state directory: <code>/var/lib/sysmanage</code> on Linux, macOS, FreeBSD and NetBSD, <code>/var/db/sysmanage</code> on OpenBSD, <code>C:\ProgramData\SysManage</code> on Windows. Set <code>security.audit_chain_keyring</code> in <code>/etc/sysmanage.yaml</code> to keep it elsewhere. Mode <code>0600</code>, owned by the server's account.</td>
+                                <td data-i18n="security_keys.auditkeys.opens">Verifying old audit entries, nothing more. It holds the chain key derived from each session-signing secret the server has sealed with, never a secret itself. After the secret is replaced, the retired keys only verify entries sealed before the change; new entries are always sealed with the key of the current secret.</td>
+                                <td data-i18n="security_keys.auditkeys.lost" data-i18n-html>Back it up with the server's other state (see <a href="../administration/backup.html">Backing Up and Recovering the Server</a>). Lost: entries sealed before the last change of the session-signing secret report an unknown key when the chain is verified; later entries are unaffected. Stolen: it cannot sign anyone in, but whoever can write both it and the database could forge seals on old entries, so protect it like the certificates directory.</td>
+                            </tr>
+                            <tr>
+                                <td data-i18n="security_keys.bao.name">OpenBAO tokens and unseal key</td>
+                                <td data-i18n="security_keys.bao.where" data-i18n-html>The root token and the unseal key are in <code>/var/lib/openbao/init.json</code>, readable by root alone. The server uses a separate least-privilege token, in <code>/etc/sysmanage/openbao-token</code>.</td>
+                                <td data-i18n="security_keys.bao.opens">The server's token reads and writes the server's own secrets, tenant database credentials and backup keys, and nothing else. The root token opens everything in OpenBAO.</td>
+                                <td data-i18n="security_keys.bao.lost" data-i18n-html>On a single machine the unseal key sits beside OpenBAO, so root on the server opens it. To keep it elsewhere, configure OpenBAO to unseal from another key service. Escrow a copy of <code>init.json</code> away from the server: without it, the secrets cannot be recovered.</td>
+                            </tr>
+                            <tr>
+                                <td data-i18n="security_keys.db.name">Database credentials</td>
+                                <td data-i18n="security_keys.db.where" data-i18n-html><code>/etc/sysmanage.yaml</code>. With multi-tenancy, each tenant's database credentials are short-lived leases from OpenBAO.</td>
+                                <td data-i18n="security_keys.db.opens">Every record the server keeps, including the audit log and the message queue.</td>
+                                <td data-i18n="security_keys.db.lost">Change the password in PostgreSQL and in the configuration. Rows written into the queue are not signed, so agents holding the command keys refuse them; an edited audit entry shows when the chain is verified.</td>
+                            </tr>
+                        </tbody>
+                    </table>
+                </section>
+
+                <section class="docs-section">
+                    <h2 data-i18n="security_keys.host.title" data-i18n-html>On Each Managed Host</h2>
+                    <p data-i18n="security_keys.host.intro" data-i18n-html>The agent keeps its keys in <code>/etc/sysmanage-agent</code> (<code>C:\ProgramData\SysManage</code> on Windows), readable only by the agent's account, and its token in its own database.</p>
+                    <table class="config-table">
+                        <thead><tr><th data-i18n="security_keys.th_key">Key</th><th data-i18n="security_keys.th_opens">What it opens</th><th data-i18n="security_keys.th_lost">If it is lost or stolen</th></tr></thead>
+                        <tbody>
+                            <tr>
+                                <td data-i18n="security_keys.token.name">Host token</td>
+                                <td data-i18n="security_keys.token.opens" data-i18n-html>Speaking to the server as this host, and only this host. Once the server has recorded the host's identity key, the token alone is not enough. See <a href="agent-identity.html">Agent Identity</a>.</td>
+                                <td data-i18n="security_keys.token.lost">Re-enroll the host from its page in SysManage. The server gives a one-time code; the agent that registers with it gets a new token, and the old one stops working at once.</td>
+                            </tr>
+                            <tr>
+                                <td data-i18n="security_keys.client.name">Client certificate key (EC P-256)</td>
+                                <td data-i18n="security_keys.client.opens">Mutual TLS for this host. Generated on the host; it never leaves it.</td>
+                                <td data-i18n="security_keys.client.lost">Revoke the host's certificate in SysManage; the server accepts only the serial number it last issued. Re-enrolling also clears it.</td>
+                            </tr>
+                            <tr>
+                                <td data-i18n="security_keys.agentpq.name">Host identity key (ML-DSA-87)</td>
+                                <td data-i18n="security_keys.agentpq.opens">The host's side of the post-quantum channel, and its proof of identity each time it asks the server for a connection.</td>
+                                <td data-i18n="security_keys.agentpq.lost" data-i18n-html>Lost: an administrator clears the recorded key on the server with <code>python -m backend.security.agent_pq_auth --forget HOST_ID</code>, and the host records its new key when it next connects. Stolen together with the token: re-enroll the host and clear its key the same way.</td>
+                            </tr>
+                            <tr>
+                                <td data-i18n="security_keys.pins.name">Pins and command keys</td>
+                                <td data-i18n="security_keys.pins.opens" data-i18n-html>Public keys, not secrets: the server identity the agent trusts (<code>server_pins.json</code>, <code>server_pq_channel.json</code>) and the command keys it accepts (<code>server_command_keys.json</code>). What matters is that nobody can change them, so no command, deployment or restore may write them.</td>
+                                <td data-i18n="security_keys.pins.lost" data-i18n-html>After a deliberate change of server, reset them with the agent's <code>pin_reset</code> tool.</td>
+                            </tr>
+                        </tbody>
+                    </table>
+                </section>
+
+                <section class="docs-section">
+                    <h2 data-i18n="security_keys.people.title" data-i18n-html>Credentials People Hold</h2>
+                    <ul>
+                        <li data-i18n="security_keys.people.enroll" data-i18n-html><strong>Enrollment tokens and registration keys</strong> let a new machine register. Enrollment tokens belong to one tenant, are stored only as a hash, and expire after 30 days unless whoever makes one chooses another lifetime, or none. A host registered with either is pending until approved, unless the registration key was made to approve automatically. Revoke one that may have leaked; the hosts it admitted stay.</li>
+                        <li data-i18n="security_keys.people.api" data-i18n-html><strong>API keys</strong> are stored as hashes, carry a scope (<code>read</code> can only read) and an expiry no more than a year away. For an account with a second factor, only a session that has passed it can create one.</li>
+                        <li data-i18n="security_keys.people.links" data-i18n-html><strong>Password-reset and invitation links</strong> carry a 256-bit token, stored as a hash, in the part of the address that browsers do not send to servers or proxies.</li>
+                    </ul>
+                </section>
+
+                <section class="docs-section">
+                    <h2 data-i18n="security_keys.vendor.title" data-i18n-html>Keys the Vendor Holds</h2>
+                    <ul>
+                        <li data-i18n="security_keys.vendor.engine" data-i18n-html><strong>The engine signing key</strong> (Ed25519, with ML-DSA-87 alongside) signs every licensed engine and plugin bundle when it is built. Its public keys are compiled into the server, so a key beside the modules can never vouch for them; changing it ships as a server release. Where it is kept, so that one compromised build machine is not enough to publish a signed engine, is still being decided.</li>
+                        <li data-i18n="security_keys.vendor.packages" data-i18n-html><strong>The package repository key</strong> signs the SysManage package repositories. Its public key is published with the installation instructions, and your package manager checks every package against it.</li>
+                        <li data-i18n="security_keys.vendor.license" data-i18n-html><strong>The license key</strong> signs license files. The server fetches the matching public key from the license service the first time it needs it and keeps a copy. A license decides which engines and features a server may use; it cannot make a server load an engine that is not signed.</li>
+                    </ul>
+                </section>
+
+                <section class="docs-section">
+                    <h2 data-i18n="security_keys.backup.title" data-i18n-html>Backup Keys (Professional and Above)</h2>
+                    <p data-i18n="security_keys.backup.p1" data-i18n-html>An encrypted backup policy has its own key pair (RSA-3072). Hosts and storage hosts receive only the public key, so they can write backups they cannot read. The secret key is kept in OpenBAO, under the tenant's own path. For a restore the agent fetches it once, over the encrypted connection, keeps it in a file only root can read and removes it when the restore ends. Keys are replaced with a new pair every 365 days by default, and older keys are kept while any backup still needs them.</p>
+                    <p data-i18n="security_keys.backup.p2" data-i18n-html>An administrator holding both backup roles can export the secret keys, sealed to a key of their own, for safekeeping outside SysManage. Do that, and keep the export with OpenBAO's escrowed files: a backup whose secret key is lost cannot be restored by anyone. On a multi-tenant server the operator can reach every tenant's backup keys; keys held only by the tenant are planned.</p>
+                </section>
+
+                <section class="next-steps">
+                    <h2 data-i18n="security_arch.next.title" data-i18n-html>Related Pages</h2>
+                    <ul>
+                        <li data-i18n="security_keys.next.ir" data-i18n-html><a href="incident-response.html">If Something Is Compromised</a>: what to rotate, in what order.</li>
+                        <li data-i18n="security_keys.next.secrets" data-i18n-html><a href="secrets-management.html">Secrets Management with OpenBAO</a>: the secrets you store and deploy.</li>
+                        <li data-i18n="security_keys.next.mtls" data-i18n-html><a href="mtls.html">Agent Certificates and TLS</a>: certificates, pinning and mutual TLS.</li>
+                    </ul>
+                </section>
+            </div>
+        </div>
+    </main>
+
+    <!-- Footer injected automatically by components.js -->
+    <script src="/assets/js/components.js"></script>
+    <script src="/assets/js/i18n.js"></script>
+    <script src="/assets/js/main.js"></script>
+    <script src="/assets/js/navbar.js"></script>
+</body>
+</html>

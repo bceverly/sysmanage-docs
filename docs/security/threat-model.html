@@ -1,0 +1,159 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Threat Model and Blast Radius - SysManage Security</title>
+    <meta name="description" data-i18n="security_threat.meta_description" data-i18n-attr="content" content="Each attacker SysManage is designed against, what it can reach, what stops it and what remains possible, and what a compromise of each component gives an attacker.">
+    <link rel="stylesheet" href="/assets/css/style.css">
+    <link rel="icon" type="image/svg+xml" href="/assets/images/favicon.svg">
+</head>
+<body data-auto-header="documentation" data-auto-footer>
+    <!-- Header injected automatically by components.js -->
+
+    <main class="docs-main">
+        <div class="container">
+            <div class="docs-breadcrumb">
+                <a href="../" data-i18n="docs.auto.security.authentication.001">Documentation</a> > <a href="./" data-i18n="docs.auto.security.authentication.002">Security</a> > <span data-i18n="security_threat.crumb" data-i18n-html>Threat Model and Blast Radius</span>
+            </div>
+
+            <div class="docs-header">
+                <h1 data-i18n="security_threat.title" data-i18n-html>Threat Model and Blast Radius</h1>
+                <p data-i18n="security_threat.lead" data-i18n-html>Each attacker SysManage is designed against: what it can reach, what stops it, and what remains possible. Then, component by component, what an attacker gets by compromising it.</p>
+            </div>
+
+            <div class="docs-content">
+                <div class="info-box">
+                    <p data-i18n="security_threat.honest" data-i18n-html><strong>How to read this page.</strong> It describes the code as it is, including what is not closed yet. Where a protection depends on a setting, the setting is named. The path each command takes is on <a href="architecture.html">Security Architecture</a>.</p>
+                </div>
+
+                <section class="docs-section">
+                    <h2 data-i18n="security_threat.attackers.title" data-i18n-html>Attackers</h2>
+
+                    <h3 data-i18n="security_threat.unauth.title" data-i18n-html>Someone on the network, with no account</h3>
+                    <ul>
+                        <li data-i18n="security_threat.unauth.reach" data-i18n-html><strong>Can reach:</strong> nginx on port 443 (and port 80, which only redirects), the sign-in page, and host registration, which needs no login because a new agent has no credentials yet. Before sign-in the server tells it only that it is SysManage, not its version or its engines. Managed hosts open no listening TCP port for the agent.</li>
+                        <li data-i18n="security_threat.unauth.stop" data-i18n-html><strong>What stops it:</strong> sign-in is throttled per address, and an account is locked after repeated failures. A registration creates only a host that is pending approval, which is sent nothing. A client address that presents 30 wrong enrollment credentials within 10 minutes is refused for the rest of that window.</li>
+                        <li data-i18n="security_threat.unauth.remains" data-i18n-html><strong>What remains possible:</strong> adding names to the list of hosts awaiting approval, up to a limit (500 by default, <code>security.max_pending_registrations</code>) beyond which registrations without a credential are refused; locking an account whose user name it knows by failing its sign-in, and ordinary denial of service against the web server.</li>
+                    </ul>
+
+                    <h3 data-i18n="security_threat.lowpriv.title" data-i18n-html>A signed-in user with few roles</h3>
+                    <ul>
+                        <li data-i18n="security_threat.lowpriv.reach" data-i18n-html><strong>Can reach:</strong> what its roles allow, in its own tenant.</li>
+                        <li data-i18n="security_threat.lowpriv.stop" data-i18n-html><strong>What stops it:</strong> every route that sends a command checks the role for that action, and generated tests run each such route as a user who holds every role except the one it needs and confirm the request is refused and nothing is queued. Only an administrator may change an administrator's account.</li>
+                        <li data-i18n="security_threat.lowpriv.remains" data-i18n-html><strong>What remains possible:</strong> anything its roles grant. A few read-only routes, such as asking hosts to resend their inventory, need only a sign-in; they are listed, each with its reason, in a file the build checks.</li>
+                    </ul>
+
+                    <h3 data-i18n="security_threat.token.title" data-i18n-html>A stolen session or API key</h3>
+                    <ul>
+                        <li data-i18n="security_threat.token.reach" data-i18n-html><strong>Can reach:</strong> everything its owner can, until it expires or is revoked. A second factor protects the sign-in, not a token already issued.</li>
+                        <li data-i18n="security_threat.token.stop" data-i18n-html><strong>What stops it:</strong> access tokens are short-lived, and the server checks on every request that the sign-in they belong to is still live, so signing out, changing the password or locking the account ends them. API keys are stored as hashes, can be limited to reading, and expire within a year at most. Fleet-wide actions can need a second person (Enterprise), and every change is in the audit log.</li>
+                        <li data-i18n="security_threat.token.remains" data-i18n-html><strong>What remains possible:</strong> acting as the owner until the token is revoked. Revoke API keys you no longer use, and keep administrator keys short-lived.</li>
+                    </ul>
+
+                    <h3 data-i18n="security_threat.mitm.title" data-i18n-html>A man in the middle on the agent connection</h3>
+                    <ul>
+                        <li data-i18n="security_threat.mitm.reach" data-i18n-html><strong>Can reach:</strong> the encrypted traffic between agents and the server.</li>
+                        <li data-i18n="security_threat.mitm.stop" data-i18n-html><strong>What stops it:</strong> TLS, the agent's pin of its server's certificate authority and key, the client certificate each agent presents, the post-quantum channel inside TLS, and the signature on every command. A middleman with a certificate that a trusted authority issued for your server's name is still refused, because its key is not the one the agent pinned.</li>
+                        <li data-i18n="security_threat.mitm.remains" data-i18n-html><strong>What remains possible:</strong> blocking traffic. An agent pins its server on first contact; an enrollment token from a current server carries the fingerprint of the server's identity, so even first contact is checked when you enroll with one. Setting <code>server.tls_inspection: true</code> on an agent turns pinning off for networks that re-sign all traffic; only the post-quantum channel and command signatures protect such an agent. An agent refuses <code>verify_ssl: false</code> unless it has already pinned its server.</li>
+                    </ul>
+
+                    <h3 data-i18n="security_threat.host.title" data-i18n-html>A compromised managed host</h3>
+                    <ul>
+                        <li data-i18n="security_threat.host.reach" data-i18n-html><strong>Can reach:</strong> that host's own credentials (its token, its client certificate and key and its post-quantum identity key), so it can speak to the server as that host and report anything about it.</li>
+                        <li data-i18n="security_threat.host.stop" data-i18n-html><strong>What stops it:</strong> every message it sends may only touch its own host. A host that reports another host's name is refused and audited, results for commands sent to other hosts are ignored, every field is checked and bounded before it is stored, and a host that floods the server slows only its own connection. Commands are signed for one host, so it cannot receive or replay another host's. What it reports is shown to administrators as text, never run as code in the browser, and audit exports escape anything that a spreadsheet would treat as a formula.</li>
+                        <li data-i18n="security_threat.host.remains" data-i18n-html><strong>What remains possible:</strong> false inventory for that host. A host that stores backups for others (a storage host) holds their repositories: with backup encryption (Professional and above) it holds only encrypted data it cannot read, and without it, it can read them. Either way it can delete or damage them, so keep an off-site copy. A host that runs virtual machines reports its guests. When it stops reporting one, SysManage marks that guest's host record inactive; it never deletes a host record because a parent said so.</li>
+                    </ul>
+
+                    <h3 data-i18n="security_threat.local.title" data-i18n-html>An unprivileged local user on a managed host</h3>
+                    <ul>
+                        <li data-i18n="security_threat.local.reach" data-i18n-html><strong>Can reach:</strong> nothing of the agent's. Where the agent runs unprivileged, its configuration file belongs to root and is readable only by the agent's group, its database and logs only by the agent, and its key directory only by the agent.</li>
+                        <li data-i18n="security_threat.local.stop" data-i18n-html><strong>What stops it:</strong> file ownership and modes, set by the package on every install and upgrade, and on Windows an access list that limits the agent's data directory to SYSTEM and Administrators.</li>
+                        <li data-i18n="security_threat.local.remains" data-i18n-html><strong>What remains possible:</strong> anything a local privilege escalation in the operating system gives. If it becomes the agent's account, see <a href="#blast-agent-account">the agent account</a> below.</li>
+                    </ul>
+
+                    <h3 data-i18n="security_threat.server.title" data-i18n-html>A compromised SysManage server</h3>
+                    <ul>
+                        <li data-i18n="security_threat.server.reach" data-i18n-html><strong>Can reach:</strong> every connected host, through validly signed commands. See <a href="#blast-server">the server</a> below for what that means on each host.</li>
+                        <li data-i18n="security_threat.server.stop" data-i18n-html><strong>What stops it:</strong> only what each host decides for itself, in its own configuration file, which no message from the server can change.</li>
+                        <li data-i18n="security_threat.server.remains" data-i18n-html><strong>What remains possible:</strong> on a host that accepts the default command policy, running code as root. Protect the server like a domain controller.</li>
+                    </ul>
+
+                    <h3 data-i18n="security_threat.tenant.title" data-i18n-html>A hostile tenant on a multi-tenant server</h3>
+                    <ul>
+                        <li data-i18n="security_threat.tenant.reach" data-i18n-html><strong>Can reach:</strong> its own tenant's hosts and data, with whatever roles its users hold there.</li>
+                        <li data-i18n="security_threat.tenant.stop" data-i18n-html><strong>What stops it:</strong> each tenant has its own database. Generated tests sign in as a user of one tenant who holds every role and name a host of another tenant on every route that sends commands: nothing is queued, and the routes that name the host in their path answer that it does not exist. Enrollment tokens belong to one tenant.</li>
+                        <li data-i18n="security_threat.tenant.remains" data-i18n-html><strong>What remains possible:</strong> using a share of the server's capacity. The operator who runs a multi-tenant server holds the keys of every tenant's encrypted backups; keys that only the tenant holds are planned.</li>
+                    </ul>
+
+                    <h3 data-i18n="security_threat.federation.title" data-i18n-html>A compromised federation site or controller</h3>
+                    <ul>
+                        <li data-i18n="security_threat.federation.site" data-i18n-html><strong>A site</strong> can report only for itself: results of commands sent to other sites, host records of other sites and their secret leases are refused, and what it sends is bounded. Every request between sites and their controller is signed over its method, path, body, time and a nonce, and checked against the certificate pinned when the site enrolled.</li>
+                        <li data-i18n="security_threat.federation.controller" data-i18n-html><strong>A controller</strong> can send policies and commands to its sites, and the sites carry them out on their hosts, within each host's own command policy and switches. A compromised controller is therefore close to a compromised server for every site that obeys it.</li>
+                        <li data-i18n="security_threat.federation.remains" data-i18n-html><strong>What remains possible:</strong> content that a site downloads from the controller for content lifecycle management is covered by the signed command that announces it, but the bytes themselves carry no hash yet.</li>
+                    </ul>
+
+                    <h3 data-i18n="security_threat.supply.title" data-i18n-html>A tampered package or engine bundle</h3>
+                    <ul>
+                        <li data-i18n="security_threat.supply.stop" data-i18n-html><strong>What stops it:</strong> a licensed engine loads only if its bundle carries a valid Ed25519 signature from a key compiled into the server and every file matches the signed manifest, with an ML-DSA-87 signature checked as well where the bundle has one; there is no switch to skip this. A server takes an engine update only when it is newer than the one it runs. Agent and server packages come from repositories signed with the SysManage key, and the agent updates itself only from the repository in its own configuration. The agent refuses to install a package from a URL.</li>
+                        <li data-i18n="security_threat.supply.remains" data-i18n-html><strong>What remains possible:</strong> a build machine that holds both the engine signing key and write access to the download store could publish a valid malicious engine. Moving signing away from the machines that publish is open work. See <a href="how-we-build.html">How SysManage Is Built</a>.</li>
+                    </ul>
+                </section>
+
+                <section class="docs-section">
+                    <h2 data-i18n="security_threat.blast.title" data-i18n-html>Blast Radius, Component by Component</h2>
+                    <p data-i18n="security_threat.blast.intro" data-i18n-html>What an attacker who fully controls each component gets, and what still bounds it.</p>
+
+                    <h3 id="blast-host" data-i18n="security_threat.blast.host.title" data-i18n-html>One managed host</h3>
+                    <p data-i18n="security_threat.blast.host.p" data-i18n-html>That host, and its identity toward the server. Not other hosts, not their commands, not other tenants. If it is a storage host, the backups stored on it (readable only when they are not encrypted). If it runs virtual machines, the guests on it.</p>
+
+                    <h3 id="blast-agent-account" data-i18n="security_threat.blast.account.title" data-i18n-html>The agent's account on a host</h3>
+                    <p data-i18n="security_threat.blast.account.p1" data-i18n-html>Where the agent runs as <code>sysmanage-agent</code>, that account holds the host's credentials, so it can speak to the server as the host. It can run what the sudoers file and the root helper allow: package operations from the repositories the host already uses, starting and stopping ordinary services (stopping a service is a denial of service SysManage accepts, since the agent needs it), and the commands its features use. Some sudoers rules still accept any arguments, such as mounting file systems, which the licensed engines' scripts use; until they are narrowed, treat the agent's account as able to become root. It cannot change its own configuration, the command policy, the sudoers file or the helper's rules, all of which belong to root, and it cannot forge the server's signature on a deployment step.</p>
+                    <p data-i18n="security_threat.blast.account.p2" data-i18n-html>Where the agent runs as root (Alpine Linux, OpenBSD, macOS) or SYSTEM (Windows), its account is the host.</p>
+
+                    <h3 id="blast-server" data-i18n="security_threat.blast.server.title" data-i18n-html>The SysManage server</h3>
+                    <p data-i18n="security_threat.blast.server.p1" data-i18n-html>The server holds the command-signing keys, its certificate authority, the database and its OpenBAO token. Whoever controls the server host can sign any command for any connected host, read everything hosts have reported and every secret the server can reach, and approve their own requests. This is stated plainly because it is true of every systems management product: the tool that can fix every host can damage every host.</p>
+                    <p data-i18n="security_threat.blast.server.p2" data-i18n-html>What still bounds it is on each host, out of the server's reach:</p>
+                    <ul>
+                        <li data-i18n="security_threat.blast.server.policy" data-i18n-html><strong>The command policy.</strong> A host whose policy accepts only <code>inventory</code> gives a compromised server nothing but its inventory. The default, <code>all</code>, accepts everything the edition offers, and that includes ways to run code as root even with scripts off: installing a package runs its installation scripts, and restores and deployments write files as root.</li>
+                        <li data-i18n="security_threat.blast.server.scripts" data-i18n-html><strong>Script execution</strong> (<code>script_execution.enabled</code>, off by default) and <strong>configuration management</strong> (<code>config_management.enabled</code>, on by default).</li>
+                        <li data-i18n="security_threat.blast.server.files" data-i18n-html><strong>Protected files.</strong> No command, deployment or restore may write the agent's configuration, keys, pins or database, so the server cannot widen a host's policy, move the host to another server or turn the signature check off.</li>
+                        <li data-i18n="security_threat.blast.server.helper" data-i18n-html><strong>The root helper's rules</strong>, in a root-owned file on hosts where the agent runs unprivileged, where each kind of privileged deployment can be turned off.</li>
+                    </ul>
+                    <p data-i18n="security_threat.blast.server.p3" data-i18n-html>Keep the server's logs and the agents' logs somewhere the server cannot rewrite, so that what a compromised server did can be reconstructed. See <a href="incident-response.html">If Something Is Compromised</a>.</p>
+
+                    <h3 data-i18n="security_threat.blast.operator.title" data-i18n-html>An operator account</h3>
+                    <p data-i18n="security_threat.blast.operator.p" data-i18n-html>Everything its roles allow, in the tenants it belongs to, recorded in the audit log under its name. An administrator account can do through the API what the server can do to hosts, within the same host-side limits. With four-eyes approval on (Enterprise), actions on more hosts than the threshold, and runs of commands that add up to more, wait for a second person. Require a second factor for every account that can change hosts.</p>
+
+                    <h3 data-i18n="security_threat.blast.tenant_admin.title" data-i18n-html>A tenant administrator</h3>
+                    <p data-i18n="security_threat.blast.tenant_admin.p" data-i18n-html>Its own tenant: its hosts, its data and its users. Not other tenants' databases or hosts. Server-wide settings and the tenant list need roles of their own (Manage Server Settings and Manage Tenants): keep those for the people who run the server, not for a tenant's administrators.</p>
+
+                    <h3 data-i18n="security_threat.blast.site.title" data-i18n-html>A federated site</h3>
+                    <p data-i18n="security_threat.blast.site.p" data-i18n-html>Its own hosts, as a server, and its own records at the controller. Not other sites, and not the controller's own hosts. A compromised controller reaches every site that obeys it.</p>
+
+                    <h3 data-i18n="security_threat.blast.license.title" data-i18n-html>The license server</h3>
+                    <p data-i18n="security_threat.blast.license.p" data-i18n-html>The license server checks licenses and hands out engine downloads. Whoever controls it can withhold engines and licenses, read customers' license records and, because servers take their license verification key from it, issue licenses that unlock features. It cannot make a SysManage server load an engine that the signing key did not sign, because bundles are signed when they are built and every server checks them against keys compiled into it. A server without a license key never contacts it, and an air-gapped server takes engines from media.</p>
+
+                    <h3 data-i18n="security_threat.blast.build.title" data-i18n-html>The build and publish chain</h3>
+                    <p data-i18n="security_threat.blast.build.p" data-i18n-html>Whoever can sign and publish can ship code to every installation that updates: a package signed with the repository key, or an engine signed with the engine key. This is the highest-value target in the system. Where the engine signing key lives, so that a single compromised build machine is not enough, is still being decided.</p>
+                </section>
+
+                <section class="next-steps">
+                    <h2 data-i18n="security_arch.next.title" data-i18n-html>Related Pages</h2>
+                    <ul>
+                        <li data-i18n="security_threat.next.harden" data-i18n-html><a href="hardening.html">Hardening Guide</a>: how to narrow each of these, step by step.</li>
+                        <li data-i18n="security_threat.next.agent" data-i18n-html><a href="agent-capabilities.html">What the Agent Can and Cannot Do</a>: the command classes behind the command policy.</li>
+                        <li data-i18n="security_threat.next.ir" data-i18n-html><a href="incident-response.html">If Something Is Compromised</a>: what to do for each case above.</li>
+                    </ul>
+                </section>
+            </div>
+        </div>
+    </main>
+
+    <!-- Footer injected automatically by components.js -->
+    <script src="/assets/js/components.js"></script>
+    <script src="/assets/js/i18n.js"></script>
+    <script src="/assets/js/main.js"></script>
+    <script src="/assets/js/navbar.js"></script>
+</body>
+</html>
