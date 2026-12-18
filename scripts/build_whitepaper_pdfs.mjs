@@ -18,7 +18,7 @@
 // deploy job (.github/workflows/deploy.yml) for the published site.
 
 import { createServer } from 'node:http';
-import { mkdir, open, readdir } from 'node:fs/promises';
+import { mkdir, open, readdir, readFile } from 'node:fs/promises';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { chromium } from 'playwright';

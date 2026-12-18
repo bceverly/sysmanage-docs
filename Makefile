@@ -1505,7 +1505,7 @@ ensure-js-lint-tools:
 # downloading a different major version instead of failing loudly.
 lint-js: ensure-js-lint-tools
 	@echo "=== eslint (first-party JS/MJS) ==="
-	@./node_modules/.bin/eslint assets/js/*.js real-screenshot.js screenshot-generator.js screenshots/capture.mjs
+	@./node_modules/.bin/eslint assets/js/*.js real-screenshot.js screenshot-generator.js screenshots/capture.mjs scripts/*.mjs
 	@echo "[OK] eslint passed"
 
 ensure-css-lint-tools:

@@ -51,9 +51,12 @@ const nodeGlobals = {
   setTimeout: 'readonly',
   clearTimeout: 'readonly',
   URL: 'readonly',
-  // `document` appears inside Playwright page.evaluate()/waitForFunction()
-  // callbacks, which execute in the browser page context, not in Node.
+  // `document`, `window` and `localStorage` appear inside Playwright
+  // page.evaluate()/waitForFunction()/addInitScript() callbacks, which
+  // execute in the browser page context, not in Node.
   document: 'readonly',
+  window: 'readonly',
+  localStorage: 'readonly',
 };
 
 module.exports = [
@@ -86,7 +89,7 @@ module.exports = [
     },
   },
   {
-    files: ['screenshots/**/*.mjs'],
+    files: ['screenshots/**/*.mjs', 'scripts/**/*.mjs'],
     languageOptions: {
       ecmaVersion: 2022,
       sourceType: 'module',
