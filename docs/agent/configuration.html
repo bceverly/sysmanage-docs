@@ -414,52 +414,28 @@ to a few seconds of delay. Allow WebSocket upgrades to
                     <div class="config-example">
                         <div class="code-block">
                             <pre><code>script_execution:
-  # Enable or disable script execution functionality
-  # Setting this to false completely disables script execution
+  # Turn on running scripts, shell commands and script plans the server
+  # sends.  Only a real yes (true) turns it on; anything else is off, and
+  # the agent reports to the server the value it enforces.  No server
+  # message can change it.
   enabled: false
 
-  # Maximum script execution timeout in seconds (default: 300 = 5 minutes)
-  # Scripts that run longer than this will be terminated
-  timeout: 300
+  # The longest a script may run, in seconds (default 3600).  The server
+  # sends each script's own timeout; a longer one is capped at this.
+  max_timeout: 3600
 
-  # Maximum number of concurrent script executions allowed
-  # This prevents resource exhaustion from multiple simultaneous scripts
-  max_concurrent: 3
-
-  # Allowed shells for script execution
-  # Only these shells will be permitted for script execution
+  # The shells the server offers for this host.  Not a limit the agent
+  # enforces: it runs a script in any shell it supports (bash, zsh, sh,
+  # ksh, powershell, cmd).
   allowed_shells:
-    - "bash"        # Default shell on most Linux systems
-    - "sh"          # POSIX shell
-    - "zsh"         # macOS default shell and popular Linux shell
+    - "bash"
+    - "sh"
+    - "zsh"
 
-  # User execution restrictions (only applies when agent runs as root)
-  user_restrictions:
-    # Allow script execution as different users (requires agent to run as root)
-    allow_user_switching: false
-
-    # List of users that scripts are allowed to run as
-    # Empty list means any user is allowed (if allow_user_switching is true)
-    allowed_users: []
-
-  # Security restrictions
   security:
-    # Prevent scripts from accessing sensitive files/directories
-    # This is advisory - actual enforcement depends on user permissions
-    restricted_paths:
-      - "/etc/passwd"
-      - "/etc/shadow"
-      - "/etc/ssh/"
-      - "/home/*/.ssh/"
-      - "/root/.ssh/"
-      - "*.key"
-      - "*.pem"
-
-    # Log all script executions for audit purposes
-    audit_logging: true
-
     # Run only scripts approved through the approval workflow
-    # (Professional+).  See "Requiring approval for scripts" below.
+    # (Professional+).  The agent refuses any other script; it does not
+    # queue it.  See "Requiring approval for scripts" below.
     require_approval: false</code></pre>
                         </div>
                     </div>
@@ -473,12 +449,41 @@ to a few seconds of delay. Allow WebSocket upgrades to
                         <h3 data-i18n="docs.auto.agent.configuration.120">Security Best Practices</h3>
                         <ul>
                             <li data-i18n="docs.auto.agent.configuration.121">Keep script execution disabled unless absolutely necessary</li>
-                            <li data-i18n="docs.auto.agent.configuration.122">Enable audit logging for compliance and security monitoring</li>
-                            <li data-i18n="docs.auto.agent.configuration.123">Restrict allowed shells to only those you need</li>
-                            <li data-i18n="docs.auto.agent.configuration.124">Use user restrictions to limit privilege escalation</li>
+                            <li data-i18n="docs.auto.agent.configuration.122">Review the agent log: it records every command the server sends and every refusal</li>
+                            <li data-i18n="docs.auto.agent.configuration.123">Remember that allowed_shells only sets the shells offered for the host; the agent does not enforce it</li>
+                            <li data-i18n="docs.auto.agent.configuration.124">Where the platform allows it, run the agent unprivileged so the root helper limits what it does as root</li>
                             <li data-i18n="docs.auto.agent.configuration.125">Enable approval requirements for sensitive environments</li>
                             <li data-i18n="docs.auto.agent.configuration.126">Regularly review script execution logs</li>
                         </ul>
+                    </div>
+                </section>
+
+                <section class="config-section">
+                    <h2 data-i18n="docs.agent_quarantine.h">Quarantine of System Files</h2>
+                    <p data-i18n="docs.agent_quarantine.p1" data-i18n-html>When a malware scan finds a file, an operator can quarantine it from SysManage. By default the agent refuses to quarantine a file under a system location: <code>/etc</code>, <code>/usr</code> (except <code>/usr/home</code>), <code>/bin</code>, <code>/sbin</code>, <code>/lib*</code>, <code>/boot</code>, <code>/System</code>, the kernel, and <code>C:\Windows</code> on Windows. SysManage then shows that the host does not allow quarantining system files.</p>
+                    <p data-i18n="docs.agent_quarantine.p2" data-i18n-html>A web shell in <code>/usr/bin</code> is still a web shell, so a host can allow it. Set <code>allow_system_paths: true</code> under <code>quarantine</code> in the host's own <code>sysmanage-agent.yaml</code> and restart the agent. The operator must still confirm each such file in SysManage, because removing a system file can stop the host from working.</p>
+                    <div class="config-example">
+                        <div class="code-block">
+                            <pre><code>quarantine:
+  # Allow quarantining a file under a system location, after the
+  # operator confirms it (default: false)
+  allow_system_paths: true</code></pre>
+                        </div>
+                    </div>
+                    <p data-i18n="docs.agent_quarantine.p3" data-i18n-html>Only the host's own file can allow it: no setting or command from the server can. Where the agent runs as the <code>sysmanage-agent</code> user, its root helper moves the file and checks its own rules, which that user cannot change. Set <code>"allow_system_paths": true</code> in the <code>quarantine</code> section of <code>sysmanage-agent-helper.json</code> as well (<code>/etc</code>, <code>/usr/local/etc</code> on FreeBSD, <code>/usr/pkg/etc</code> on NetBSD).</p>
+                    <p data-i18n="docs.agent_quarantine.p4" data-i18n-html>Some files are never quarantined, whatever the setting: the agent's own installation, state, logs and configuration, its sudoers or doas rules, its root helper and the helper's rules, <code>/proc</code>, <code>/sys</code>, <code>/dev</code> and <code>/run</code>, and on Windows the agent's folders. Symbolic links are never followed, a file with other hard links is refused, and the file must still match the SHA-256 the scan recorded.</p>
+                </section>
+
+                <section class="config-section">
+                    <h2 data-i18n="docs.agent_config_management.h">Configuration Management</h2>
+                    <p data-i18n="docs.agent_config_management.p1" data-i18n-html>A configuration profile from SysManage (an Ansible playbook, a DSC document, or a Puppet, Salt or Chef run) is code that runs on the host, as root or SYSTEM where the agent has it. It is not covered by <code>script_execution.enabled</code>. Configuration management is on by default, so existing installs keep working.</p>
+                    <p data-i18n="docs.agent_config_management.p2" data-i18n-html>To switch it off on a host, set <code>enabled: false</code> under <code>config_management</code> in the host's own <code>sysmanage-agent.yaml</code> and restart the agent. The agent then refuses every configuration profile and runs nothing, and SysManage shows configuration management as turned off in the host's agent configuration file. Only the host's own file can set it: no setting or command from the server can.</p>
+                    <div class="config-example">
+                        <div class="code-block">
+                            <pre><code>config_management:
+  # Apply configuration profiles from SysManage (default: true)
+  enabled: false</code></pre>
+                        </div>
                     </div>
                 </section>
 
@@ -562,9 +567,8 @@ logging:
 
 script_execution:
   enabled: true
-  timeout: 600
+  max_timeout: 600
   security:
-    audit_logging: true
     require_approval: true</code></pre>
                         </div>
                     </div>

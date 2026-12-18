@@ -17,8 +17,10 @@ this script writes every table that shows it, between markers:
 NAME is ``editions`` (capability x edition, with availability),
 ``platforms`` (capability x operating system), ``releases`` (operating
 system x release x architecture x install method), ``edition-summary``
-(a short count per edition for marketing pages) or ``parity`` (the agent's
-features on every platform, from data/parity.yaml -- see build_parity.py).
+(a short count per edition for marketing pages), ``parity`` (the agent's
+features on every platform, from data/parity.yaml -- see build_parity.py)
+or ``bundled`` (what the packages bundle and why, from
+data/bundled-components.yaml -- see build_bundled.py).
 Every label carries a ``data-i18n`` key under ``matrix.*`` (``parity.*``
 for the last), so `make i18n-resync` handles the words like any other page.
 
@@ -36,6 +38,7 @@ from pathlib import Path
 import yaml
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))
+import build_bundled  # noqa: E402  pylint: disable=wrong-import-position
 import build_parity  # noqa: E402  pylint: disable=wrong-import-position
 
 REPO = Path(__file__).resolve().parent.parent
@@ -220,6 +223,8 @@ BUILDERS = {
     "releases": releases_table, "edition-summary": edition_summary,
     # The agent's features on every platform, from data/parity.yaml.
     "parity": build_parity.parity_tables,
+    # What the packages bundle, from data/bundled-components.yaml.
+    "bundled": build_bundled.bundled_tables,
 }
 
 
@@ -269,7 +274,8 @@ def main() -> int:
     parser.add_argument("--check", action="store_true", help="fail if a page is out of date")
     args = parser.parse_args()
     data = yaml.safe_load(DATA.read_text(encoding="utf-8"))
-    errors = validate(data) + build_parity.validate(build_parity.load())
+    errors = (validate(data) + build_parity.validate(build_parity.load())
+              + build_bundled.validate(build_bundled.load()))
     if errors:
         print(f"ERROR: {DATA.relative_to(REPO)} is not valid:")
         for line in errors:

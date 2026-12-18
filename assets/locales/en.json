@@ -4826,7 +4826,7 @@
           "windows_title": "Windows targets",
           "windows_text": "Windows installs are GUI-only. Mount the ISO (right-click &rarr; Mount on Windows 10/11), open the <code>windows\\</code> folder, and double-click <code>sysmanage-x64.msi</code> or <code>sysmanage-arm64.msi</code> -- whichever matches the target's processor architecture.",
           "config_title": "Configure /etc/sysmanage.yaml",
-          "config_text": "Once the server install finishes, configure <code>/etc/sysmanage.yaml</code> using the online <a href=\"../../config-builder.html\">SysManage configuration builder</a>. One setting matters specifically for air-gap installs: set <code>api.host: 0.0.0.0</code> (so the API is reachable from the web UI on another machine -- binding to <code>localhost</code> only works for a single-host install). Then run the database migrations and start the service: <code>cd /opt/sysmanage &amp;&amp; sudo -u sysmanage .venv/bin/python -m alembic upgrade head &amp;&amp; sudo systemctl enable --now sysmanage</code>. After it starts, set the air-gap role from <strong>Settings → Server Role</strong> (pick <em>Air-Gap Repository</em> for the disconnected half) and restart -- the role now lives in the database, not a YAML key."
+          "config_text": "Once the server install finishes, configure <code>/etc/sysmanage.yaml</code> using the online <a href=\"../../config-builder.html\">SysManage configuration builder</a>. One setting matters specifically for air-gap installs: set <code>api.host: 0.0.0.0</code> (so the API is reachable from the web UI on another machine -- binding to <code>localhost</code> only works for a single-host install). Then run the database migrations and start the service: <code>sudo sysmanage-migrate &amp;&amp; sudo systemctl enable --now sysmanage</code>. After it starts, set the air-gap role from <strong>Settings → Server Role</strong> (pick <em>Air-Gap Repository</em> for the disconnected half) and restart -- the role now lives in the database, not a YAML key."
         },
         "contents": {
           "title": "What's Inside the Bundle",
@@ -5340,11 +5340,16 @@
         },
         "foureyes": {
           "flow": "A held restore shows on the card with what was asked for, from which snapshot and by whom. Another person approves or rejects it; the person who asked can only withdraw it. Approving sends exactly the restore that was asked for, after checking that the host can still take it. A request nobody approves expires after 24 hours. Every request, approval, rejection and withdrawal is audited.",
-          "intro": "With four-eyes approval on, a restore over a host's own files waits until someone else with the Restore Files role approves it. A restore into the agent's staging directory and every preview never wait. Turn it on with the switch on the <strong>Restores awaiting approval</strong> card, which needs the Manage Backups role. It is off until you turn it on, so a site with one administrator is never locked out of its own restores.",
+          "intro": "With four-eyes approval on, a restore over a host's own files waits until someone else with the Restore Files role approves it. A restore into the agent's staging directory and every preview never wait. Turn it on with the switch on the <strong>Requests awaiting approval</strong> card, which needs the Manage Backups role. It is off until you turn it on, so a site with one administrator is never locked out of its own restores.",
           "lapse": "If the license lapses, nothing is held and restores run as they do without the module.",
           "title": "Four-eyes approval of restores",
           "fig": "A restore over a host's files waits for a second person, who can approve it or reject it; decided requests stay listed.",
-          "kinds": "A restore of a host onto another host, a clone, a migration and a rebuild wait the same way whenever four-eyes approval is on, and so does wiping the old host, which is approved with the request that asks for it."
+          "kinds": "A restore of a host onto another host, a clone, a migration and a rebuild wait the same way whenever four-eyes approval is on, and so does wiping the old host, which is approved with the request that asks for it.",
+          "fleet_title": "Four-eyes approval of fleet-wide commands",
+          "fleet_intro": "A command aimed at many hosts at once can wait for a second person too. Turn on <strong>Commands aimed at many hosts at once need a second approver</strong> on the <strong>Requests awaiting approval</strong> card and set how many hosts at once go ahead without one (10 unless you change it). A command aimed at more hosts than that waits; one aimed at that many or fewer runs at once, and a command to a single host never waits. Changing this setting needs the Edit User Security Roles role. It is off until you turn it on, so a site with one administrator is never locked out of its own fleet.",
+          "fleet_what": "What waits: a command or shell command sent to every host or to every host of a platform, updates or operating system upgrades applied to the hosts you selected, launching a configuration job template, running an update profile now, repairing the package manager, deploying antivirus, equipping hosts for backup, installing smartmontools and resynchronizing clocks. The page that started it says that it waits for a second approver. Scheduled runs are not held: no one is there to approve them.",
+          "fleet_flow": "The request is stored exactly as it was asked, with the hosts it was aimed at, and shows on the card with what it does, how many hosts and who asked. Approving it needs the role the command itself needs (Run Script for a shell command, Apply Software Update for updates, and so on), and the person who asked can only withdraw it. Approving runs exactly that request on those hosts, never on hosts added since; if the job template or update profile was changed in the meantime, the approval is refused and the command must be asked for again. A request nobody approves expires after 24 hours. Every request, approval, rejection and withdrawal is audited.",
+          "fleet_lapse": "If the license lapses, nothing is held and commands run as they do without the module."
         },
         "header": {
           "subtitle": "The Enterprise <code>backup_ops_engine</code> module runs backups across a fleet and across sites. It builds on the <a href=\"../administration/fleet-backups.html\">fleet backups</a> every edition has and on <a href=\"fleet-backups-pro.html\">Fleet Backups (Professional+)</a>: whether each host could be restored in time, a second person's approval before a restore overwrites a host's files, snapshots kept on legal hold, several backup targets, off-site copies another site cannot delete, moving a host to another target with its backups, and backup policies set once for every site.",
@@ -5425,7 +5430,7 @@
           "intro": "A fleet restore puts the same paths back on many hosts at once -- after an incident that touched a whole group of servers, for example. On the Backups page, <strong>Fleet restores</strong> &gt; <strong>New fleet restore</strong>: name it, choose the hosts, list the paths (and any to leave out), and say where they go: a staging folder on each host, or over each host's own files, which you confirm. <strong>Preview only</strong> lists what would be restored and changes nothing.",
           "snapshot": "Each host restores from its own snapshot: its newest, or, when you give a time, its newest taken before that time -- the last good one before the incident. A host with no snapshot that old is skipped and says so.",
           "waves": "Hosts restore a few at a time (<strong>Hosts at a time</strong>, 5 unless you change it, at most 50), so the storage host is never overwhelmed; as each finishes, the next starts. Each host's restore is the same as one started from its own Backup card: the same checks, the same audit entry. A host that cannot take it -- not set up for backups, its storage unreachable -- is recorded with the reason and the others go on. <strong>Hosts</strong> on a job shows each host's state, the snapshot it restored from and any note. <strong>Cancel</strong> stops the hosts still waiting; restores already running finish.",
-          "foureyes": "With four-eyes approval on, a fleet restore over the hosts' own files waits as one request on the <strong>Restores awaiting approval</strong> card, naming the job and how many hosts it covers. Nothing is restored until someone else approves it, and a rejected, withdrawn or expired request never runs.",
+          "foureyes": "With four-eyes approval on, a fleet restore over the hosts' own files waits as one request on the <strong>Requests awaiting approval</strong> card, naming the job and how many hosts it covers. Nothing is restored until someone else approves it, and a rejected, withdrawn or expired request never runs.",
           "fig": "A restore of /etc/ssh on three hosts, each from its own newest snapshot before the bad change, with each host's result, and a preview."
         },
         "clone": {
@@ -5434,7 +5439,7 @@
           "how": "Nothing is exported and no image is copied anywhere. The storage host writes an installer seed for that one snapshot, and the new VM boots the Ubuntu Server installer of the host's release on it. The installer reads the snapshot straight from the storage host through restate-proxy, with a grant that reads that snapshot alone, once, for a few hours, then reinstalls the host's packages at their versions and restores its files.",
           "identity": "The copy has an identity of its own: its own host name, machine-id and SSH host keys, and a new network address. The source's SysManage agent settings and registration are left out, so the copy enrolls as a new host, approved automatically and shown as a virtual machine of the hypervisor host. The host the snapshot was taken from is never touched.",
           "seed": "The seed holds what the installer needs to read the snapshot (the grant's token, and for an encrypted repository the key that decrypts it) and the copy's enrollment token. It stays only on the hypervisor host, readable by root alone, and is removed when the install ends, whether or not it worked. The grant is good for one restore and expires within hours.",
-          "foureyes": "With four-eyes approval on, a clone waits on the <strong>Restores awaiting approval</strong> card until someone else with the Restore Files role approves it. Asking needs the Restore Files and Create Child Host roles. Every request, approval and clone is audited.",
+          "foureyes": "With four-eyes approval on, a clone waits on the <strong>Requests awaiting approval</strong> card until someone else with the Restore Files role approves it. Asking needs the Restore Files and Create Child Host roles. Every request, approval and clone is audited.",
           "limits": "For now a clone is of an Ubuntu x86_64 host, made on a KVM hypervisor host, from a target served through restate-proxy. A repository encrypted to the break-glass escrow key cannot be cloned: SysManage never holds that key.",
           "fig": "Cloning a host: the snapshot, the KVM hypervisor host, the new host's name, and optional memory and vCPUs.",
           "sizing": "A copy never takes more than its hypervisor host can give: at most half the hypervisor's memory and no more vCPUs than it has, whatever the snapshot or the request asks for, so a copy of a host as big as the hypervisor still installs. The copy boots for the first time only when its installer finished and shut the virtual machine down itself. If the installer stops before that, for example because the hypervisor ran out of memory, the clone fails and says why, and the empty virtual machine is never started.",
@@ -8794,9 +8799,9 @@
           "119": "⚠️ Security Notice:",
           "120": "Security Best Practices",
           "121": "Keep script execution disabled unless absolutely necessary",
-          "122": "Enable audit logging for compliance and security monitoring",
-          "123": "Restrict allowed shells to only those you need",
-          "124": "Use user restrictions to limit privilege escalation",
+          "122": "Review the agent log: it records every command the server sends and every refusal",
+          "123": "Remember that allowed_shells only sets the shells offered for the host; the agent does not enforce it",
+          "124": "Where the platform allows it, run the agent unprivileged so the root helper limits what it does as root",
           "125": "Enable approval requirements for sensitive environments",
           "126": "Regularly review script execution logs",
           "127": "Data Collection Configuration",
@@ -19331,6 +19336,18 @@
       "users": {
         "setup_email": "When you create an account without a password and email is enabled, SysManage emails the new user a link to set one. The email is in your language, since the new user has never signed in; once they use SysManage, their own language is remembered for later emails. See <a href=\"../server/configuration.html#email-language\">Email Language</a>."
       }
+    },
+    "agent_quarantine": {
+      "h": "Quarantine of System Files",
+      "p1": "When a malware scan finds a file, an operator can quarantine it from SysManage. By default the agent refuses to quarantine a file under a system location: <code>/etc</code>, <code>/usr</code> (except <code>/usr/home</code>), <code>/bin</code>, <code>/sbin</code>, <code>/lib*</code>, <code>/boot</code>, <code>/System</code>, the kernel, and <code>C:\\Windows</code> on Windows. SysManage then shows that the host does not allow quarantining system files.",
+      "p2": "A web shell in <code>/usr/bin</code> is still a web shell, so a host can allow it. Set <code>allow_system_paths: true</code> under <code>quarantine</code> in the host's own <code>sysmanage-agent.yaml</code> and restart the agent. The operator must still confirm each such file in SysManage, because removing a system file can stop the host from working.",
+      "p3": "Only the host's own file can allow it: no setting or command from the server can. Where the agent runs as the <code>sysmanage-agent</code> user, its root helper moves the file and checks its own rules, which that user cannot change. Set <code>\"allow_system_paths\": true</code> in the <code>quarantine</code> section of <code>sysmanage-agent-helper.json</code> as well (<code>/etc</code>, <code>/usr/local/etc</code> on FreeBSD, <code>/usr/pkg/etc</code> on NetBSD).",
+      "p4": "Some files are never quarantined, whatever the setting: the agent's own installation, state, logs and configuration, its sudoers or doas rules, its root helper and the helper's rules, <code>/proc</code>, <code>/sys</code>, <code>/dev</code> and <code>/run</code>, and on Windows the agent's folders. Symbolic links are never followed, a file with other hard links is refused, and the file must still match the SHA-256 the scan recorded."
+    },
+    "agent_config_management": {
+      "h": "Configuration Management",
+      "p1": "A configuration profile from SysManage (an Ansible playbook, a DSC document, or a Puppet, Salt or Chef run) is code that runs on the host, as root or SYSTEM where the agent has it. It is not covered by <code>script_execution.enabled</code>. Configuration management is on by default, so existing installs keep working.",
+      "p2": "To switch it off on a host, set <code>enabled: false</code> under <code>config_management</code> in the host's own <code>sysmanage-agent.yaml</code> and restart the agent. The agent then refuses every configuration profile and runs nothing, and SysManage shows configuration management as turned off in the host's agent configuration file. Only the host's own file can set it: no setting or command from the server can."
     }
   },
   "features": {
@@ -19574,7 +19591,7 @@
       "action_title": "What to do",
       "appearance": "Each affected module is listed individually with the alembic revision it requires and (if a row was readable) the current revision the database is at. Modules that fail this check are not loaded; the corresponding UI features remain unavailable until migrations catch up.",
       "appearance_title": "When the banner appears",
-      "description": "SysManage displays a yellow banner across the top of the UI when one or more Pro+ modules cannot load because the database schema is older than the module requires. The banner is a fallback safety net -- the normal upgrade procedure runs {{c1}} as part of installing a new release, and the banner only fires when that step was missed (e.g. when a Pro+ module is downloaded after an OSS upgrade but before migrations are applied).",
+      "description": "SysManage displays a yellow banner across the top of the UI when one or more Pro+ modules cannot load because the database schema is older than the module requires. The banner is a fallback safety net -- the normal upgrade procedure runs the database migrations ({{c1}}) as part of installing a new release, and the banner only fires when that step was missed (e.g. when a Pro+ module is downloaded after an OSS upgrade but before migrations are applied).",
       "endpoint": "The same data is exposed at {{c1}}; a non-empty {{c2}} array indicates pending migrations. Monitoring systems and pre-flight checks should poll this endpoint to detect schema drift before users see the banner.",
       "endpoint_title": "Programmatic check",
       "title": "Database migration banner",
@@ -23870,7 +23887,7 @@
       },
       "page_title": "Malware Detection - SysManage Professional+",
       "quarantine": {
-        "description": "Quarantine moves a file into a protected directory on its own host and makes it unreadable; it never deletes anything. The agent only moves the file if it still has the hash the scan saw, so a file that changed since the scan is left alone. Files in system locations need an explicit confirmation, because moving them can stop a host from working. The finding shows as quarantined only once the agent confirms the move. Restore puts the file back exactly where it was, with its original permissions, owner and timestamps -- and refuses if something else now occupies that path. Quarantine and restore need their own role, separate from scanning.",
+        "description": "Quarantine moves a file into a protected directory on its own host and makes it unreadable; it never deletes anything. The agent only moves the file if it still has the hash the scan saw, so a file that changed since the scan is left alone. Files in system locations need an explicit confirmation, because moving them can stop a host from working, and the host must allow it in its own agent configuration (quarantine.allow_system_paths); the agent's own files are never moved. The finding shows as quarantined only once the agent confirms the move. Restore puts the file back exactly where it was, with its original permissions, owner and timestamps -- and refuses if something else now occupies that path. Quarantine and restore need their own role, separate from scanning.",
         "title": "Quarantine and Restore"
       },
       "requirements": {
@@ -24108,6 +24125,10 @@
         "description": "Controls for OpenBAO vault and secrets operations (secrets management requires Professional or Enterprise).",
         "title": "Secrets Management"
       },
+      "server_settings": {
+        "description": "Controls for server-wide settings that every operator shares.",
+        "title": "Server Settings"
+      },
       "ubuntu_pro": {
         "description": "Controls for Ubuntu Pro subscription management.",
         "title": "Ubuntu Pro Management"
@@ -24195,6 +24216,12 @@
       "generate_pdf_report_desc": "Export reports as PDF documents",
       "lock_user": "Lock User",
       "lock_user_desc": "Lock user accounts to prevent access",
+      "manage_air_gap_collection": "Manage Air-Gap Collection",
+      "manage_air_gap_collection_desc": "Run the collector side: collection schedules, collection runs, media and bundle builds and downloads, and content view exports to media",
+      "manage_air_gap_repository": "Manage Air-Gap Repository",
+      "manage_air_gap_repository_desc": "Run the repository side: choose the import drive, ingest media, trust or remove collector keys, and manage agent install mirrors",
+      "manage_content_lifecycle": "Manage Content Lifecycle",
+      "manage_content_lifecycle_desc": "Create, edit, delete and reorder lifecycle environments and content views, and subscribe sites to an environment",
       "reboot_host": "Reboot Host",
       "reboot_host_desc": "Initiate host reboots",
       "reset_user_password": "Reset User Password",
@@ -24215,10 +24242,28 @@
       "stop_vault_desc": "Stop the OpenBAO vault service",
       "unlock_user": "Unlock User",
       "unlock_user_desc": "Unlock previously locked user accounts",
+      "view_air_gap": "View Air-Gap",
+      "view_air_gap_desc": "See air-gap bundles, collection schedules and runs, the import drive, ingest runs, local repositories and trusted collector keys",
+      "view_content_lifecycle": "View Content Lifecycle",
+      "view_content_lifecycle_desc": "See lifecycle environments, content views, versions, diffs, promotion lanes and site subscriptions",
       "view_host_details": "View Host Details",
       "view_host_details_desc": "Access detailed information about hosts",
       "view_report": "View Report",
-      "view_report_desc": "View reports in the web interface"
+      "view_report_desc": "View reports in the web interface",
+      "send_broadcast": "Send Broadcast",
+      "send_broadcast_desc": "Send one message, such as an inventory refresh, to every connected agent",
+      "manage_agent_configuration": "Manage Agent Configuration",
+      "manage_agent_configuration_desc": "Push logging, WebSocket and server connection settings to agents",
+      "manage_server_settings": "Manage Server Settings",
+      "manage_server_settings_desc": "Change the server settings, server role, federation role, agent certificate mode and trusted federation peers, and send a test email",
+      "manage_repository_mirrors": "Manage Repository Mirrors",
+      "manage_repository_mirrors_desc": "Create, edit, sync, snapshot, restore and delete repository mirrors, their platform settings, snaps and images, and set the default mirror for each platform",
+      "manage_package_profiles": "Manage Package Profiles",
+      "manage_package_profiles_desc": "Create, edit and delete package compliance profiles and check hosts against them",
+      "manage_report_templates": "Manage Report Templates",
+      "manage_report_templates_desc": "Create, edit and delete report templates and change the report branding (name, colors and logo)",
+      "manage_dynamic_secrets": "Manage Dynamic Secrets",
+      "manage_dynamic_secrets_desc": "Issue, revoke and reconcile short-lived dynamic secret leases"
     },
     "title": "Role-Based Access Control - SysManage"
   },
@@ -30097,7 +30142,8 @@
     },
     "bundle": {
       "title": "What the Packages Bundle, and Why",
-      "p1": "A package bundles a component only where the operating system's own cannot do what SysManage needs. Usually that is post-quantum key exchange: it needs OpenSSL 3.5 or later (or LibreSSL 4.3 or later), and the agent and the server use the TLS library their Python was built with."
+      "p1": "A package bundles a component only where the operating system's own cannot do what SysManage needs. Usually that is post-quantum key exchange: it needs OpenSSL 3.5 or later (or LibreSSL 4.3 or later), and the agent and the server use the TLS library their Python was built with.",
+      "inventory": "<strong>One list, checked on every change.</strong> Both products keep a single list of what their packages bundle: for each component, why the operating system cannot provide it, the releases that need it, where its version is pinned and what keeps it current. The tables below are generated from that list. A build check fails when a package pins a component the list does not explain, when two copies of a pinned version disagree, or when every release that needed a component has left support, so the bundle is removed rather than kept by habit."
     },
     "python": {
       "title": "A Private Python",
@@ -30135,7 +30181,7 @@
     },
     "server": {
       "title": "What the Server Bundles",
-      "p1": "On Linux and the BSDs the server can install <code>sysmanage-nginx</code>, nginx built with its own OpenSSL 3.5, where the system's nginx cannot do post-quantum key exchange (see <a href=\"post-quantum.html\">Planning the Move to Post-Quantum Cryptography</a>). On FreeBSD and NetBSD the server's private Python uses the same pins as the agent's, but it is not cross-compiled yet: it is built in a virtual machine of the release (emulated on processors other than amd64) and links the PostgreSQL client library and libjpeg from the operating system's packages, so the server's FreeBSD package depends on those packages and on nginx. The release also builds the server for FreeBSD riscv64 and powerpc64le this way, but FreeBSD has no package repository for those processors, so <code>pkg</code> cannot install those dependencies there. Bundling PostgreSQL, nginx and libjpeg in those packages is planned, and not built yet."
+      "p1": "On Linux and the BSDs the server can install <code>sysmanage-nginx</code>, nginx built with its own OpenSSL 3.5, where the system's nginx cannot do post-quantum key exchange (see <a href=\"post-quantum.html\">Planning the Move to Post-Quantum Cryptography</a>). On FreeBSD and NetBSD the server's private Python uses the same pins as the agent's. On amd64 it is built in a virtual machine of the release and links the PostgreSQL client library and libjpeg from the operating system's packages, so the server's FreeBSD package depends on those packages and on nginx. On the other processors (FreeBSD aarch64, riscv64 and powerpc64le; NetBSD aarch64 and riscv64) it is cross-compiled on Linux against the release's own base system and smoke-tested in a virtual machine of that release, with the PostgreSQL client library, libjpeg and c-ares built into it, because FreeBSD has no package repository for riscv64 and powerpc64le. nginx is not bundled for those processors yet."
     },
     "updates": {
       "title": "What That Means for Updates",
@@ -30168,6 +30214,263 @@
       "cross": "Native, emulated and cross-compiled builds, and how each is checked",
       "bundle": "The private Python, OpenSSL, <code>sudo</code> and <code>pkg</code>, and how they are updated",
       "link": "How SysManage Is Built"
+    }
+  },
+  "bundled": {
+    "h_agent": "What the agent bundles",
+    "col": {
+      "component": "Component",
+      "where": "Where",
+      "why": "Why it is bundled",
+      "needed": "Needed until these releases leave support",
+      "updates": "Updates",
+      "tool": "Tool",
+      "used_for": "Used for"
+    },
+    "c": {
+      "agent_python_deb": {
+        "name": "Python (python-build-standalone, OpenSSL 3.5), the sysmanage-agent-python package",
+        "where": "Ubuntu 22.04, 24.04 (amd64, arm64); Debian 12 (amd64, arm64)",
+        "reason": "The agent's TLS to the server uses the library its Python links, and only OpenSSL 3.5 or later can negotiate post-quantum key exchange. The generic repo.sysmanage.org agent .deb no longer carries a Python: it depends on \"libssl3t64 (>= 3.5) | libssl3 (>= 3.5) | sysmanage-agent-python\", so apt installs this package, built by installer/python/build-python-deb.sh into /opt/sysmanage-agent/python, only where the release's OpenSSL is older than 3.5.",
+        "needed": "Ubuntu 22.04, Ubuntu 24.04, Debian 12"
+      },
+      "agent_python_linux": {
+        "name": "Python (python-build-standalone, OpenSSL 3.5) inside the per-build Linux packages",
+        "where": "Ubuntu 22.04, 24.04; RHEL and compatibles 8, 9; Amazon Linux 2023; SLES 15.7",
+        "reason": "Each Launchpad series, RPM channel, Alpine package and the strict snap asks the build environment's python3 (installer/python/pinned_python.py decide) and carries the pinned build only where that Python is older than 3.11 or links OpenSSL older than 3.5 (LibreSSL older than 4.3).",
+        "needed": "Ubuntu 22.04, Ubuntu 24.04, RHEL and compatibles 8, RHEL and compatibles 9, Amazon Linux 2023, SLES 15.7"
+      },
+      "agent_python_macos": {
+        "name": "Python (python-build-standalone, OpenSSL 3.5) on macOS",
+        "where": "macOS (x86_64, aarch64)",
+        "reason": "A stock Mac's python3 is Apple's Python 3.9 with LibreSSL; the .pkg's postinstall (installer/macos-python/install-python-macos.sh) uses python3 on PATH only when it is 3.11+ with OpenSSL 3.5+ or LibreSSL 4.3+, and otherwise installs the pinned build, downloaded at install time unless SYSMANAGE_PYTHON_BUNDLE points at it.",
+        "needed": "macOS 15, macOS 26, macOS 27"
+      },
+      "agent_python_windows": {
+        "name": "Python (python-build-standalone, OpenSSL 3.5) in the Windows installers",
+        "where": "Windows (x64, arm64)",
+        "reason": "Windows ships no Python; the MSI carries the pinned build so the install needs none.",
+        "needed": "Windows"
+      },
+      "agent_python_windows_fallback": {
+        "name": "Python from python.org (Windows fallback installer)",
+        "where": "Windows (x64, arm64)",
+        "reason": "installer/windows/check-python.ps1 downloads it at install time only when no Python is found; the MSI carries its own, so a normal install never reaches it.",
+        "needed": "Windows"
+      },
+      "agent_python_bsd": {
+        "name": "CPython and OpenSSL, built from source (the BSD private Python)",
+        "where": "FreeBSD 14.5; FreeBSD 15.1 (riscv64, powerpc64le); NetBSD 10, 11",
+        "reason": "FreeBSD 14 and NetBSD 10 link OpenSSL 3.0, which cannot negotiate post-quantum key exchange, and python-build-standalone publishes no BSD builds. FreeBSD 15 riscv64 and powerpc64le have no package repository (no python312 to depend on). NetBSD 11 links OpenSSL 3.5 but is forced to bundle: no system-Python form of the NetBSD package exists yet.",
+        "needed": "FreeBSD 14, FreeBSD 15 (riscv64, powerpc64le), NetBSD 10, NetBSD 11"
+      },
+      "agent_sqlite_bsd": {
+        "name": "SQLite (in the BSD private Python)",
+        "where": "FreeBSD 14.5; FreeBSD 15.1 (riscv64, powerpc64le); NetBSD 10, 11",
+        "reason": "Linked into the private Python's sqlite3 module (the agent's local database); built with that Python.",
+        "needed": "FreeBSD 14, FreeBSD 15 (riscv64, powerpc64le), NetBSD 10, NetBSD 11"
+      },
+      "agent_libffi_bsd": {
+        "name": "libffi (in the BSD private Python)",
+        "where": "FreeBSD 14.5; FreeBSD 15.1 (riscv64, powerpc64le); NetBSD 10, 11",
+        "reason": "The private Python's ctypes and cffi need it; built with that Python.",
+        "needed": "FreeBSD 14, FreeBSD 15 (riscv64, powerpc64le), NetBSD 10, NetBSD 11"
+      },
+      "agent_libyaml_bsd": {
+        "name": "libyaml (PyYAML's C loader in the cross-built BSD runtimes)",
+        "where": "FreeBSD 14.5 (aarch64, riscv64, powerpc64le); FreeBSD 15.1 (riscv64, powerpc64le); NetBSD 10 (aarch64); NetBSD 11 (aarch64, riscv64)",
+        "reason": "Linked statically into PyYAML's extension in the runtimes cross-compiled on Linux (installer/cross), which cannot link the target's packages.",
+        "needed": "FreeBSD 14 (aarch64, riscv64, powerpc64le), FreeBSD 15 (riscv64, powerpc64le), NetBSD 10 (aarch64), NetBSD 11 (aarch64, riscv64)"
+      },
+      "agent_sudo_freebsd": {
+        "name": "sudo (the agent's private copy)",
+        "where": "FreeBSD 14.5, 15.1 (riscv64, powerpc64le)",
+        "reason": "The agent reaches privileged commands through sudo; FreeBSD publishes no package repository for riscv64 and powerpc64le, so security/sudo cannot be a dependency there.",
+        "needed": "FreeBSD 14 (riscv64, powerpc64le), FreeBSD 15 (riscv64, powerpc64le)"
+      },
+      "agent_pkg_freebsd": {
+        "name": "pkg(8), published beside the agent's packages",
+        "where": "FreeBSD 14.5, 15.1 (riscv64, powerpc64le)",
+        "reason": "A fresh FreeBSD has only the pkg bootstrapper, which downloads pkg from a repository riscv64 and powerpc64le do not have, so no package (ours included) could be installed there.",
+        "needed": "FreeBSD 14 (riscv64, powerpc64le), FreeBSD 15 (riscv64, powerpc64le)"
+      },
+      "agent_flatpak_python": {
+        "name": "CPython built from source in the Flatpak",
+        "where": "Flatpak (Freedesktop runtime) 25.08 (x86_64)",
+        "reason": "unknown: the manifest builds CPython from the pinned source against the Freedesktop runtime instead of using the runtime's own Python, and nothing in the repository records why.",
+        "needed": "Flatpak (Freedesktop runtime) 25.08"
+      },
+      "agent_dsc_windows": {
+        "name": "PowerShell DSC v3",
+        "where": "Windows (x64, arm64)",
+        "reason": "Windows does not ship DSC v3; the agent's configuration-management commands run it, so the MSI carries it.",
+        "needed": "Windows"
+      },
+      "agent_nssm_windows": {
+        "name": "NSSM (service manager)",
+        "where": "Windows (x64, arm64)",
+        "reason": "Runs the agent as a Windows service; Windows has no equivalent that runs a Python program as a service.",
+        "needed": "Windows"
+      },
+      "agent_vcredist_windows": {
+        "name": "Microsoft Visual C++ Redistributable (in the agent's .exe bundle)",
+        "where": "Windows (x64, arm64)",
+        "reason": "Compiled Python extensions need the VC++ runtime, which Windows does not always have; the bundle chains it before the MSI.",
+        "needed": "Windows"
+      },
+      "agent_wheels": {
+        "name": "Python dependency wheels (the agent's virtual environment)",
+        "where": "Every platform",
+        "reason": "The operating systems do not package the agent's Python dependencies at the versions it pins (security fixes), and an air-gapped install cannot reach PyPI, so packages carry the wheels (deb/rpm vendor/, Alpine, the BSD runtimes, the snap, the Flatpak).",
+        "needed": "Always"
+      },
+      "server_python_linux": {
+        "name": "Python (python-build-standalone) for the server .deb",
+        "where": "Ubuntu 22.04",
+        "reason": "The server needs Python 3.11+ (its dependencies' security fixes ship only for 3.11+); Ubuntu 22.04 ships 3.10 and its python3.11 is an unpatched release candidate. installer/python/install-python-linux.sh installs the pinned build at install time where the system's is older.",
+        "needed": "Ubuntu 22.04"
+      },
+      "server_python_windows": {
+        "name": "Python (python-build-standalone, OpenSSL 3.5) in the server MSI",
+        "where": "Windows (x64, arm64)",
+        "reason": "Windows ships no Python; the MSI carries it so the install needs none.",
+        "needed": "Windows"
+      },
+      "server_python_windows_fallback": {
+        "name": "Python from python.org (Windows fallback installer)",
+        "where": "Windows (x64, arm64)",
+        "reason": "installer/windows/check-python.ps1 downloads it at install time only when no Python 3.9+ is found; the MSI carries its own, so a normal install never reaches it.",
+        "needed": "Windows"
+      },
+      "server_python_snap": {
+        "name": "CPython built from source in the server snap",
+        "where": "Ubuntu 22.04 (amd64)",
+        "reason": "The snap's base, core22 (Ubuntu 22.04), has Python 3.10; the server needs 3.11+.",
+        "needed": "Ubuntu 22.04"
+      },
+      "server_nginx_snap": {
+        "name": "nginx-light staged into the server snap",
+        "where": "Ubuntu 22.04 (amd64)",
+        "reason": "A snap must carry its own web server; it is Ubuntu 22.04's package, staged as is.",
+        "needed": "Ubuntu 22.04"
+      },
+      "server_python_bsd": {
+        "name": "CPython and OpenSSL, built from source (the server's BSD private Python)",
+        "where": "FreeBSD 14.5; FreeBSD 15.1 (riscv64, powerpc64le); NetBSD 10, 11",
+        "reason": "The same reason and the same pins as the agent's: OpenSSL 3.0 on FreeBSD 14 and NetBSD 10, no package repository on FreeBSD riscv64 and powerpc64le, and no system-Python form of the NetBSD package yet.",
+        "needed": "FreeBSD 14, FreeBSD 15 (riscv64, powerpc64le), NetBSD 10, NetBSD 11"
+      },
+      "server_sqlite_bsd": {
+        "name": "SQLite (in the server's BSD private Python)",
+        "where": "FreeBSD 14.5; FreeBSD 15.1 (riscv64, powerpc64le); NetBSD 10, 11",
+        "reason": "Linked into the private Python's sqlite3 module; built with that Python.",
+        "needed": "FreeBSD 14, FreeBSD 15 (riscv64, powerpc64le), NetBSD 10, NetBSD 11"
+      },
+      "server_libffi_bsd": {
+        "name": "libffi (in the server's BSD private Python)",
+        "where": "FreeBSD 14.5; FreeBSD 15.1 (riscv64, powerpc64le); NetBSD 10, 11",
+        "reason": "The private Python's ctypes and cffi need it; built with that Python.",
+        "needed": "FreeBSD 14, FreeBSD 15 (riscv64, powerpc64le), NetBSD 10, NetBSD 11"
+      },
+      "server_libyaml_bsd": {
+        "name": "libyaml (PyYAML's C loader in the cross-built BSD runtimes)",
+        "where": "FreeBSD 14.5 (aarch64, riscv64, powerpc64le); FreeBSD 15.1 (riscv64, powerpc64le); NetBSD 10 (aarch64); NetBSD 11 (aarch64, riscv64)",
+        "reason": "Linked statically into PyYAML's extension in the runtimes cross-compiled on Linux, which cannot link the target's packages.",
+        "needed": "FreeBSD 14 (aarch64, riscv64, powerpc64le), FreeBSD 15 (riscv64, powerpc64le), NetBSD 10 (aarch64), NetBSD 11 (aarch64, riscv64)"
+      },
+      "server_libpq_bsd": {
+        "name": "libpq (PostgreSQL client library, in psycopg's C extension)",
+        "where": "FreeBSD 14.5 (aarch64, riscv64, powerpc64le); FreeBSD 15.1 (riscv64, powerpc64le); NetBSD 10 (aarch64); NetBSD 11 (aarch64, riscv64)",
+        "reason": "Built static by installer/cross/server-deps.sh for the cross-compiled runtimes: the runtime may not carry a run path, and FreeBSD riscv64 / powerpc64le have no packages to depend on.",
+        "needed": "FreeBSD 14 (aarch64, riscv64, powerpc64le), FreeBSD 15 (riscv64, powerpc64le), NetBSD 10 (aarch64), NetBSD 11 (aarch64, riscv64)"
+      },
+      "server_libjpeg_bsd": {
+        "name": "libjpeg-turbo (in Pillow)",
+        "where": "FreeBSD 14.5 (aarch64, riscv64, powerpc64le); FreeBSD 15.1 (riscv64, powerpc64le); NetBSD 10 (aarch64); NetBSD 11 (aarch64, riscv64)",
+        "reason": "Built static for the cross-compiled runtimes (no run path; no packages on FreeBSD riscv64 / powerpc64le).",
+        "needed": "FreeBSD 14 (aarch64, riscv64, powerpc64le), FreeBSD 15 (riscv64, powerpc64le), NetBSD 10 (aarch64), NetBSD 11 (aarch64, riscv64)"
+      },
+      "server_cares_bsd": {
+        "name": "c-ares (in grpcio)",
+        "where": "FreeBSD 14.5 (aarch64, riscv64, powerpc64le); FreeBSD 15.1 (riscv64, powerpc64le); NetBSD 10 (aarch64); NetBSD 11 (aarch64, riscv64)",
+        "reason": "grpcio's own bundled c-ares has no NetBSD configuration; built static for the cross-compiled runtimes.",
+        "needed": "FreeBSD 14 (aarch64, riscv64, powerpc64le), FreeBSD 15 (riscv64, powerpc64le), NetBSD 10 (aarch64), NetBSD 11 (aarch64, riscv64)"
+      },
+      "server_rust_crates_bsd": {
+        "name": "Rust crates libc and mio (compiled into watchfiles)",
+        "where": "FreeBSD 14.5 (aarch64, riscv64, powerpc64le); FreeBSD 15.1 (riscv64, powerpc64le); NetBSD 10 (aarch64); NetBSD 11 (aarch64, riscv64)",
+        "reason": "watchfiles 1.1.0's Cargo.lock pins libc and mio versions with no NetBSD riscv64 support (and a wrong kevent type on NetBSD); the cross build moves them in the lock, so their code ships inside watchfiles.",
+        "needed": "FreeBSD 14 (aarch64, riscv64, powerpc64le), FreeBSD 15 (riscv64, powerpc64le), NetBSD 10 (aarch64), NetBSD 11 (aarch64, riscv64)"
+      },
+      "server_sysmanage_nginx": {
+        "name": "sysmanage-nginx (nginx with OpenSSL 3.5, PCRE2 and zlib linked in)",
+        "where": "Ubuntu; Debian; RHEL and compatibles; Alpine Linux (x86_64, aarch64); FreeBSD (amd64); NetBSD (amd64); OpenBSD 7.9, 8.0 (amd64)",
+        "reason": "An optional package for the releases whose own nginx links an OpenSSL older than 3.5 and so cannot offer post-quantum key exchange; the server's postinstall points at it.",
+        "needed": "Ubuntu 22.04, Ubuntu 24.04, Debian 12, RHEL and compatibles 8, RHEL and compatibles 9, Amazon Linux 2023, SLES 15.7, FreeBSD 14, NetBSD 10"
+      },
+      "server_nginx_windows": {
+        "name": "nginx for Windows (nginx.org's build)",
+        "where": "Windows (x64, arm64)",
+        "reason": "Windows ships no web server, and the backend serves no static files, so a Windows install has no console without it.",
+        "needed": "Windows"
+      },
+      "server_openbao": {
+        "name": "OpenBAO (secrets broker)",
+        "where": "Every platform",
+        "reason": "The server's secrets broker. No supported operating system packages it except FreeBSD's ports (installer/freebsd/post-install.sh tries `pkg install openbao` first); everywhere else the installers fetch the pinned upstream release, checked against installer/openbao/bao-sha256.txt.",
+        "needed": "Always"
+      },
+      "server_nssm_windows": {
+        "name": "NSSM (service manager), vendored nssm.exe",
+        "where": "Windows (x64, arm64)",
+        "reason": "Runs the server as a Windows service; nssm.cc is often unreachable, so the binary is kept in the repository.",
+        "needed": "Windows"
+      },
+      "server_libpq_windows_arm64": {
+        "name": "libpq and its OpenSSL / zlib / lz4 DLLs (Windows ARM64)",
+        "where": "Windows (arm64)",
+        "reason": "psycopg has no binary wheel for Windows ARM64, so the pure-Python psycopg needs an ARM64 libpq at run time; the MSI carries vcpkg's build.",
+        "needed": "Windows"
+      },
+      "server_wheels": {
+        "name": "Python dependency wheels (the server's virtual environment)",
+        "where": "Every platform",
+        "reason": "The operating systems do not package the server's dependencies at the versions it pins; packages carry wheels where PyPI has none for the processor (deb riscv64 / ppc64el / s390x), where the install must be offline (rpm vendor/, Windows wheels.zip, Alpine, the OpenBSD distfile, the BSD runtimes) or both.",
+        "needed": "Always"
+      }
+    },
+    "updates": {
+      "auto": "A pull request opens on its own",
+      "hand": "Moved by hand",
+      "partly": "Partly automatic"
+    },
+    "h_server": "What the server bundles",
+    "h_build": "Used only to build the packages",
+    "t": {
+      "rust_nightly": {
+        "name": "Rust nightly with rust-src (-Zbuild-std for tier-3 BSD targets)",
+        "used": "Cross-compiling the Rust extensions (cryptography, pydantic-core, watchfiles) of the BSD runtimes."
+      },
+      "crossenv_tools": {
+        "name": "crossenv, wheel, packaging, CMake and Ninja",
+        "used": "The cross build's Python environment and libjpeg-turbo's CMake build."
+      },
+      "cross_build_backends": {
+        "name": "Build backends for the cross-compiled wheels",
+        "used": "Building the BSD runtimes' sdists (installer/cross/build-backends.txt, cross-backends.txt)."
+      },
+      "bsd_sysroots": {
+        "name": "FreeBSD and NetBSD base-system archives (sysroots)",
+        "used": "The sysroot each cross build compiles against (installer/cross/targets \"set\" lines)."
+      },
+      "nodejs_snap": {
+        "name": "Node.js (server snap frontend build)",
+        "used": "Building the web UI inside the snap build; not staged into the snap."
+      },
+      "ci_container_images": {
+        "name": "Container images pinned by digest in the workflows",
+        "used": "malcontent, binfmt, buildkit, cosign, semgrep and test images in CI."
+      }
     }
   }
 }
