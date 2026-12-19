@@ -48,7 +48,12 @@ MARKER = re.compile(
     re.S,
 )
 ORDER = ["community", "professional", "enterprise", "saas"]
-CELL = {True: "yes", False: "no", "yes": "yes", "no": "no", "partial": "partial"}
+CELL = {True: "yes", False: "no", "yes": "yes", "no": "no", "partial": "partial", "na": "na"}
+# "na" (does not apply): the operating system has no such thing (Ubuntu Pro off
+# Ubuntu, FIPS mode on macOS), as opposed to "no", a gap SysManage could close.
+# Its reason is the cell's own note or, shared by every "na" cell of the row,
+# the row's ``notes: {na: ...}``.
+NA_NOTE = "na"
 
 
 def esc(text: str) -> str:
@@ -100,15 +105,55 @@ def editions_table(data: dict) -> str:
     return "\n".join(out)
 
 
+def _cell_note(row: dict, plat_id: str, value: str):
+    """(footnote id suffix, text) of one platform cell, or None."""
+    notes = row.get("notes") or {}
+    if notes.get(plat_id):
+        return plat_id, notes[plat_id]
+    if value == "na" and notes.get(NA_NOTE):
+        return NA_NOTE, notes[NA_NOTE]
+    return None
+
+
+def _value_html(value: str) -> str:
+    if value == "na":
+        return ('<span class="mk" aria-hidden="true">-</span>'
+                '<span class="sr-only" data-i18n="matrix.value.na">Does not apply</span>')
+    words = {"yes": "Yes", "partial": "Partial", "no": "No"}
+    return span("matrix.value." + value, words[value])
+
+
+def _note_label(plat_id: str, plats: list) -> str:
+    if plat_id == NA_NOTE:
+        return span("matrix.value.na", "Does not apply")
+    name = next(p["name"] for p in plats if p["id"] == plat_id)
+    return span("matrix.platform." + plat_id, name)
+
+
+def _platform_cell(row: dict, plat_id: str, notes: list, numbers: dict) -> str:
+    """One capability x platform cell; its footnote goes on ``notes``."""
+    value = CELL[row["os"][plat_id]]
+    found = _cell_note(row, plat_id, value)
+    mark = ""
+    if found:
+        # A row's shared "na" note is listed once, however many cells point
+        # at it.
+        key = (row["id"], found[0])
+        if key not in numbers:
+            notes.append((row, found[0], found[1]))
+            numbers[key] = len(notes)
+        mark = f'<sup><a href="#n-{row["id"]}-{found[0]}">{numbers[key]}</a></sup>'
+    return f'<td class="pf pf-{value}">{_value_html(value)}{mark}</td>'
+
+
 def platforms_table(data: dict) -> str:
     plats = data["platforms"]
-    words = {"yes": "Yes", "partial": "Partial", "no": "No"}
     out = ['<div class="matrix-wrap"><table class="matrix-table platforms">', "<thead><tr>",
            f'<th scope="col">{span("matrix.col.capability", "Capability")}</th>']
     for plat in plats:
         out.append(f'<th scope="col">{span("matrix.platform." + plat["id"], plat["name"])}</th>')
     out.append("</tr></thead><tbody>")
-    notes = []
+    notes, numbers = [], {}
     for group in data["groups"]:
         rows = [r for r in group["rows"] if r.get("os") and r["status"] != "planned"]
         if not rows:
@@ -118,21 +163,15 @@ def platforms_table(data: dict) -> str:
         for row in rows:
             out.append(f'<tr><th scope="row">{span("matrix.cap." + row["id"], row["name"])}</th>')
             for plat in plats:
-                value = CELL[row["os"][plat["id"]]]
-                note = (row.get("notes") or {}).get(plat["id"])
-                mark = ""
-                if note:
-                    notes.append((row, plat, note))
-                    mark = f'<sup><a href="#n-{row["id"]}-{plat["id"]}">{len(notes)}</a></sup>'
-                out.append(f'<td class="pf pf-{value}">{span("matrix.value." + value, words[value])}{mark}</td>')
+                out.append(_platform_cell(row, plat["id"], notes, numbers))
             out.append("</tr>")
     out.append("</tbody></table></div>")
     if notes:
         out.append('<ol class="matrix-notes">')
-        for row, plat, note in notes:
-            out.append(f'<li id="n-{row["id"]}-{plat["id"]}"><strong>'
-                       f'{span("matrix.platform." + plat["id"], plat["name"])}</strong>: '
-                       f'{span("matrix.note." + row["id"] + "." + plat["id"], note)}</li>')
+        for row, key, note in notes:
+            out.append(f'<li id="n-{row["id"]}-{key}"><strong>'
+                       f'{_note_label(key, plats)}</strong>: '
+                       f'{span("matrix.note." + row["id"] + "." + key, note)}</li>')
         out.append("</ol>")
     return "\n".join(out)
 
@@ -228,6 +267,28 @@ BUILDERS = {
 }
 
 
+def _os_errors(row: dict, plat_ids: set) -> list[str]:
+    """A row's ``os`` cells and ``notes`` against the platforms."""
+    rid, errors = row["id"], []
+    notes = row.get("notes") or {}
+    if set(row["os"]) != plat_ids:
+        errors.append(f"{rid}: os must list exactly {sorted(plat_ids)}")
+    for key in notes:
+        if key not in plat_ids and key != NA_NOTE:
+            errors.append(f"{rid}: note on unknown platform {key}")
+    for plat, value in row["os"].items():
+        cell = CELL.get(value)
+        if cell is None:
+            errors.append(f"{rid}: {plat} has {value!r}")
+        elif cell == "partial" and not notes.get(plat):
+            errors.append(f"{rid}: {plat} is partial without a note saying what is missing")
+        elif cell == "na" and not (notes.get(plat) or notes.get(NA_NOTE)):
+            errors.append(f"{rid}: {plat} does not apply without a note saying why")
+    if NA_NOTE in notes and "na" not in [CELL.get(v) for v in row["os"].values()]:
+        errors.append(f"{rid}: a shared na note but no cell that does not apply")
+    return errors
+
+
 def validate(data: dict) -> list[str]:
     errors = []
     plat_ids = {p["id"] for p in data["platforms"]}
@@ -245,14 +306,7 @@ def validate(data: dict) -> list[str]:
             if row["status"] == "planned" and "target" in row and not str(row["target"]).strip():
                 errors.append(f"{rid}: planned has an empty target (omit it when no release is promised)")
             if row.get("os"):
-                if set(row["os"]) != plat_ids:
-                    errors.append(f"{rid}: os must list exactly {sorted(plat_ids)}")
-                for plat, value in row["os"].items():
-                    if value not in CELL:
-                        errors.append(f"{rid}: {plat} has {value!r}")
-                    note = (row.get("notes") or {}).get(plat)
-                    if CELL.get(value) == "partial" and not note:
-                        errors.append(f"{rid}: {plat} is partial without a note saying what is missing")
+                errors += _os_errors(row, plat_ids)
     rel_ids = set()
     for row in data.get("releases", []):
         missing = [f for f, _ in RELEASE_COLUMNS if not str(row.get(f, "")).strip()]

@@ -80,7 +80,12 @@ def group_cell(cells: List[Any]) -> Tuple[str, List[str]]:
         state, found, has_gap = _cell_parts(cell)
         states.add(state)
         gap_seen = gap_seen or has_gap
-        reasons += [r for r in found if r not in reasons]
+        # One footnote per reason: a cell can name the same reason twice (its
+        # own and an exception's, or two rows of the group), and the check
+        # must see the reasons added from this cell too ("24,24" before).
+        for reason in found:
+            if reason not in reasons:
+                reasons.append(reason)
     if WORKS in states:
         return (PARTIAL if gap_seen else WORKS), reasons
     return (GAP if GAP in states else NA), reasons
@@ -101,7 +106,7 @@ class _Notes:
 
     def marks(self, reasons: List[str]) -> str:
         links = []
-        for reason in reasons:
+        for reason in dict.fromkeys(reasons):
             if reason not in self.order:
                 self.order.append(reason)
             number = self.order.index(reason) + 1
