@@ -20937,8 +20937,12 @@
       "restart_needed": "启动时被拒绝的模块只有在 sysmanage 再次启动时才会加载：仅运行迁移并不会加载它。如果迁移是在 sysmanage 运行期间执行的，横幅会变为\"重新启动 SysManage 以加载 Pro+ 引擎\"，这些模块的功能在您重新启动 sysmanage 之前保持关闭。"
     },
     "engine_restart": {
-      "title": "等待重新启动的引擎更新",
-      "intro": "Professional+ 服务器在运行时下载引擎更新，但会继续运行启动时加载的引擎版本。此时管理员会看到横幅“引擎更新已下载：请重新启动 SysManage 以应用更新”，其中列出每个引擎正在运行的版本和已下载的版本。重新启动加载这些版本后，横幅就会消失。",
+      "title": "无需重启的引擎更新",
+      "intro": "一个 Professional+ 服务器在运行时交换引擎更新。每个服务器进程每隔几分钟检查是否有比当前运行版本更新的引擎版本，无论是下载的还是手动安装的，并将其加载到旧版本旁边：正在运行的请求继续使用旧版本完成，新请求则使用新版本，没有任何东西会重启。管理员可以看到带有“Pro+ 引擎已更新无需重启”的横幅，该横幅列出了每个引擎及其旧版和新版。刷新页面以获取引擎的最新界面。",
+      "refused": "当无法应用更新时，正在运行的版本将继续使用，并且横幅“Pro+ 引擎更新未应用”将说明原因：等待数据库迁移完成、需要更新的 SysManage 服务器、签名验证失败或加载失败。",
+      "memory": "旧版本在切换后仍保留在服务器进程的内存中，因为仍在使用的库不能从正在运行的进程中移除。对于漏洞引擎而言，每个进程大约占用 2 到 3 MB 的空间。一旦旧版本累积到 64 MB 或最旧版本超过一天，则服务器会在安静时刻替换该进程。它首先启动新进程，并在新进程开始服务请求后才停止旧进程，因此不会丢失任何请求；连接到旧进程的代理会重新连接。调度任务执行期间从不中断进程。使用 SQLite 的服务器中没有任何内容会被替换，重启可以释放内存。",
+      "settings": "设置，在 <code>license:</code> 中的 <code>sysmanage.yaml</code> 下：<code>engine_swap_check_minutes</code>（默认值为 3），<code>engine_swap_drain_seconds</code>（运行中的请求保留旧版本的时间，以秒计，默认值为 600 秒），<code>engine_recycle_mb</code>（默认值为 64），<code>engine_recycle_hours</code>（默认值为 24），<code>engine_recycle_quiet_minutes</code>（等待安静时刻的时长，默认值为 30 秒）和 <code>engine_recycle</code>（<code>false</code> 关闭进程替换功能）。",
+      "restart_rare": "仅当无法复制更新进行加载时（例如磁盘空间不足）才需要重新启动。此时会出现带有“引擎更新已下载：请重启 SysManage 以应用它们”的横幅，并列出受影响的引擎，然后按照下面所述的方式进行重启。",
       "button_title": "立即重新启动 SysManage",
       "button": "如果 SysManage 软件包安装了重启助手，横幅上会有 <strong>立即重新启动 SysManage</strong> 按钮。确认后，SysManage 会在大约一分钟内重新启动：代理会自动重新连接，服务器上正在进行的工作会被中断，服务器带着新引擎恢复后页面会重新加载。审计日志会记录每个请求以及发出请求的管理员。",
       "watcher_intro": "服务器从不自行重新启动，也不拥有 root 权限。它会在自己的状态目录中写入一个请求文件，由软件包安装的监视程序从服务器自身进程之外重新启动服务器：",
@@ -20949,7 +20953,7 @@
       "helper": "助手 <code>sysmanage-restart-helper</code> 从不读取请求内容。它会拒绝符号链接形式的请求、不属于服务器账户的请求，或超过十分钟的请求；它会删除请求，然后只重新启动 <code>sysmanage</code> 服务。它以 <code>sysmanage-restart</code> 为标识记录到 syslog（在 systemd 上为 journal），在 Windows 上记录到 <code>C:\\ProgramData\\SysManage\\logs\\restart-helper.log</code>。",
       "manual_title": "手动重新启动",
       "manual": "没有助手时（源代码检出、snap 或 Homebrew），横幅会显示要在服务器上运行的命令，而不是按钮：大多数 Linux 系统上为 <code>sudo systemctl restart sysmanage</code>，Alpine 上为 <code>sudo rc-service sysmanage restart</code>，FreeBSD 和 NetBSD 上为 <code>sudo service sysmanage restart</code>，OpenBSD 上为 <code>doas rcctl restart sysmanage</code>，macOS 上为 <code>sudo launchctl kickstart -k system/com.sysmanage.server</code>，Windows 上为 <code>Restart-Service SysManageServer</code>。如果几分钟后服务器仍未恢复，横幅也会显示该命令。",
-      "api": "对于管理员，<code>GET /api/v1/license/module-compat</code> 还会报告 <code>restart_pending</code>、<code>restart_helper_available</code>、<code>restart_requested</code> 和 <code>restart_command</code>。<code>POST /api/v1/license/restart-server</code> 用于发出请求：返回 202；如果未安装助手或已有请求在等待，则返回 409。"
+      "api": "对于管理员而言，<code>GET /api/v1/license/module-compat</code>也会报告 <code>engine_swaps</code>（每个服务器进程中最后一个交换的引擎），<code>restart_pending</code>，<code>restart_helper_available</code>，<code>restart_requested</code> 和 <code>restart_command</code>。<code>POST /api/v1/license/restart-server</code> 发起请求：它返回 202 或者当没有安装辅助程序或已有请求正在等待时返回 409。"
     }
   },
   "mirror": {
@@ -24776,7 +24780,8 @@
           "score": "风险 分数"
         },
         "title": "风险 Scoring 系统",
-        "grade_note": "每次扫描都会记录这一完整的风险分数。漏洞页面上的分数（100 减去风险）和字母等级只计算您能够处理的内容：可通过更新修复的漏洞，以及在下次重启时修复的漏洞。尚未发布修复的漏洞显示在“暂无修复”列中，且绝不会拉低等级，因为您在主机上做任何操作都无法消除它。等级：A+ 为 95 及以上，A 为 90，B 为 80，C 为 70，D 为 60，F 为 60 以下。"
+        "grade_note": "每次扫描都会记录这一完整的风险分数。漏洞页面上的分数（100 减去风险）和字母等级只计算您能够处理的内容：可通过更新修复的漏洞，以及在下次重启时修复的漏洞。尚未发布修复的漏洞显示在“暂无修复”列中，且绝不会拉低等级，因为您在主机上做任何操作都无法消除它。等级：A+ 为 95 及以上，A 为 90，B 为 80，C 为 70，D 为 60，F 为 60 以下。",
+        "repo_note": "在 NetBSD 和 FreeBSD 上，漏洞源可能列出主机的软件包仓库尚未提供的修复：pkgsrc 和 FreeBSD ports 树会在二进制软件包重新构建之前发布修复。此类漏洞显示在“尚未进入您的仓库”列中，并且与“暂无修复”一样，绝不会拉低等级或增加主机群风险。一旦主机的更新检查报告其仓库已提供该修复，下一次扫描就会将其计入“有可用更新”。从未报告过可用更新的主机仍按以前的方式评估，其页面也会说明这一点。"
       },
       "scanning": {
         "description": "漏洞引擎执行以下步骤：",
@@ -24835,11 +24840,11 @@
         "nofix": {
           "title": "暂无修复的发现结果",
           "column": "<strong>暂无修复</strong>列显示在漏洞页面、主机的漏洞详情和主机卡片上，统计供应商尚未发布修复版本的主机发现结果，每个漏洞计一次。只要其中有一个为关键级别，该列就显示为红色；最严重的为高时显示为橙色；其工具提示会按严重程度细分该计数。",
-          "hostchips": "在主机的漏洞详情中，每个漏洞按其最高严重性只计一次，并且只计入以下三种状态之一：<strong>有可用更新</strong>，即已发布修复版本，可通过更新安装；<strong>重启后修复</strong>，即修复已安装，主机重启后生效；<strong>暂无修复</strong>，即供应商尚未发布修复版本。<strong>有可用更新</strong> 下每个严重性的计数只包括更新可以修复的漏洞，也就是可以通过更新处理的漏洞；将鼠标悬停在另外两种状态上会按严重性细分。单击某个严重性会列出其计数所含漏洞的所有发现，漏洞影响的每个软件包各占一行，因此列表与计数一致。当同一漏洞在另一个软件包中更严重时，某一行显示的严重性可能低于您单击的严重性。再次单击该严重性可显示所有发现。",
+          "hostchips": "在主机的漏洞详情中，每个漏洞按其最高严重性只计一次，并且只计入以下四种状态之一：<strong>有可用更新</strong>，即已发布修复版本，可通过更新安装；<strong>重启后修复</strong>，即修复已安装，主机重启后生效；<strong>暂无修复</strong>，即供应商尚未发布修复版本；<strong>尚未进入您的仓库</strong>，即上游已发布修复，但主机安装所用的仓库尚未提供该修复，这种情况不计入等级，当仓库提供该修复后，下一次扫描会将其计入<strong>有可用更新</strong>。<strong>有可用更新</strong> 下每个严重性的计数只包括更新可以修复的漏洞，也就是可以通过更新处理的漏洞；将鼠标悬停在另外三种状态上会按严重性细分。单击某个严重性会列出其计数所含漏洞的所有发现，漏洞影响的每个软件包各占一行，因此列表与计数一致。当同一漏洞在另一个软件包中更严重时，某一行显示的严重性可能低于您单击的严重性。再次单击该严重性可显示所有发现。",
           "macos": "仅在较新的 macOS 主要版本中修复的 macOS 发现是有修复的，即升级 macOS，因此计入 <strong>有可用更新</strong>，其中会说明有多少漏洞需要升级 macOS，例如 <strong>有可用更新: 12 (其中 3 个需要升级 macOS)</strong>。每个此类发现都带有 <strong>需要升级 macOS</strong> 标签，漏洞页面和主机卡片会以同一名称显示主机有多少此类发现。<strong>仅显示需要升级 macOS 的发现</strong> 可列出它们。",
           "grade": "风险级别仍会统计所有发现结果，包括暂无修复的结果，因为暂无修复的关键漏洞比暂无修复的低级漏洞分量更重。发现结果始终只涉及主机上实际安装的软件及其已安装的版本。OpenBSD 上尚未应用的安全勘误（erratum）始终有修复方法，即 <code>syspatch</code>，因此从不计为暂无修复。",
           "dedupe": "当一个漏洞影响由同一源代码构建的多个软件包时，例如一个内核 CVE 涉及九个内核软件包，它在按严重程度的合计中只计一次。",
-          "alerting": "这些发现结果是否触发告警由您决定。“设置”中“告警”下的<strong>对暂无修复的漏洞发出告警</strong>默认开启，因为暂无修复的漏洞仍然是一种暴露：在供应商发布修复之前，其 CVE 页面通常会说明缓解措施，而告警正是您得知这些信息的途径。关闭它只会让告警静默：<a href=\"alerting.html\">CVE 严重性</a>告警只统计有修复的漏洞，<a href=\"alerting.html#unfixed-cve\">供应商尚未修复的漏洞</a>告警不会触发任何内容，发现结果、<strong>暂无修复</strong>列和风险级别都不会改变。这两个条件的每条告警规则都可以遵循该设置、始终对其告警或从不告警。仅在更新的 macOS 主要版本中修复的发现结果有修复（升级 macOS），因此仍会计入。对该设置或规则选择的每次更改都会记录在审计日志中。"
+          "alerting": "这些发现结果是否触发告警由您决定。“设置”中“告警”下的<strong>对暂无修复的漏洞发出告警</strong>默认开启，因为暂无修复的漏洞仍然是一种暴露：在供应商发布修复之前，其 CVE 页面通常会说明缓解措施，而告警正是您得知这些信息的途径。该设置同样适用于<strong>尚未进入您的仓库</strong>的发现结果，即主机仓库尚未提供其修复的发现结果。关闭它只会让告警静默：<a href=\"alerting.html\">CVE 严重性</a>告警会将这两类发现结果排除在外，<a href=\"alerting.html#unfixed-cve\">供应商尚未修复的漏洞</a>告警不会触发任何内容，发现结果、<strong>暂无修复</strong>列、<strong>尚未进入您的仓库</strong>列和风险级别都不会改变。无论该设置开启还是关闭，这两类发现结果都绝不会拉低等级。这两个条件的每条告警规则都可以遵循该设置、始终对其告警或从不告警。仅在更新的 macOS 主要版本中修复的发现结果有修复（升级 macOS），因此仍会计入。对该设置或规则选择的每次更改都会记录在审计日志中。"
         },
         "reboot": {
           "title": "重启后修复的发现",
