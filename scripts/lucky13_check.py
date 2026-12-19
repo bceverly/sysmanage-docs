@@ -56,6 +56,11 @@ SELF = "scripts/lucky13_check.py"  # its own patterns would match
 
 # (check, repo-relative path, text found on the line) -> why it is safe.
 ALLOWED = {
+    ("9", "scripts/check_malware_self_match.py", "str_rot13"): (
+        "the malware rule feed's web-shell pattern names str_rot13 as something "
+        "malware calls; it is a detection rule matched against files, never "
+        "crypto this code performs"
+    ),
     ("2", "assets/js/navbar.js", "existingHeader.outerHTML"): (
         "inserts buildNavigation(): a static template from the navConfig "
         "object in this file; no request or translation data"

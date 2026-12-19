@@ -19424,6 +19424,12 @@
       "nav_title": "Navigation",
       "nav_prev": "← Agent Certificates and TLS",
       "nav_next": "Network Security →"
+    },
+    "agent_helper_binding": {
+      "h": "The Root Helper's Server and Host",
+      "p1": "Where the agent runs as the <code>sysmanage-agent</code> user, its root helper <code>sysmanage-agent-helper</code> checks the server's signature again before a deployment step, a package installation or another signed root operation. It trusts one server identity, recorded when the agent enrolls, and with it this host's ID in SysManage. It carries out a signed command only when the server signed it for this host: a command signed for another host is refused and logged, even though the same server signed it.",
+      "p2": "Both are kept in a file only root can change, <code>trust.json</code> in <code>/var/lib/sysmanage-agent-helper</code> (<code>/var/db/sysmanage-agent-helper</code> on FreeBSD, NetBSD, OpenBSD and macOS); the agent's own account cannot change them. When a host that enrolled with an earlier version is upgraded, the package records the host's ID from the agent's database. If the agent log says the root helper has not recorded this host's ID, run this as root, optionally followed by the host's ID from SysManage:",
+      "p3": "If the host was deleted in SysManage and registered again, or now reports to another server, the helper refuses its commands until root resets it. Run this as root, then restart the agent, which records the server and the host again. If you set <code>server_identity_sha256</code> or <code>host_id</code> in the <code>playbooks</code> section of <code>sysmanage-agent-helper.json</code>, change them there instead."
     }
   },
   "features": {
@@ -23938,7 +23944,8 @@
         "quarantine": "<strong>Quarantined</strong> -- moved off its path by the agent (below).",
         "resolved": "<strong>Resolved</strong> -- dealt with outside SysManage. If the file comes back, the finding reopens.",
         "screenshot_caption": "Decided findings keep who decided and why.",
-        "title": "Findings and Decisions"
+        "title": "Findings and Decisions",
+        "scanner_test": "<strong>Scanner test</strong> -- recorded by SysManage, not decided by you: the file is the EICAR test file, which every antivirus product detects on purpose so that you can check it works. It is never an open finding, is not counted in the totals and never raises an alert, and the scan that saw it shows <em>Scanner test detected</em> as proof that the scanner works. Any other detection in the same file is still a finding of its own."
       },
       "header": {
         "description": "Is there malware on my fleet? Every managed host can run ClamAV, so each host scans itself -- with ClamAV's own signatures and with a YARA rule feed the server keeps current -- and the server turns the reports into findings you decide on. What could not be checked is stated beside the findings, so a quiet page never pretends to be a clean fleet.",
@@ -23981,7 +23988,8 @@
       "rulesets": {
         "description": "ClamAV runs YARA rules, but only a subset, and it fails silently: a rule that imports a YARA module makes it skip the whole file, and a rule without strings is skipped with a warning nobody reads. So every rule set is checked before it is stored: rules ClamAV would not run are removed and listed with the reason, and what is stored is exactly what will run. The curated set ships inside the licensed engine, which is also how an air-gapped server gets updates. Imported sets are versioned and can be retired, never silently changed. Because rule sets are shared by every tenant, only an administrator at server scope can import or retire one.",
         "screenshot_caption": "The curated feed and imported sets, with any rules ClamAV would skip listed with the reason.",
-        "title": "Rule Sets"
+        "title": "Rule Sets",
+        "self_match": "SysManage's own source code does not trigger the rule feed on a host that holds a copy of it. Each rule writes its indicators with an escape that only the scanner decodes, test samples are assembled only while the tests run, and a check in every SysManage repository fails the build if any file in it would match a rule. Nothing is left out of a scan to achieve this: a real web shell placed next to that code is still found."
       },
       "scanning": {
         "description": "A scan is started as one job for any number of hosts:",
@@ -23992,7 +24000,10 @@
         "scans_caption": "Scan jobs with their rollout progress, and what each check did on each host.",
         "targets": "<strong>Targets</strong> -- all hosts, or any mix of tags, configuration inventories and individual hosts. Targets are resolved when the job starts, so a host tagged next week is covered by next week's scan without anyone editing a list.",
         "title": "Scanning the Fleet",
-        "passes": "A host's own scans do not reread everything each time. Its <strong>first scan</strong> of a folder reads every file with no time limit; it runs in the agent's background and reports its progress, so a large home directory or application tree never makes the scan time out. Later scans read only the files whose status changed since the previous scan began, plus the files of open findings, so one that was cleaned or removed is seen to be gone. Once a week each folder is read in full again, so a signature released after a file was last read still reaches it. While a host is in a full pass, its scan job counts it as started and moves on to the next host, so one large host does not hold up the rest of the fleet."
+        "passes": "A host's own scans do not reread everything each time. Its <strong>first scan</strong> of a folder reads every file in batches, for at most six hours per run; it runs in the agent's background at the lowest CPU and disk priority the host offers and reports its progress, and the next run carries on where the last one stopped, so a large home directory or application tree never makes the scan time out or start over. Later scans read only the files whose status changed since the previous scan began, plus the files of open findings, so one that was cleaned or removed is seen to be gone. Once a week each folder is read in full again, so a signature released after a file was last read still reaches it. While a host is in a full pass, its scan job counts it as started and moves on to the next host, so one large host does not hold up the rest of the fleet.",
+        "single": "Only one scan of a host's own folders, and one of the data it shares, runs at a time, even across agent restarts. A scan asked for while another is running is refused, and the Scans tab shows when the running scan started and how far it has got.",
+        "own_files": "A scan never reads its own working files: ClamAV's temporary files, the rule feed handed to the scanner, and the agent's own state, log and quarantine directories. They contain what the rules look for by design, and are not findings.",
+        "settings": "Two settings in a host's agent configuration file change the pace, both under <code>malware_scan</code>: <code>time_budget_hours</code> (how long each run reads, 6 by default) and <code>recheck_days</code> (how often every unchanged shared file is read again, 30 by default)."
       },
       "schedules": {
         "title": "Schedules and Exclusions",
@@ -24006,8 +24017,9 @@
         "title": "Network Shares and Shared Data",
         "mounts": "Each host scans its own disks. A network mount under a scan path (NFS, SMB, autofs and the like) is left out of the scan, and a scan path that is itself on one is skipped; both are listed with the scan's results. Those files are scanned instead on the host that holds them: once rather than once per client, at disk speed rather than over the network, and with that host's own access to every file, which a client often lacks.",
         "roots": "A host that shares folders with others scans them itself, on top of its ordinary scan. That covers its NFS exports, ZFS datasets shared over NFS or SMB, and Samba shares. SysManage's own backup exports are left out: they hold restate's encrypted backup data, which no scanner can read, and the hosts it comes from are scanned themselves. The host's exclusion policies apply as they do to any scan. Nothing needs turning on.",
-        "passes": "The <strong>first pass</strong> over a share reads every file, however long that takes. On a storage host holding terabytes that can be days, so it runs in the agent's background, and backups and other commands to that host never wait behind it; it reports its progress as it goes. After that, a pass runs once a day and reads only the files whose status changed since the previous pass began, plus the files of open findings, so one that was cleaned or removed is seen to be gone. A pass that is interrupted, by an agent restart say, starts again at the first share it had not finished.",
-        "limit": "Because later passes read only what changed, a signature released after a file was last read is not tried on that file until the file changes."
+        "passes": "The <strong>first scan</strong> of a share reads every file once. On a storage host holding terabytes that is days of reading, so it runs in the agent's background at low priority, and backups and other commands to that host never wait behind it. Each run reads for at most six hours, records every file it has read, and the next run carries on from there, so an agent restart, a reboot or the end of the time limit never starts it over. The Scans tab shows its progress: files read of the total, and where a run picked up.",
+        "changes": "After that, each daily run reads only <strong>new and changed files</strong>. The agent keeps a record of every file it has read (its size, times and identity) and finds what changed without reading any file: from the file system's own record of changes on a ZFS dataset or btrfs subvolume where the agent runs as root, and elsewhere by comparing each file's details with that record. Deleted files are dropped from the record. The files of open findings are read on every run, so one that was cleaned or removed is seen to be gone.",
+        "recheck": "Each run also <strong>re-checks</strong> a share of the unchanged files, those read longest ago first, so every file is read again against the newest signatures and rules within 30 days."
       }
     },
     "auto_updates": {
