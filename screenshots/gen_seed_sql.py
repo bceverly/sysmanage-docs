@@ -215,6 +215,7 @@ def main() -> int:
     # passwords are seeded over the REST API by seed.py, never written to SQL.
     sql = "\n".join(out) + "\n"
     with open(os.path.join(HERE, "seed_inventory.sql"), "w", encoding="utf-8") as fh:
+        # codeql[py/clear-text-storage-sensitive-data] made-up demo inventory (MAC addresses) for screenshots; passwords never go here
         fh.write(sql)
     print(f"wrote seed_inventory.sql ({len(data['hosts'])} hosts)")
     return 0

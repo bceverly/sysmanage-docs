@@ -1231,6 +1231,12 @@
             "step3": "Scroll to the <strong>Antivirus</strong> section on the host detail page",
             "step4": "Status information is displayed in a card with a shield icon",
             "title": "Viewing Antivirus Status"
+          },
+          "signatures": {
+            "title": "Commercial Antivirus Signatures",
+            "shown": "For Microsoft Defender and the other commercial products the agent detects, the host's <strong>Antivirus - Commercial</strong> card shows the signature version, the engine version where the product reports one, how old the signatures are and when they were last updated.",
+            "stale": "When a product's signatures are more than three days old, the card shows a warning: the product may miss newer malware, so check that the host can download its signature updates. The warning is always on and needs no setting. The same three-day rule marks a host on the Malware page whose ClamAV signatures were older than that when it was scanned.",
+            "windows_update": "Microsoft Defender's signature updates (security intelligence updates such as KB2267602) are not listed as pending Windows updates. Microsoft publishes several a day and Windows installs them itself, so the list would always show the next one. Check the signature age on the card instead."
           }
         },
         "overview": {
@@ -4148,7 +4154,11 @@
           "nav_children": "<strong>View Children:</strong> Click the \"Children\" button on a parent host to filter for its child hosts",
           "nav_parent": "<strong>View Parent:</strong> On a child host's detail page, click \"View Parent\" to navigate to the parent host",
           "nav_title": "Parent-Child Navigation",
-          "title": "Hosts List Integration"
+          "title": "Hosts List Integration",
+          "link_title": "How SysManage Links a Virtual Machine on a Parent Host to the Virtual Machine's Own Host Record",
+          "link_desc": "A child host created through SysManage is linked to its parent by the one-time token it was created with. A virtual machine created outside SysManage, whose agent registered on its own, is linked to the parent that lists it only when the parent's list shows a MAC address that is one of the child host's own reported network interfaces. A matching name alone links nothing: the server logs it and leaves the host as it is.",
+          "link_macs": "<strong>Where MAC addresses come from:</strong> KVM/libvirt, bhyve, LXD and VirtualBox report them. WSL, Hyper-V and OpenBSD vmm report none, so their children are linked only when created through SysManage.",
+          "link_release": "<strong>When the parent stops listing a child:</strong> the child's host record is marked inactive and unlinked, never deleted, and only when the link was proven (MAC address or creation token) and the child's own agent has stopped reporting. A host linked by name alone before this rule is never changed by its parent's list."
         },
         "kvm": {
           "compare_boot": "Boot Time",
@@ -11073,7 +11083,7 @@
           "014": "Coordinator: Sites Registry (Pro+)",
           "015": "The coordinator enrolls and manages the sites it federates. Enrollment completion is token-authenticated so a new site can finish the handshake before it holds operator credentials.",
           "016": "{{c1}} / {{c2}} -- list or enroll federation sites",
-          "017": "{{c1}} -- complete the enrollment handshake (token-authenticated)",
+          "017": "{{c1}} -- complete the enrollment handshake (the one-time token travels in the request body; sites from before still use {{c2}})",
           "018": "{{c1}} / {{c2}} -- get or update a site",
           "019": "POST /api/v1/federation/sites/{site_id}/suspend / resume -- suspend or resume a site",
           "020": "{{c1}} -- remove a site",
@@ -19339,6 +19349,10 @@
         "windows": {
           "os": "Windows desktop editions",
           "how": "The feature update Windows Update offers the host. A reboot is scheduled when the update needs one."
+        },
+        "macosarm": {
+          "os": "macOS on Macs with Apple silicon",
+          "how": "<code>softwareupdate --fetch-full-installer</code>, then <code>startosinstall --nointeraction</code> as a volume owner, with the password on its input (see <a href=\"#volume-owner\">macOS on Apple silicon</a>)."
         }
       },
       "refused": {
@@ -19368,12 +19382,27 @@
         "intro": "A host that cannot take a release upgrade keeps its row; the button is disabled, and the reason is shown in the row and when you point at the button. The reasons are:",
         "rolling": "<strong>A rolling release: there is no newer release to upgrade to</strong> -- Arch Linux.",
         "noinplace": "<strong>This release has no in-place upgrade to a newer one</strong> -- Amazon Linux 2, or a release leapp cannot upgrade from.",
-        "volume": "<strong>Needs a volume owner's password (Apple Silicon), which the agent does not have</strong> -- a Mac with Apple silicon.",
+        "volume": "<strong>Needs a volume owner's password (Apple Silicon): set it with Set volume owner password</strong> -- a Mac with Apple silicon that has no volume owner password yet (see <a href=\"#volume-owner\">macOS on Apple silicon</a>).",
         "server": "<strong>Windows Server has no feature updates; an in-place upgrade needs the installation media</strong>",
         "tool": "<strong>Requires ..., which is not installed on this host</strong> -- a prerequisite above is missing; the message names it, for example <code>leapp (ELevate)</code>, <code>SUSEConnect</code> or <code>sysupgrade (pkgsrc sysutils/sysupgrade)</code>.",
         "outdated": "<strong>Upgrade the agent: this agent version cannot upgrade this operating system</strong> -- the host's agent is older than release upgrades by host and does not know this operating system's method. Update the agent first.",
         "image": "<strong>An image-mode host: update the OS image instead</strong> -- a bootc or OSTree host, which changes release with a new image (see <a href=\"../professional-plus/image-mode-hosts.html\">Image-mode hosts</a>).",
-        "priv": "The agent has no root access, or runs in a sandbox -- see <a href=\"../agent/capabilities.html#privilege\">Agent Capabilities</a>."
+        "priv": "The agent has no root access, or runs in a sandbox -- see <a href=\"../agent/capabilities.html#privilege\">Agent Capabilities</a>.",
+        "cert": "<strong>The volume owner password is set, but this Mac has no client certificate from its agent to encrypt it to</strong>, or <strong>... but this Mac's client certificate has expired</strong> -- update the agent and let it request a new certificate."
+      },
+      "macos": {
+        "title": "macOS on Apple silicon: the volume owner password",
+        "why": "On a Mac with Apple silicon, <code>softwareupdate</code> and <code>startosinstall</code> install macOS updates and upgrades only with the password of a volume owner: an account allowed to unlock the startup disk, usually the administrator account made when the Mac was set up. Without that password SysManage cannot install them, so the agent reports that the Mac needs one.",
+        "set": "To give SysManage the password, open the host's page and click <strong>Set volume owner password</strong> in the notice at the top, or use the same button in the host's row under <strong>Release upgrade by host</strong>. Enter the volume owner's short account name and password, then click <strong>Save</strong>. Setting, replacing and removing the password needs the <code>Manage Volume Owner Passwords</code> role, which administrators hold.",
+        "kept_intro": "How the password is kept:",
+        "kept_vault": "It is stored in OpenBAO, the server's vault, under the host's own tenant. The database holds only the account name, who set it and when.",
+        "kept_shown": "No page and no API call shows it again: SysManage shows only who set it, when, and for which account.",
+        "kept_sent": "It leaves the vault only when a command installs a macOS update from <strong>Software Changes</strong> or starts the macOS upgrade. The server puts it inside the signed command, encrypted to the key of the Mac's own client certificate, so only that Mac can read it. The message queue holds only the encrypted copy.",
+        "kept_agent": "The agent hands it to <code>softwareupdate</code> or <code>startosinstall</code> on their input, never on the command line, removes it from the output it reports back, and clears it from memory when the install ends. It is never written to the Mac's disk or to a log.",
+        "kept_audit": "Setting, replacing and removing it, and every command that carries it, are recorded in the audit log with the account name, never the password.",
+        "change": "To change or delete it, click <strong>Volume owner password</strong> in the host's row (or the button on the host's page), then <strong>Replace</strong> or <strong>Remove</strong>. Removing the host from SysManage deletes its password from the vault too.",
+        "cert": "The Mac needs a current client certificate from its agent, which recent agents request on their own. Until it has one, the password stays in the vault and the reason is shown in place of the target release.",
+        "refused": "If the Mac refuses the password, for example because it was changed on the Mac, the update or upgrade fails with <strong>The volume owner password was refused; set it again</strong>. If the account is not a volume owner, the agent says so before it starts. Set the password of a volume owner again, then retry."
       }
     },
     "server_lang": {
@@ -20292,6 +20321,10 @@
         "kernel_hygiene": {
           "title": "/boot Filling or Boot Files Missing",
           "description": "Alert when a host's separate /boot passes a threshold (default 80%), or when a package cleanup left a kept kernel's boot files missing. A /boot too full for a kernel update, which the agent then refuses, and missing boot files are critical. One alert per host, resolved when there is room again or a later cleanup ends well."
+        },
+        "antivirus_signatures": {
+          "title": "Antivirus Signatures Out of Date",
+          "description": "Alert when a host's antivirus cannot recognize recent malware: a commercial product such as Microsoft Defender reports signatures more than 3 days old, or the host's latest malware scan ran with ClamAV signatures more than 3 days old. The message names the product and how old its signatures are. One alert per host, resolved when the signatures are current again (for ClamAV, after a scan with fresh signatures), and sent again daily until someone acknowledges it."
         },
         "unfixed_cve": {
           "title": "Vulnerability with No Vendor Fix",
@@ -24545,7 +24578,16 @@
       "description": "Secrets management requires a Professional or Enterprise license, which loads the secrets_engine module. Without it, the secrets endpoints return a license-required error.",
       "title": "Professional+ Required"
     },
-    "title": "Secrets Management with OpenBAO - SysManage"
+    "title": "Secrets Management with OpenBAO - SysManage",
+    "handling": {
+      "title": "How the Server Keeps Its Own Credentials",
+      "intro": "The server holds credentials of its own: the tokens agents sign in with, keys for enrolling hosts, notification settings and its OpenBAO tokens. None of them is kept in clear in the database, written to a log or sent in a URL.",
+      "digests": "<strong>Agent and enrollment credentials are stored as digests.</strong> Each host's token, the registration keys and the approval tokens of child hosts are kept only as SHA-256 digests, so a copy of the database cannot be used to sign in as a host. An upgrade converts the existing values; agents keep working with the token they hold.",
+      "encrypted": "<strong>Notification channel settings are encrypted.</strong> Webhook addresses and headers, which often carry a token, are encrypted in the database with the server's at-rest key.",
+      "logs": "<strong>Logs are redacted.</strong> Before a log line is written, the server and the agent replace anything shaped like a password, a bearer token, an OpenBAO token, a private key or a URL with a password in it with <code>[REDACTED]</code>. The build refuses new code that logs a variable named like a secret.",
+      "urls": "<strong>No secrets in URLs.</strong> A federation site sends its one-time enrollment token in the request body, so it never appears in an access log.",
+      "tokens": "<strong>Least-privilege OpenBAO tokens.</strong> The installer keeps OpenBAO's root token in <code>/var/lib/openbao/init.json</code>, readable by root alone, and uses it only when OpenBAO starts, to put the server's policies back to what they should say. The server runs on its own token, which cannot write policies. Each tenant's backup key token holds one fixed policy tied to that tenant, so it opens only that tenant's key mount."
+    }
   },
   "secure_installation": {
     "accomplishments": {
@@ -28584,7 +28626,7 @@
       "os_upgrade": {
         "linux": "Ubuntu, Debian, Fedora, the RHEL family (with leapp), Amazon Linux 2023, openSUSE, SUSE Linux Enterprise and Alpine. Arch Linux is a rolling release and Amazon Linux 2 has no in-place upgrade.",
         "windows": "Feature updates on desktop editions; Windows Server has none.",
-        "macos": "Intel Macs; on Apple silicon the upgrade needs a volume owner's password.",
+        "macos": "Intel Macs, and Macs with Apple silicon once a volume owner's password is set in SysManage.",
         "freebsd": "With freebsd-update, finished automatically after the reboot.",
         "netbsd": "With pkgsrc's sysupgrade."
       },
@@ -29558,7 +29600,8 @@
       "fips_install_only": "Red Hat Enterprise Linux 10 turns FIPS mode on only at installation; it cannot be switched afterwards.",
       "sandboxed": "Does not apply: sandboxed build. The strict snap and the Flatpak only report; install the native package for this operating system (deb, rpm or the distribution's own) to manage the host.",
       "note_root_helper": "Runs through the agent's narrow root helper, which checks each request against a root-owned rules file.",
-      "note_root_helper_playbook": "Runs through the agent's root helper, which accepts only playbooks the server signed or ones from a root-owned directory its rules file lists."
+      "note_root_helper_playbook": "Runs through the agent's root helper, which accepts only playbooks the server signed or ones from a root-owned directory its rules file lists.",
+      "note_volume_owner": "On Apple Silicon, macOS updates and upgrades install once a volume owner's password is set in SysManage, which keeps it in OpenBAO."
     }
   },
   "wp": {
@@ -30396,6 +30439,16 @@
       "cross": "Native, emulated and cross-compiled builds, and how each is checked",
       "bundle": "The private Python, OpenSSL, <code>sudo</code> and <code>pkg</code>, and how they are updated",
       "link": "How SysManage Is Built"
+    },
+    "engine_checks": {
+      "title": "What a Server Checks Before It Runs an Engine",
+      "intro": "A Professional+ server downloads its engines and their web interface bundles from the license server, or takes them from removable media on an air-gapped network. Before it installs or loads one, it checks:",
+      "signed": "<strong>Signed by us.</strong> Both signatures, Ed25519 and ML-DSA-87, against public keys built into the server (never fetched), and every file in the bundle against the signed list of hashes. This happens in a staging folder before anything replaces the installed engine, and again each time an engine is loaded.",
+      "identity": "<strong>Meant for this server.</strong> The signed manifest names the engine, the platform, the processor and the Python version; a validly signed bundle for anything else is refused.",
+      "newer": "<strong>Never older.</strong> The server remembers the newest version of each engine it has run and refuses a validly signed older one, even when it is offered as the latest. A release can also carry a signed minimum version below which no server goes back. To go back on purpose, run <code>python -m backend.licensing.engine_floor allow &lt;engine&gt; &lt;version&gt;</code> as the server's user from its install directory: that one version is then accepted once.",
+      "media": "<strong>The same on removable media.</strong> The air-gap overlay installer passes every engine and plugin through the same checks, so an older or altered overlay cannot replace what the server runs.",
+      "license": "<strong>The license key.</strong> The public key that checks licenses is built into the server too: a license server, or anything pretending to be one, that offers another key is refused.",
+      "mismatch": "When a check fails, the engine that was running keeps running and nothing is installed. The refusal is written to the server log and the audit log, and administrators see the notice <strong>Pro+ engine update not applied</strong>, with the reason."
     }
   },
   "bundled": {
@@ -30917,7 +30970,7 @@
     "bao": {
       "lost": "On a single machine the unseal key sits beside OpenBAO, so root on the server opens it. To keep it elsewhere, configure OpenBAO to unseal from another key service. Escrow a copy of <code>init.json</code> away from the server: without it, the secrets cannot be recovered.",
       "name": "OpenBAO tokens and unseal key",
-      "opens": "The server's token reads and writes the server's own secrets, tenant database credentials and backup keys, and nothing else. The root token opens everything in OpenBAO.",
+      "opens": "The server's token reads and writes the server's own secrets, tenant database credentials and backup keys, and nothing else; it cannot write OpenBAO policies or mint a token with more power than its own. The root token opens everything in OpenBAO.",
       "where": "The root token and the unseal key are in <code>/var/lib/openbao/init.json</code>, readable by root alone. The server uses a separate least-privilege token, in <code>/etc/sysmanage/openbao-token</code>."
     },
     "ca": {

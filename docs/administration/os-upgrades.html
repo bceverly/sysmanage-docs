@@ -110,6 +110,10 @@
                                     <td data-i18n="docs.osupgrades.platforms.macos.how" data-i18n-html><code>softwareupdate --fetch-full-installer</code>, then the installer's <code>startosinstall --nointeraction</code>.</td>
                                 </tr>
                                 <tr>
+                                    <td data-i18n="docs.osupgrades.platforms.macosarm.os">macOS on Macs with Apple silicon</td>
+                                    <td data-i18n="docs.osupgrades.platforms.macosarm.how" data-i18n-html><code>softwareupdate --fetch-full-installer</code>, then <code>startosinstall --nointeraction</code> as a volume owner, with the password on its input (see <a href="#volume-owner">macOS on Apple silicon</a>).</td>
+                                </tr>
+                                <tr>
                                     <td data-i18n="docs.osupgrades.platforms.windows.os">Windows desktop editions</td>
                                     <td data-i18n="docs.osupgrades.platforms.windows.how">The feature update Windows Update offers the host. A reboot is scheduled when the update needs one.</td>
                                 </tr>
@@ -124,7 +128,6 @@
                     <ul>
                         <li data-i18n="docs.osupgrades.refused.arch" data-i18n-html><strong>Arch Linux</strong> is a rolling release: there is no newer release to upgrade to. Its regular updates keep it current.</li>
                         <li data-i18n="docs.osupgrades.refused.al2" data-i18n-html><strong>Amazon Linux 2</strong> has no in-place upgrade: moving to Amazon Linux 2023 means a new installation. The same reason is shown for an enterprise Linux release that leapp has no upgrade path from.</li>
-                        <li data-i18n="docs.osupgrades.refused.apple" data-i18n-html><strong>Macs with Apple silicon</strong>: <code>startosinstall</code> needs the password of a volume owner on these Macs, which the agent does not have. Upgrade them in System Settings on the Mac.</li>
                         <li data-i18n="docs.osupgrades.refused.winserver" data-i18n-html><strong>Windows Server</strong> has no feature updates; an in-place upgrade needs the installation media.</li>
                     </ul>
                 </section>
@@ -168,13 +171,31 @@
                     <ul>
                         <li data-i18n="docs.osupgrades.reasons.rolling" data-i18n-html><strong>A rolling release: there is no newer release to upgrade to</strong> -- Arch Linux.</li>
                         <li data-i18n="docs.osupgrades.reasons.noinplace" data-i18n-html><strong>This release has no in-place upgrade to a newer one</strong> -- Amazon Linux 2, or a release leapp cannot upgrade from.</li>
-                        <li data-i18n="docs.osupgrades.reasons.volume" data-i18n-html><strong>Needs a volume owner's password (Apple Silicon), which the agent does not have</strong> -- a Mac with Apple silicon.</li>
+                        <li data-i18n="docs.osupgrades.reasons.volume" data-i18n-html><strong>Needs a volume owner's password (Apple Silicon): set it with Set volume owner password</strong> -- a Mac with Apple silicon that has no volume owner password yet (see <a href="#volume-owner">macOS on Apple silicon</a>).</li>
+                        <li data-i18n="docs.osupgrades.reasons.cert" data-i18n-html><strong>The volume owner password is set, but this Mac has no client certificate from its agent to encrypt it to</strong>, or <strong>... but this Mac's client certificate has expired</strong> -- update the agent and let it request a new certificate.</li>
                         <li data-i18n="docs.osupgrades.reasons.server" data-i18n-html><strong>Windows Server has no feature updates; an in-place upgrade needs the installation media</strong></li>
                         <li data-i18n="docs.osupgrades.reasons.tool" data-i18n-html><strong>Requires ..., which is not installed on this host</strong> -- a prerequisite above is missing; the message names it, for example <code>leapp (ELevate)</code>, <code>SUSEConnect</code> or <code>sysupgrade (pkgsrc sysutils/sysupgrade)</code>.</li>
                         <li data-i18n="docs.osupgrades.reasons.outdated" data-i18n-html><strong>Upgrade the agent: this agent version cannot upgrade this operating system</strong> -- the host's agent is older than release upgrades by host and does not know this operating system's method. Update the agent first.</li>
                         <li data-i18n="docs.osupgrades.reasons.image" data-i18n-html><strong>An image-mode host: update the OS image instead</strong> -- a bootc or OSTree host, which changes release with a new image (see <a href="../professional-plus/image-mode-hosts.html">Image-mode hosts</a>).</li>
                         <li data-i18n="docs.osupgrades.reasons.priv" data-i18n-html>The agent has no root access, or runs in a sandbox -- see <a href="../agent/capabilities.html#privilege">Agent Capabilities</a>.</li>
                     </ul>
+                </section>
+
+                <section class="docs-section" id="volume-owner">
+                    <h2 data-i18n="docs.osupgrades.macos.title">macOS on Apple silicon: the volume owner password</h2>
+                    <p data-i18n="docs.osupgrades.macos.why" data-i18n-html>On a Mac with Apple silicon, <code>softwareupdate</code> and <code>startosinstall</code> install macOS updates and upgrades only with the password of a volume owner: an account allowed to unlock the startup disk, usually the administrator account made when the Mac was set up. Without that password SysManage cannot install them, so the agent reports that the Mac needs one.</p>
+                    <p data-i18n="docs.osupgrades.macos.set" data-i18n-html>To give SysManage the password, open the host's page and click <strong>Set volume owner password</strong> in the notice at the top, or use the same button in the host's row under <strong>Release upgrade by host</strong>. Enter the volume owner's short account name and password, then click <strong>Save</strong>. Setting, replacing and removing the password needs the <code>Manage Volume Owner Passwords</code> role, which administrators hold.</p>
+                    <p data-i18n="docs.osupgrades.macos.kept_intro">How the password is kept:</p>
+                    <ul>
+                        <li data-i18n="docs.osupgrades.macos.kept_vault">It is stored in OpenBAO, the server's vault, under the host's own tenant. The database holds only the account name, who set it and when.</li>
+                        <li data-i18n="docs.osupgrades.macos.kept_shown">No page and no API call shows it again: SysManage shows only who set it, when, and for which account.</li>
+                        <li data-i18n="docs.osupgrades.macos.kept_sent" data-i18n-html>It leaves the vault only when a command installs a macOS update from <strong>Software Changes</strong> or starts the macOS upgrade. The server puts it inside the signed command, encrypted to the key of the Mac's own client certificate, so only that Mac can read it. The message queue holds only the encrypted copy.</li>
+                        <li data-i18n="docs.osupgrades.macos.kept_agent" data-i18n-html>The agent hands it to <code>softwareupdate</code> or <code>startosinstall</code> on their input, never on the command line, removes it from the output it reports back, and clears it from memory when the install ends. It is never written to the Mac's disk or to a log.</li>
+                        <li data-i18n="docs.osupgrades.macos.kept_audit">Setting, replacing and removing it, and every command that carries it, are recorded in the audit log with the account name, never the password.</li>
+                    </ul>
+                    <p data-i18n="docs.osupgrades.macos.change" data-i18n-html>To change or delete it, click <strong>Volume owner password</strong> in the host's row (or the button on the host's page), then <strong>Replace</strong> or <strong>Remove</strong>. Removing the host from SysManage deletes its password from the vault too.</p>
+                    <p data-i18n="docs.osupgrades.macos.cert">The Mac needs a current client certificate from its agent, which recent agents request on their own. Until it has one, the password stays in the vault and the reason is shown in place of the target release.</p>
+                    <p data-i18n="docs.osupgrades.macos.refused" data-i18n-html>If the Mac refuses the password, for example because it was changed on the Mac, the update or upgrade fails with <strong>The volume owner password was refused; set it again</strong>. If the account is not a volume owner, the agent says so before it starts. Set the password of a volume owner again, then retry.</p>
                 </section>
 
                 <section class="docs-section">
