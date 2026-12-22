@@ -218,6 +218,16 @@ if [ "$DRY_RUN" = "0" ]; then
     if command -v createrepo_c >/dev/null; then ( cd "$d" && createrepo_c . >/dev/null ); echo "  regen rpm: $(rel "$d")"
     else echo "  !! createrepo_c missing -- $(rel "$d") repodata STALE"; fi
   done
+  # Sign every repomd.xml just regenerated (repodata/repomd.xml.asc): this job
+  # runs last, so an unsigned regeneration here would un-sign the repository
+  # that dnf reads with repo_gpgcheck=1 minutes after each release.  Shared
+  # with the agent's release (scripts/sync_repo_tooling.py there).
+  if [ -n "$(find "$REPO" -type d -name repodata -print -quit)" ]; then
+    "$(dirname "$0")/sign-rpm-repodata.sh" "$REPO" || {
+      echo "ERROR: signing the rpm metadata FAILED; refusing to mirror it back" >&2
+      exit 1
+    }
+  fi
   # alpine
   find "$REPO" -name 'APKINDEX.tar.gz' | while IFS= read -r idx; do d="$(dirname "$idx")"
     if command -v apk >/dev/null; then ( cd "$d" && apk index -o APKINDEX.tar.gz ./*.apk >/dev/null 2>&1 ); echo "  regen apk: $(rel "$d")"

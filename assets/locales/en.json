@@ -19157,7 +19157,8 @@
       "step1_airgap": "<strong>On an air-gapped site</strong> there is no package repository to install from. Install the server from the server media: run <code>sudo /mnt/install.sh</code> from the SysManage server bundle ISO, which carries the package, PostgreSQL, nginx and OpenBAO. Install restate from the agent media: <code>sudo /mnt/install.sh</code> from the agent bundle ISO. That also installs the agent, which the restore then gives back its identity. Then stop the services as above. The media may carry a newer SysManage than the backup was taken with; that is fine, because step 6's <code>sudo sysmanage-migrate</code> covers it.",
       "step3_timing": "In a test, the restore put back 28,530 files (14 GB) in about 3 minutes.",
       "step7_airgap": "<strong>On an air-gapped site with Professional+</strong>, the engines cannot be downloaded again: the backup leaves them out (<code>/var/lib/sysmanage/modules</code>), and the server has no route to fetch them. Before starting SysManage, or right after, install the Pro+ overlay media: <code>sudo /mnt/install.sh</code> from the Pro+ bundle ISO built on the connected side (<strong>Build Pro+ Bundle</strong>, or <code>buildAirGapBundle.sh proplus</code>). Without it the backup engine is missing, so the server's own backup cannot be encrypted and the Backups page shows no encryption. With it, every engine loads and the license reads valid offline.",
-      "newaddr_hosts": "On a site without DNS, the hosts files stand in for it: before step 7, point the name at the new address in <code>/etc/hosts</code> on every agent host and on the storage host. In a test on an air-gapped network, the agents then reconnected on their own with their old identities and nothing waited for approval; within one scheduler pass the storage host exported the repository to the new address, and <strong>Back up now</strong> succeeded."
+      "newaddr_hosts": "On a site without DNS, the hosts files stand in for it: before step 7, point the name at the new address in <code>/etc/hosts</code> on every agent host and on the storage host. In a test on an air-gapped network, the agents then reconnected on their own with their old identities and nothing waited for approval; within one scheduler pass the storage host exported the repository to the new address, and <strong>Back up now</strong> succeeded.",
+      "escrow_confirm": "SysManage reminds you when this copy may be out of date. It never reads <code>init.json</code>: the root-side helper that the packages install gives it only the file's SHA-256 fingerprint. Until someone confirms saving the current file, and again whenever the file changes (OpenBAO initialized again, a new root token), the OpenBAO card in Settings and the Backups page show a warning. Save the new copy, then choose <strong>I have saved the current unseal material</strong> (Start Vault or Stop Vault role). A source install, or a platform without that helper, says that it cannot check."
     },
     "mtls3": {
       "meta_description": "How SysManage protects agent-to-server traffic with TLS: agents pin the server, present a client certificate of their own, renew it themselves, and how to turn mutual TLS on without breaking a fleet.",
@@ -19191,8 +19192,8 @@
       "mode_enforced": "Enforced",
       "mode_enforced_help": "Every approved host must present a valid certificate. A host without a current one may still request one, and nothing else.",
       "rollout_wrong": "In every mode but Off, a certificate that is presented and wrong is refused: signed by another CA, expired, issued to another host, or not the host's current one.",
-      "rollout_step_nginx": "<strong>Let nginx ask for the certificate.</strong> The packages for Ubuntu, Debian, the RHEL family, openSUSE, Alpine, macOS and NetBSD write <code>/etc/sysmanage/nginx/agent-mtls.conf</code> when they install or upgrade and the SysManage CA exists, and keep it only if <code>nginx -t</code> passes. It holds two lines. nginx then asks every client for a certificate, but names only the SysManage CA, so browsers are never prompted.",
-      "rollout_step_manual": "<strong>Where you edit nginx yourself</strong> (FreeBSD, OpenBSD, the snap, Windows, or a site file you changed, which an upgrade leaves alone): add those two lines to the <code>server</code> block, and in the two agent locations (<code>/api/</code> and <code>/ws</code>) pass the verified certificate to the server. Then run <code>nginx -t</code> and reload nginx.",
+      "rollout_step_nginx": "<strong>Let nginx ask for the certificate.</strong> The packages for Ubuntu, Debian, the RHEL family, openSUSE, Alpine, macOS, FreeBSD, NetBSD and OpenBSD write <code>agent-mtls.conf</code> into the nginx directory of their site file (<code>/etc/sysmanage/nginx/</code>, or <code>/usr/local/etc/sysmanage/nginx/</code> on macOS and FreeBSD and <code>/usr/pkg/etc/sysmanage/nginx/</code> on NetBSD) once the SysManage CA exists: when they install or upgrade, and on a new installation shortly after the server's first start, which creates the CA. They keep it only if <code>nginx -t</code> passes, and never change one that is already there. It holds two lines. nginx then asks every client for a certificate, but names only the SysManage CA, so browsers are never prompted.",
+      "rollout_step_manual": "<strong>Where you edit nginx yourself</strong> (the snap, Windows, or a site file you changed, which an upgrade leaves alone): add those two lines to the <code>server</code> block, and in the two agent locations (<code>/api/</code> and <code>/ws</code>) pass the verified certificate to the server. The site files of the snap and of Windows already pass it and include <code>agent-mtls.conf</code> from their nginx directory, so there the two lines go into that file. Then run <code>nginx -t</code> and reload nginx.",
       "rollout_step_agents": "<strong>Update the agents</strong> and leave the mode at Optional. Each agent requests its certificate on its next start and presents it from then on. Watch the Agent certificates card until every approved host presents one.",
       "rollout_step_enforce": "<strong>Set the mode to Enforced.</strong> While some approved hosts still present no certificate, the server refuses the change and says how many; <strong>Enforce anyway</strong> confirms it.",
       "rollout_header": "nginx sets <code>X-SSL-Client-Cert</code> from its own variable, so a header sent by a client is discarded. nginx proves the agent holds the key; the server checks the rest: the CA's signature, the dates, the host and the serial number. Air-gapped servers work the same way, with nothing to fetch from outside.",
@@ -24619,7 +24620,8 @@
       "encrypted": "<strong>Notification channel settings are encrypted.</strong> Webhook addresses and headers, which often carry a token, are encrypted in the database with the server's at-rest key.",
       "logs": "<strong>Logs are redacted.</strong> Before a log line is written, the server and the agent replace anything shaped like a password, a bearer token, an OpenBAO token, a private key or a URL with a password in it with <code>[REDACTED]</code>. The build refuses new code that logs a variable named like a secret.",
       "urls": "<strong>No secrets in URLs.</strong> A federation site sends its one-time enrollment token in the request body, so it never appears in an access log.",
-      "tokens": "<strong>Least-privilege OpenBAO tokens.</strong> The installer keeps OpenBAO's root token in <code>/var/lib/openbao/init.json</code>, readable by root alone, and uses it only when OpenBAO starts, to put the server's policies back to what they should say. The server runs on its own token, which cannot write policies. Each tenant's backup key token holds one fixed policy tied to that tenant, so it opens only that tenant's key mount."
+      "tokens": "<strong>Least-privilege OpenBAO tokens.</strong> The installer keeps OpenBAO's root token in <code>/var/lib/openbao/init.json</code>, readable by root alone, and uses it only when OpenBAO starts, to put the server's policies back to what they should say. The server runs on its own token, which cannot write policies. Each tenant's backup key token holds one fixed policy tied to that tenant, so it opens only that tenant's key mount.",
+      "unseal_escrow": "<strong>The unseal material's escrow is checked.</strong> OpenBAO's unseal key and root token are left out of the server's backup, so you keep a copy of <code>init.json</code> elsewhere. The server never reads that file; the root-side helper that the packages install gives it only the file's SHA-256 fingerprint. The OpenBAO card and the Backups page warn until someone with the Start Vault or Stop Vault role confirms saving the current copy, and again whenever the file changes."
     },
     "banner": {
       "title": "When OpenBAO Is Down",
@@ -30600,10 +30602,10 @@
         "needed": "Always"
       },
       "server_python_linux": {
-        "name": "Python (python-build-standalone) for the server .deb",
-        "where": "Ubuntu 22.04",
-        "reason": "The server needs Python 3.11+ (its dependencies' security fixes ship only for 3.11+); Ubuntu 22.04 ships 3.10 and its python3.11 is an unpatched release candidate. installer/python/install-python-linux.sh installs the pinned build at install time where the system's is older.",
-        "needed": "Ubuntu 22.04"
+        "name": "Python (python-build-standalone, OpenSSL 3.5) for the server on Linux",
+        "where": "Ubuntu 22.04, 24.04; Debian 12; SLES 15.7 (x86_64, aarch64); openEuler 24.03 (x86_64, aarch64)",
+        "reason": "The server needs Python 3.11+ (its dependencies' security fixes ship only for 3.11+), and its outbound connections (license, engine downloads, federation) negotiate post-quantum key exchange only when that Python links OpenSSL 3.5+. installer/python/install-python-linux.sh keeps the system Python where it is both and otherwise installs the pinned build: at install time for the .deb (deb postinst) and the CentOS-family RPM (%post), at build time for the openSUSE RPM (OBS carries the archives in its vendor tarball). Ubuntu 22.04 ships 3.10; Ubuntu 24.04, Debian 12, SLE 15 and openEuler 24.03 link OpenSSL 3.0-3.2.",
+        "needed": "Ubuntu 22.04, Ubuntu 24.04, Debian 12, SLES 15.7, openEuler 24.03"
       },
       "server_python_windows": {
         "name": "Python (python-build-standalone, OpenSSL 3.5) in the server MSI",
@@ -30712,6 +30714,12 @@
         "where": "Every platform",
         "reason": "The operating systems do not package the server's dependencies at the versions it pins; packages carry wheels where PyPI has none for the processor (deb riscv64 / ppc64el / s390x), where the install must be offline (rpm vendor/, Windows wheels.zip, Alpine, the OpenBSD distfile, the BSD runtimes) or both.",
         "needed": "Always"
+      },
+      "server_python_macos": {
+        "name": "Python (python-build-standalone, OpenSSL 3.5) for the server on macOS",
+        "where": "macOS (x86_64, aarch64)",
+        "reason": "A stock Mac's python3 is Apple's Python 3.9 with LibreSSL, python.org's links OpenSSL 3.0; the .pkg's postinstall (installer/python/install-python-macos.sh) uses python3 on PATH only when it is 3.11+ with OpenSSL 3.5+ or LibreSSL 4.3+, and otherwise installs the pinned build, downloaded at install time unless SYSMANAGE_PYTHON_BUNDLE points at it.",
+        "needed": "macOS 15, macOS 26, macOS 27"
       }
     },
     "updates": {
@@ -30745,6 +30753,10 @@
       "ci_container_images": {
         "name": "Container images pinned by digest in the workflows",
         "used": "malcontent, binfmt, buildkit, cosign, semgrep and test images in CI."
+      },
+      "komac": {
+        "name": "Komac (winget manifest submission)",
+        "used": "Submitting the Windows MSI manifests to microsoft/winget-pkgs in the release jobs; never shipped."
       }
     }
   },
@@ -31093,7 +31105,7 @@
     },
     "vendor": {
       "engine": "<strong>The engine signing key</strong> (Ed25519, with ML-DSA-87 alongside) signs every licensed engine and plugin bundle when it is built. Its public keys are compiled into the server, so a key beside the modules can never vouch for them; changing it ships as a server release. Where it is kept, so that one compromised build machine is not enough to publish a signed engine, is still being decided.",
-      "license": "<strong>The license key</strong> signs license files. The server fetches the matching public key from the license service the first time it needs it and keeps a copy. A license decides which engines and features a server may use; it cannot make a server load an engine that is not signed.",
+      "license": "<strong>The license key</strong> signs license files. The server fetches the matching public key from the license service the first time it needs it and keeps a copy, but it accepts only a key whose fingerprint is pinned in the server release: any other key, offered by the license service or found in the copy on disk, is refused, so a new license key ships as a server release. A key file the operator names in <code>license.public_key_path</code> is used as is. A license decides which engines and features a server may use; it cannot make a server load an engine that is not signed.",
       "packages": "<strong>The package repository key</strong> signs the SysManage package repositories. Its public key is published with the installation instructions, and your package manager checks every package against it.",
       "title": "Keys the Vendor Holds"
     }
