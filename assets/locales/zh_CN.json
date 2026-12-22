@@ -3059,6 +3059,10 @@
         "upgrade_profiles": {
           "description": "命名的更新计划（Enterprise）：cron 计划、仅安全更新或全部更新、要应用的软件包管理器（除非您选择其中一些，否则为全部）、错开的开始时间，以及它们覆盖的主机 -- 一个标签、按名称列出的主机或所有主机。“立即触发”会立即运行一个计划。开启<strong>按此计划自动应用</strong>后，配置文件会按计划更新其主机，无需任何人点击；请参阅<a href=\"../professional-plus/automatic-updates.html\">自动更新</a>。",
           "title": "升级配置文件 ( Pro+ )"
+        },
+        "passkeys": {
+          "title": "身份验证：通行密钥",
+          "description": "<strong>设置 &gt; 身份验证</strong>下的<strong>通行密钥</strong>卡片可要求管理员或所有人使用抗网络钓鱼的登录方式（通行密钥），并提供注册宽限期；它还可以允许无密码登录、为所有人开启无密码登录或禁止无密码登录。旁边的<strong>按用户列出的登录因素</strong>表显示每个用户的登录因素，并可将其重置。查看这些信息需要 <code>View User Security Roles</code>；更改它们需要 <code>Edit User Security Roles</code>。请参阅<a href=\"passkeys.html\">通行密钥和安全密钥</a>。"
         }
       },
       "users": {
@@ -3079,7 +3083,7 @@
           "method_backup": "<strong> 备份代码：</strong> 一次性 Argon2 哈希恢复代码（默认为 10）在注册时颁发，用于当用户无法访问其身份验证器时。",
           "method_totp": "<strong> TOTP（基于时间的 OTP）：</strong> 任何 RFC 6238 身份验证器应用程序 -- Google Authenticator、Authy、1Password、Bitwarden 等。",
           "methods_title": "Supported MFA 方法",
-          "recovery_admin": "<strong> 管理员驱动：</strong> 直接（或通过用户管理页面）删除用户的 <code>user_mfa_enrollment</code> 行 -- 用户可以使用密码登录，并在下次登录时重新注册。",
+          "recovery_admin": "<strong>由管理员处理：</strong>在<strong>设置 &gt; 身份验证</strong>下的<strong>按用户列出的登录因素</strong>表中，为该用户单击<strong>重置登录因素</strong>。这会删除该用户的通行密钥和身份验证器应用，并让其在所有位置退出登录；随后该用户使用密码登录并重新注册（请参阅<a href=\"passkeys.html#factors\">按用户列出的登录因素</a>）。",
           "recovery_title": "恢复",
           "recovery_user": "<strong>用户驱动：</strong> 使用备用代码登录，然后从配置文件页面重新注册（这会轮换秘密并发出一组新的备用代码）。",
           "method_email": "<strong>电子邮件验证码：</strong>适用于无法使用身份验证应用程序的用户。在输入代码的步骤中，登录页面会提供<em>改为通过电子邮件向我发送代码</em>，服务器随即向该账户自己的电子邮件地址发送一个 6 位数代码。该代码与身份验证应用程序的代码填写在同一字段中，只能使用一次，10 分钟后过期；再次请求会替换之前的代码。每个待处理的令牌最多发送 3 个代码，每个账户每分钟最多一个，并且该代码与其他所有代码共享待处理令牌的 5 次尝试机会和账户锁定。此功能需要配置服务器的电子邮件设置；如果未配置，登录页面会提示无法发送代码。",
@@ -3089,7 +3093,8 @@
           "setting_issuer": "<code>issuer_name</code> -- 身份验证器应用程序中显示的字符串（默认 <em> SysManage </em> ）。",
           "setting_totp": "<code>totp_digits</code> / <code>totp_period_seconds</code> -- TOTP 形状（默认 6 位数字，30 秒周期）。",
           "settings_title": "管理员设置 ( <code>/api/settings/mfa</code> )",
-          "title": "多因素身份验证 (MFA)"
+          "title": "多因素身份验证 (MFA)",
+          "method_passkey": "<strong>通行密钥和安全密钥（WebAuthn / FIDO2）：</strong>对已拥有通行密钥的用户，登录时会首先提供此方式；在允许的情况下可用于无密码登录；开启抗网络钓鱼策略后，管理员或所有人都必须使用。请参阅<a href=\"passkeys.html\">通行密钥和安全密钥</a>。"
         }
       },
       "asset_tags": {
@@ -3742,6 +3747,57 @@
           "alt": "更改清理策略对话框",
           "fig": "编辑生产环境的每周清理：它保留三个内核，且绝不少于保护规则，保护规则始终保留正在运行的内核、最新安装的内核以及最后一个经启动验证的内核。"
         }
+      },
+      "passkeys": {
+        "meta_description": "使用通行密钥或 FIDO2 安全密钥登录 SysManage，可作为第二因素，也可无需密码；要求管理员或所有人使用抗网络钓鱼的登录方式；以及 HTTPS 和主机名要求。",
+        "crumb_docs": "文档",
+        "crumb_admin": "管理",
+        "crumb_page": "通行密钥和安全密钥",
+        "title": "通行密钥和安全密钥",
+        "intro": "通行密钥通过您设备的指纹、面容或 PIN，或者通过硬件安全密钥（WebAuthn / FIDO2）让您登录。它只能在您的 SysManage 控制台自己的地址上使用，因此虚假的登录页面无法使用它。通行密钥可以作为输入密码之后的第二因素；如果管理员允许，也可以让您无需密码即可登录。通行密钥属于<strong>所有版本</strong>的功能，包括 Community。",
+        "h_add": "添加通行密钥",
+        "add_p1": "打开<strong>个人档案 &gt; 安全信息</strong>。<strong>通行密钥和安全密钥</strong>卡片会列出您的通行密钥。如果该卡片显示此处无法使用通行密钥，说明控制台不满足下文的<a href=\"#requirements\">要求</a>；请告知您的管理员。",
+        "add_step1": "单击<strong>添加通行密钥</strong>，并为它起一个您能认出的名称，例如<em>工作笔记本电脑</em>。",
+        "add_step2": "确认是您本人：输入您当前的密码；如果您使用身份验证器应用，也可以输入该应用生成的验证码或您的一个备份码。",
+        "add_step3": "单击<strong>创建通行密钥</strong>。浏览器会要求您解锁设备（指纹、面容或 PIN）或触摸安全密钥。",
+        "add_p2": "您可以添加多个通行密钥，例如笔记本电脑上一个、手机上一个，再加一个作为备用的安全密钥。列表会显示每个通行密钥的名称、创建时间和上次使用时间。<strong>重命名</strong>用于更改名称。<strong>删除</strong>会先要求您输入密码或验证码，并让您的其他会话退出登录。",
+        "h_second": "使用通行密钥作为第二因素登录",
+        "second_p1": "输入密码后，双因素验证界面会首先提供<strong>使用您的通行密钥</strong>。身份验证器应用验证码、备份码和电子邮件验证码仍在其下方可用，除非您的管理员<a href=\"#require\">要求使用抗网络钓鱼的登录方式</a>。",
+        "h_passwordless": "无密码登录",
+        "passwordless_p1": "如果您的管理员允许，您可以仅使用通行密钥登录。在<strong>通行密钥和安全密钥</strong>卡片上开启<strong>仅使用通行密钥登录（无密码）</strong>；您必须先拥有至少一个通行密钥。之后在登录页面上，浏览器会在电子邮件字段的自动填充建议中提供该通行密钥，您也可以单击<strong>使用通行密钥登录</strong>。",
+        "passwordless_p2": "通行密钥会验证您的指纹、面容或 PIN（用户验证），因此它同时算作两个因素。管理员可以让每个用户自行选择、为所有人开启无密码登录，或者不允许无密码登录。",
+        "h_lost": "如果您丢失了通行密钥",
+        "lost_p1": "使用您的密码和另一个因素登录：身份验证器应用生成的验证码、备份码或电子邮件验证码。然后在您的个人档案中删除丢失的通行密钥，并添加一个新的通行密钥。如果您没有其他因素，请让管理员重置您的登录因素（请参阅<a href=\"#factors\">按用户列出的登录因素</a>）。",
+        "h_cloned": "因被视为副本而禁用的通行密钥",
+        "cloned_p1": "安全密钥会报告一个签名计数器，每次登录时该计数器都会增加。如果服务器发现某个通行密钥的计数器倒退，说明该通行密钥可能已被复制（克隆）。此时服务器会拒绝该次登录，禁用该通行密钥，将其记录到审核日志中，并通过电子邮件通知账户所有者和管理员。列表会将该通行密钥标记为<strong>已禁用：检测到此密钥的副本</strong>。",
+        "cloned_warning": "<strong>请将该设备视为已遭入侵。</strong>已禁用的通行密钥永远不会再被接受。请注册新的通行密钥，并且在查明计数器倒退的原因之前，不要信任旧设备或旧安全密钥。",
+        "h_require": "要求使用通行密钥（管理员）",
+        "require_p1": "通行密钥策略位于<strong>设置 &gt; 身份验证</strong>下的<strong>通行密钥</strong>卡片上。查看它需要<strong>查看用户安全角色</strong>角色；更改它需要<strong>编辑用户安全角色</strong>。",
+        "fig_policy": "通行密钥卡片：抗网络钓鱼要求、其宽限期以及无密码登录策略。",
+        "require_scope": "<strong>要求抗网络钓鱼的 MFA（通行密钥）</strong>：<strong>不要求</strong>、<strong>针对管理员</strong>或<strong>针对所有人</strong>。",
+        "require_grace": "<strong>注册通行密钥的宽限期（天）</strong>：受该要求约束的用户有多长时间来注册通行密钥（除非您更改，否则为 14 天）。",
+        "require_p2": "开启该要求，或将其范围从管理员扩大到所有人时，宽限期从那一刻开始计算；对于之后创建的账户，宽限期从账户创建时开始计算。在宽限期内，受该要求约束的用户仍然可以登录，并且他们的个人档案会显示一条包含截止日期的警告。",
+        "require_warning": "<strong>宽限期结束后，没有通行密钥的用户将无法登录。</strong>登录页面会告诉他们联系管理员，管理员可以重置其登录因素，从而开始新的宽限期。请确保受该要求约束的每个用户都在截止日期之前注册了通行密钥。",
+        "require_p3": "受该要求约束且拥有通行密钥的用户必须使用通行密钥登录。备份码是唯一保留的后备方式：该用户的身份验证器应用验证码和电子邮件验证码会被拒绝，因为虚假的登录页面可以转发这些验证码。在该要求适用于用户期间，用户无法删除自己的最后一个通行密钥。",
+        "h_pwl_policy": "无密码登录策略",
+        "pwl_policy_p1": "同一卡片上的<strong>无密码登录</strong>有三个设置：<strong>允许：由每个用户自行选择</strong>（默认值）、<strong>对所有人开启</strong>（每个用户都可以仅使用通行密钥登录，且无法将其关闭）以及<strong>不允许</strong>。",
+        "pwl_policy_p2": "在多租户服务器上，每个租户还有<strong>此租户的无密码登录</strong>设置：<strong>与服务器相同</strong>、<strong>允许：由每个用户自行选择</strong>、<strong>对所有人开启</strong>或<strong>不允许</strong>。可以访问多个租户的用户会采用其中最严格的设置：<strong>不允许</strong>优先，其次是<strong>对所有人开启</strong>。",
+        "h_factors": "按用户列出的登录因素",
+        "factors_p1": "<strong>设置 &gt; 身份验证</strong>下的<strong>按用户列出的登录因素</strong>表会为每个用户显示：身份验证器应用（以及剩余的备份码数量）、通行密钥数量、是否已开启无密码登录、该用户是否通过单点登录进行登录，以及通行密钥要求的状态：<strong>不要求</strong>、<strong>已满足要求</strong>或<strong>需要通行密钥，截止日期</strong>及某个日期。",
+        "factors_p2": "<strong>重置登录因素</strong>会删除该用户的通行密钥和身份验证器应用，为其关闭无密码登录，并让其在所有位置退出登录。随后该用户使用密码登录并设置新的因素；如果有通行密钥要求适用于该用户，该用户会获得新的宽限期。重置需要<strong>编辑用户安全角色</strong>角色，并会记录到审核日志中。",
+        "h_sso": "单点登录用户",
+        "sso_p1": "通过外部身份提供商（LDAP、OIDC 或 SAML；请参阅<a href=\"../professional-plus/external-idp.html\">外部身份提供商</a>）登录的用户不受影响：适用的是其身份提供商自己的多因素策略。他们无法在此使用无密码登录，通行密钥要求也不会改变他们的登录方式。",
+        "h_requirements": "要求",
+        "req_https": "<strong>安全上下文。</strong>浏览器只会在安全页面上使用通行密钥：控制台必须通过 HTTPS 提供并使用浏览器信任的证书，或者在 localhost 上打开。如果使用普通 HTTP，个人档案卡片和登录页面会提示该页面不是安全上下文。",
+        "req_host": "<strong>使用主机名，而不是 IP 地址。</strong>依赖方（relying party）是控制台的公共地址：即 <code>sysmanage.yaml</code> 中的 <code>webui.public_url</code>，未设置时则为服务器推导出的地址。它必须是主机名。用户必须通过同一个地址打开控制台。",
+        "req_offline": "<strong>无需访问互联网。</strong>通行密钥可在物理隔离和离线安装中使用：不要求证明（attestation），因此服务器不会下载任何供应商元数据。平台身份验证器（Windows Hello、Touch ID 和 Face ID、Android）、同步的通行密钥（iCloud Keychain、Google Password Manager 以及密码管理器）以及通过 USB、NFC 或蓝牙连接的 FIDO2 安全密钥都可以使用。",
+        "req_library": "<strong>服务器软件包。</strong>通行密钥需要 py_webauthn 库。Linux（deb、rpm 和 snap）、Windows、macOS、FreeBSD 和 NetBSD 服务器软件包都附带该库。OpenBSD 服务器软件包和 Alpine 软件包目前尚未包含该库，因此在这些系统上通行密钥会显示为不可用：<em>此服务器在安装时未包含通行密钥支持</em>。",
+        "req_rename_warning": "<strong>通行密钥与控制台的主机名绑定。</strong>如果您之后更改控制台的主机名，现有的通行密钥将停止工作，每个用户都必须注册新的通行密钥。请在用户注册通行密钥之前确定最终的主机名，并且在更改主机名时，确保依赖通行密钥的用户仍有其他登录方式。",
+        "h_security": "通行密钥如何保护登录",
+        "security_p1": "为什么通行密钥能抵御网络钓鱼而验证码不能，以及服务器会检查哪些内容，请参阅<a href=\"../security/authentication.html#passkeys-phishing\">为什么通行密钥能抵御网络钓鱼</a>。",
+        "card_title": "通行密钥和安全密钥",
+        "card_desc": "使用虚假登录页面无法利用的指纹、面容、PIN 或安全密钥登录 -- 作为第二因素或无需密码 -- 并要求管理员或所有人使用抗网络钓鱼的登录方式。",
+        "card_link": "通行密钥指南 →"
       }
     },
     "administration": {
@@ -14905,7 +14961,16 @@
             "next_tls": "<strong><a href=\"mtls.html\">代理证书和TLS</a>：</strong> 代理流量如何受到保护",
             "tok_apikey_life": "<strong>API 密钥有效期：</strong>密钥最长有效一年。创建时未设置过期时间的密钥正好获得一年，晚于一年的过期时间会被拒绝。在添加此限制的升级之前没有过期时间的密钥，被设置为自升级日期起一年后过期，<strong>API密钥</strong> 页面会将其标记为 <em>由升级设置</em>。请在此之前创建替代密钥。",
             "mfa_sso": "通过 OIDC 或 SAML 身份提供程序登录的用户不会被要求提供 SysManage 的第二因素；适用的是身份提供程序的多因素策略。若要让 SysManage 拒绝未使用多个因素的登录，请在提供程序上开启 <strong>要求多因素身份验证登录</strong>（参见 <a href=\"../professional-plus/external-idp.html\">外部身份提供程序</a>）。LDAP 用户通过 SysManage 登录表单登录，因此 SysManage 自己的多因素身份验证适用于他们。",
-            "lockout_apikey": "因登录失败导致的账户锁定不会让该账户的 API 密钥停止工作，否则任何知道用户名的人都能触发锁定。API 密钥有自己的限制：同一客户端地址在一分钟内提交 30 个错误密钥后，服务器会在该分钟剩余时间内返回 HTTP 429。使用 <em>锁定用户</em> 角色设置的锁定会让该账户的 API 密钥停止工作，禁用账户也是如此。这种锁定会一直保持，直到拥有 <em>解锁用户</em> 角色的用户解除它：它不会在锁定期结束后失效，重置密码也不会解除它。"
+            "lockout_apikey": "因登录失败导致的账户锁定不会让该账户的 API 密钥停止工作，否则任何知道用户名的人都能触发锁定。API 密钥有自己的限制：同一客户端地址在一分钟内提交 30 个错误密钥后，服务器会在该分钟剩余时间内返回 HTTP 429。使用 <em>锁定用户</em> 角色设置的锁定会让该账户的 API 密钥停止工作，禁用账户也是如此。这种锁定会一直保持，直到拥有 <em>解锁用户</em> 角色的用户解除它：它不会在锁定期结束后失效，重置密码也不会解除它。",
+            "mfa_passkey": "<strong>通行密钥或安全密钥：</strong>位于用户设备（Windows Hello、Touch ID 和 Face ID、Android、同步的通行密钥）或硬件安全密钥上的 WebAuthn / FIDO2 凭据。用户拥有通行密钥时，登录会首先提供它。经管理员许可，它还可以让用户无需密码即可登录。请参阅<a href=\"../administration/passkeys.html\">通行密钥和安全密钥</a>以及下文的<a href=\"#passkeys-phishing\">为什么通行密钥能抵御网络钓鱼</a>。",
+            "pk_title": "为什么通行密钥能抵御网络钓鱼",
+            "pk_problem": "身份验证器应用或电子邮件中的验证码可能被输入到虚假的登录页面中，而该页面背后的攻击者可以趁验证码仍然有效时将其转发到真正的服务器。通行密钥无法以这种方式被转发。",
+            "pk_origin": "<strong>与控制台的主机名绑定：</strong>浏览器只会在注册通行密钥时所针对的确切站点上使用它，并且通行密钥会对包含该站点来源（origin）的质询进行签名。服务器根据自己配置的地址自行检查来源和依赖方 ID（relying party ID），从不信任客户端所声称的值。仿冒站点得不到任何可以重放的内容。",
+            "pk_challenge": "<strong>一次性质询：</strong>每个质询只能应答一次，并在三分钟后过期。",
+            "pk_uv": "<strong>用户验证：</strong>身份验证器必须验证用户的指纹、面容或 PIN；仅持有设备是不够的。",
+            "pk_keys": "<strong>没有共享密钥：</strong>私钥永远不会离开身份验证器。服务器只存储公钥，因此即使获得数据库的副本，也无法用它登录。",
+            "pk_clone": "<strong>克隆密钥检测：</strong>当通行密钥的签名计数器倒退时，服务器会拒绝该次登录，禁用该通行密钥，将其记录到审核日志中，并通过电子邮件通知账户所有者和管理员。",
+            "pk_require": "管理员可以要求管理员或所有人使用抗网络钓鱼的 MFA，这样这些用户的身份验证器应用验证码和电子邮件验证码会被拒绝，只有备份码作为恢复用的后备方式保留。通行密钥需要 HTTPS 和主机名；有关策略、要求和恢复方法，请参阅<a href=\"../administration/passkeys.html\">通行密钥和安全密钥</a>。"
           }
         },
         "best-practices": {
@@ -17431,6 +17496,10 @@
         "password": {
           "description": "验证您当前的密码，并两次输入新密码。密码策略在服务器端执行，根据配置文件<code>/etc/sysmanage.yaml</code>中的<code>security.password_policy</code>实现（长度和字符集），每个租户的数据库设置值可以覆盖此策略。密码使用Argon2进行哈希处理，仅存储哈希值。",
           "title": "更改密码"
+        },
+        "passkeys": {
+          "title": "通行密钥和安全密钥",
+          "description": "<strong>安全信息</strong>下的<strong>通行密钥和安全密钥</strong>卡片用于注册通行密钥：即您设备的指纹、面容或 PIN，或者硬件安全密钥。单击<strong>添加通行密钥</strong>，为其命名，使用您的密码或验证码进行确认，并在浏览器提示时解锁设备或触摸密钥。之后，在您输入密码后，登录时会首先提供<strong>使用您的通行密钥</strong>；如果管理员允许，<strong>仅使用通行密钥登录（无密码）</strong>可让您跳过密码。通行密钥要求控制台通过 HTTPS 以其主机名提供服务。有关详细信息、恢复方法和要求，请参阅<a href=\"../administration/passkeys.html\">通行密钥和安全密钥</a>。"
         }
       },
       "quick_start": "快速开始",
@@ -27377,7 +27446,8 @@
         "intro_checksum": "FreeBSD 14 和 15（amd64、aarch64、riscv64 和 powerpc64le）：从发布页面下载与您的版本对应的软件包 <code>sysmanage-X.Y.Z-freebsd14.pkg</code> 或 <code>sysmanage-X.Y.Z-freebsd15.pkg</code> 及其 <code>.sha256</code>。amd64 以外处理器的文件名会加上 <code>uname -p</code> 输出的处理器名称，例如 <code>sysmanage-X.Y.Z-freebsd15-aarch64.pkg</code>。该软件包未签名，因此请比较校验和，然后以 root 身份安装：",
         "pkg_install": "请使用 <code>pkg install</code>，而不是 <code>pkg add</code>：它会从 FreeBSD 软件仓库获取软件包的依赖项。FreeBSD 14 的软件包自带一个包含 OpenSSL 3.5 的独立 Python（因为 FreeBSD 14 系统中的 Python 无法协商后量子密钥交换），并获取 nginx 和 PostgreSQL 客户端。FreeBSD 15 的软件包使用 FreeBSD 自己的 Python 3.12（它可以做到），并将它与服务器的 Python 模块、nginx 和 PostgreSQL 客户端一起获取。无论哪种情况都无需编译任何内容。该软件包还会将其配置添加到 <code>/usr/local/etc/nginx/nginx.conf</code>（原文件保留为 <code>nginx.conf.before-sysmanage</code>），并将 <code>sysmanage-migrate</code> 放入路径。PostgreSQL 本身不是依赖项，因为数据库可能位于其他主机上。",
         "openbao_name": "SysManage 的 OpenBAO 服务名为 <code>sysmanage_openbao</code>，通过 <code>rc.conf</code> 中的 <code>sysmanage_openbao_enable</code> 启用，因此不会与 FreeBSD 自带的 <code>openbao</code> 软件包冲突。从旧软件包升级时，会自动启用 <code>sysmanage_openbao_enable</code> 并删除旧的 <code>openbao_enable</code>；仅当主机上配置了 FreeBSD 自带的 OpenBAO（存在 <code>/usr/local/etc/openbao.hcl</code>）时，才会保留该旧设置不变。",
-        "upgrade": "<strong>升级。</strong>以相同方式安装新软件包。升级会停止服务器且不会再次启动它，因此请以 root 身份运行 <code>sysmanage-migrate</code>，然后运行 <code>service sysmanage start</code> 来完成升级。"
+        "upgrade": "<strong>升级。</strong>以相同方式安装新软件包。升级会停止服务器且不会再次启动它，因此请以 root 身份运行 <code>sysmanage-migrate</code>，然后运行 <code>service sysmanage start</code> 来完成升级。",
+        "no_repository": "<strong>riscv64 和 powerpc64le。</strong>FreeBSD 没有为这些处理器发布软件包仓库，因此 <code>pkg install</code> 无处可取。发行版发布了服务器在这些处理器上所需的内容，均由 SysManage 构建：我们构建的 <code>pkg</code>、<code>sysmanage-nginx</code> 以及 PostgreSQL 服务器 <code>sysmanage-postgresql18-server</code>，每个都附有 <code>.sha256</code>，文件名末尾带有处理器，例如 <code>sysmanage-nginx-X.Y.Z-freebsd-riscv64.pkg</code>。逐一核对校验和，然后以 root 身份用 <code>pkg add</code> 按以下顺序安装：<code>pkg</code>、<code>sysmanage-nginx</code>、PostgreSQL 服务器（如果数据库运行在本主机上），最后是服务器软件包。服务器软件包在那里不再需要其他任何东西，因为它的 Python 自带 PostgreSQL 客户端库。请用 <code>/usr/local/lib/sysmanage-nginx/libexec/takeover.sh start</code> 而不是 <code>service nginx start</code> 启动 Web 前端。PostgreSQL 服务器的服务名为 <code>postgresql</code>，与 FreeBSD 自带的软件包相同。"
       },
       "openbsd": {
         "intro": "已为 OpenBSD 7.9 和 8.0 发布预构建的软件包。它捆绑了后端、Web 界面和 Python 依赖项，因此不需要编译器。请根据您的版本使用 <code>openbsd79</code> 或 <code>openbsd80</code>。",
@@ -27392,7 +27462,8 @@
       },
       "netbsd": {
         "intro": "从版本发布页面下载 <code>sysmanage-X.Y.Z-netbsd.tgz</code> 及其 <code>.sha256</code>，校验后以 root 身份安装：",
-        "intro_unsigned": "从发布页面下载 <code>sysmanage-X.Y.Z-netbsd.tgz</code>（NetBSD 10）或 <code>sysmanage-X.Y.Z-netbsd11.tgz</code>（NetBSD 11）及其 <code>.sha256</code>。这些是 x86_64 软件包；在其他处理器上，文件名以版本和 <code>uname -p</code> 输出的处理器名称结尾：<code>sysmanage-X.Y.Z-netbsd10-aarch64.tgz</code>、<code>sysmanage-X.Y.Z-netbsd11-aarch64.tgz</code> 或 <code>sysmanage-X.Y.Z-netbsd11-riscv64.tgz</code>。riscv64 软件包需要 NetBSD 11，这是第一个正式支持 64 位 RISC-V 移植版的版本。该软件包未签名，因此请校验校验和，然后以 root 身份安装："
+        "intro_unsigned": "从发布页面下载 <code>sysmanage-X.Y.Z-netbsd.tgz</code>（NetBSD 10）或 <code>sysmanage-X.Y.Z-netbsd11.tgz</code>（NetBSD 11）及其 <code>.sha256</code>。这些是 x86_64 软件包；在其他处理器上，文件名以版本和 <code>uname -p</code> 输出的处理器名称结尾：<code>sysmanage-X.Y.Z-netbsd10-aarch64.tgz</code>、<code>sysmanage-X.Y.Z-netbsd11-aarch64.tgz</code> 或 <code>sysmanage-X.Y.Z-netbsd11-riscv64.tgz</code>。riscv64 软件包需要 NetBSD 11，这是第一个正式支持 64 位 RISC-V 移植版的版本。该软件包未签名，因此请校验校验和，然后以 root 身份安装：",
+        "riscv64": "<strong>NetBSD 11 riscv64。</strong>pkgsrc 没有为其 riscv64 二进制软件包发布校验和，因此发行版还发布了由 SysManage 构建的 <code>sysmanage-nginx</code> 和 PostgreSQL 服务器 <code>sysmanage-postgresql18-server</code>，例如 <code>sysmanage-nginx-X.Y.Z-netbsd11-riscv64.tgz</code>。逐一核对各自的 <code>.sha256</code>，然后在服务器软件包之前用 <code>pkg_add</code> 安装 <code>sysmanage-nginx</code>，服务器软件包会接受它来代替 pkgsrc 的 nginx。如果数据库运行在本主机上，请用同样的方式安装 PostgreSQL 服务器。它的服务名为 <code>pgsql</code>，与 pkgsrc 的软件包相同。"
       },
       "airgap": "<strong>服务器无法访问互联网？</strong>请使用<a href=\"/air-gapped/\">离线（气隙）安装</a>，它将所有软件包和依赖项打包在一个捆绑包中。",
       "signing": {
@@ -28474,7 +28545,8 @@
       },
       "netbsd": {
         "intro": "NetBSD 以 root 身份从镜像安装软件包:",
-        "intro_unsigned": "NetBSD 10 和 11 以 root 身份从镜像安装软件包。命令会根据您的版本和 <code>uname -p</code> 输出的处理器选择文件：x86_64 或 aarch64，在 NetBSD 11 上还有 riscv64，这是第一个正式支持 64 位 RISC-V 移植版的版本。该软件包未签名，因此请先检查其校验和："
+        "intro_unsigned": "NetBSD 10 和 11 以 root 身份从镜像安装软件包。命令会根据您的版本和 <code>uname -p</code> 输出的处理器选择文件：x86_64 或 aarch64，在 NetBSD 11 上还有 riscv64，这是第一个正式支持 64 位 RISC-V 移植版的版本。该软件包未签名，因此请先检查其校验和：",
+        "riscv64_sudo": "<strong>NetBSD 11 riscv64。</strong>与其他地方一样，代理在这里也需要 <code>sudo</code>。如果您不从 pkgsrc 安装它，发行版还发布了由 SysManage 按 pkgsrc 路径构建的 <code>sysmanage-sudo</code>，其文件名以 <code>-netbsd11-riscv64.tgz</code> 结尾。它取代 pkgsrc 的 <code>sudo</code> 软件包。请核对它的 <code>.sha256</code>，并在安装代理之前用 <code>pkg_add</code> 安装它。"
       },
       "sandboxed": {
         "title": "沙盒软件包(功能受限)",
@@ -30565,10 +30637,10 @@
         "needed": "FreeBSD 14 (aarch64, riscv64, powerpc64le), FreeBSD 15 (riscv64, powerpc64le), NetBSD 10 (aarch64), NetBSD 11 (aarch64, riscv64)"
       },
       "agent_sudo_freebsd": {
-        "name": "超级用户（代理的本地副本）",
-        "where": "FreeBSD 14.5, 15.1 (riscv64, powerpc64le)",
-        "reason": "代理通过 sudo 执行特权命令；FreeBSD 没有为 riscv64 和 powerpc64le 发布软件包仓库，因此在这些平台上 security/sudo 无法作为依赖项。",
-        "needed": "FreeBSD 14 (riscv64, powerpc64le), FreeBSD 15 (riscv64, powerpc64le)"
+        "name": "sudo（代理的私有副本；在 NetBSD riscv64 的离线安装介质上为 sysmanage-sudo）",
+        "where": "FreeBSD 14.5, 15.1 (riscv64, powerpc64le); NetBSD 11 (riscv64)",
+        "reason": "代理通过 sudo 执行特权命令；FreeBSD 没有为 riscv64 和 powerpc64le 发布软件包仓库，因此 security/sudo 在那里不能作为依赖项。pkgsrc 有 NetBSD riscv64 的二进制软件包，但没有它们的校验和列表，因此离线安装介质改为携带 sysmanage-sudo（交叉编译，使用 pkgsrc 的路径，与 security/sudo 冲突）；在线安装仍使用 pkgsrc 的 sudo。",
+        "needed": "FreeBSD 14 (riscv64, powerpc64le), FreeBSD 15 (riscv64, powerpc64le), NetBSD 11 (riscv64)"
       },
       "agent_pkg_freebsd": {
         "name": "包(8)，与代理的包旁边发布",
@@ -30686,9 +30758,9 @@
       },
       "server_sysmanage_nginx": {
         "name": "SysManage-Nginx（与OpenSSL 3.5、PCRE2和zlib链接的Nginx）",
-        "where": "Ubuntu; Debian; RHEL 和兼容版本; Alpine Linux (x86_64, aarch64); FreeBSD (amd64); NetBSD (amd64); OpenBSD 7.9, 8.0 (amd64)",
-        "reason": "一个可选的包，用于那些自己的nginx链接到OpenSSL版本小于3.5的发布版本，因此无法提供后量子密钥交换；服务器安装后会指向它。",
-        "needed": "Ubuntu 22.04, Ubuntu 24.04, Debian 12, RHEL 和兼容版本 8, RHEL 和兼容版本 9, Amazon Linux 2023, SLES 15.7, FreeBSD 14, NetBSD 10"
+        "where": "Ubuntu; Debian; RHEL 和兼容版本; Alpine Linux (x86_64, aarch64); FreeBSD (amd64, riscv64, powerpc64le); NetBSD (amd64); NetBSD 11 (riscv64); OpenBSD 7.9, 8.0 (amd64)",
+        "reason": "一个可选软件包，用于那些自带 nginx 链接了早于 3.5 的 OpenSSL、因而无法提供后量子密钥交换的发行版；服务器的 postinstall 会指向它。在 FreeBSD riscv64 / powerpc64le 上（没有软件包仓库），服务器软件包依赖它而不是 www/nginx；在 NetBSD riscv64 上（pkgsrc 的二进制软件包没有校验和列表），离线安装介质携带它；两者都是交叉编译的（installer/nginx-pq/build-nginx-cross.sh，2026-12-22）。",
+        "needed": "Ubuntu 22.04, Ubuntu 24.04, Debian 12, RHEL 和兼容版本 8, RHEL 和兼容版本 9, Amazon Linux 2023, SLES 15.7, FreeBSD 14, FreeBSD 15 (riscv64, powerpc64le), NetBSD 10, NetBSD 11 (riscv64)"
       },
       "server_nginx_windows": {
         "name": "Nginx for Windows（来自nginx.org的编译版本）",
@@ -30725,6 +30797,18 @@
         "where": "macOS (x86_64, aarch64)",
         "reason": "标准 Mac 的 python3 是 Apple 的 Python 3.9，使用 LibreSSL；python.org 的版本链接 OpenSSL 3.0。.pkg 的 postinstall（installer/python/install-python-macos.sh）仅在 PATH 上的 python3 为 3.11+ 且带有 OpenSSL 3.5+ 或 LibreSSL 4.3+ 时才使用它，否则安装固定版本，除非 SYSMANAGE_PYTHON_BUNDLE 指向该版本，否则在安装时下载。",
         "needed": "macOS 15, macOS 26, macOS 27"
+      },
+      "server_postgresql_bsd_cross": {
+        "name": "PostgreSQL 服务器（sysmanage-postgresqlNN-server，链接了 OpenSSL 3.5）",
+        "where": "FreeBSD (riscv64, powerpc64le); NetBSD 11 (riscv64)",
+        "reason": "服务器需要一个 PostgreSQL 服务器；FreeBSD 没有为 riscv64 和 powerpc64le 发布软件包仓库，pkgsrc 也没有为其 NetBSD riscv64 二进制软件包发布校验和列表，因此离线安装介质无法在那里携带操作系统的软件包。按照操作系统软件包的路径、用户和 rc 脚本交叉编译（installer/cross/build-postgresql.sh），并与该软件包冲突。",
+        "needed": "FreeBSD 14 (riscv64, powerpc64le), FreeBSD 15 (riscv64, powerpc64le), NetBSD 11 (riscv64)"
+      },
+      "server_pkg_freebsd": {
+        "name": "pkg(8)，与服务器的软件包一起发布",
+        "where": "FreeBSD 14.5, 15.1 (riscv64, powerpc64le)",
+        "reason": "新安装的 FreeBSD 只有 pkg 的引导程序，它从 riscv64 和 powerpc64le 所没有的仓库下载 pkg；服务器的离线安装由此引导（代理的发行版中也有同样的）。",
+        "needed": "FreeBSD 14 (riscv64, powerpc64le), FreeBSD 15 (riscv64, powerpc64le)"
       }
     },
     "updates": {
