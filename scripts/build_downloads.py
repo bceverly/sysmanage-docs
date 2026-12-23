@@ -475,8 +475,12 @@ def issue_title(key: str, row: dict) -> str:
     return f"{LAG_PREFIX}{row.get('title', key)} {kind} ({row.get('channel', '')})"
 
 
-def alert_groups(state: dict, answers: Dict[str, Resolution], kept: List[str], now) -> dict:
-    """The issues the deploy's issues job keeps in step (github_issues.py)."""
+def alert_groups(state: dict, answers: Dict[str, Resolution], kept: List[str], now,
+                 gone: Optional[Dict[str, dict]] = None) -> dict:  # fmt: skip
+    """The issues the deploy's issues job keeps in step (github_issues.py).
+    ``gone``: the previous run's rows this run no longer has (dropped, or
+    taken out of data/downloads.yaml); a row off the page cannot lag, so its
+    issue is settled too, or it would stay open for ever."""
     released = {p: sorted(set(r.released()) | set(state["published"].get(p, {})), reverse=True)
                 for p, r in answers.items()}  # fmt: skip
     mirror = {p: (r.channels.get("mirror") or {}).get("newest") for p, r in answers.items()}
@@ -493,6 +497,7 @@ def alert_groups(state: dict, answers: Dict[str, Resolution], kept: List[str], n
             f"24 hours and 7 days).\n\nLast confirmed {row.get('last_confirmed')}; "
             f"{row.get('url') or ''}\n\nClosed automatically when the row catches up.")  # fmt: skip
     settled_titles = [issue_title(k, rows[k]) for k in settled]
+    settled_titles += [issue_title(k, row) for k, row in sorted((gone or {}).items())]
     mirror_wanted, mirror_settled = {}, []
     for product, resolution in answers.items():
         title = f"{MIRROR_PREFIX}{ds.MIRROR} {product}"
@@ -563,7 +568,9 @@ def build(args: argparse.Namespace, data: dict, fetch: Fetcher) -> int:
     args.out.parent.mkdir(parents=True, exist_ok=True)
     args.out.write_text(page, encoding="utf-8")
     write_json(args.state_out, state)
-    write_json(args.alerts_out, alert_groups(state, answers, sorted(book.kept), book.now))
+    gone = {k: r for k, r in previous.get("rows", {}).items()
+            if k not in state["rows"] and r.get("kind") != "mirror"}  # fmt: skip
+    write_json(args.alerts_out, alert_groups(state, answers, sorted(book.kept), book.now, gone))
     print(f"[OK] wrote {args.out} ({len(book.rows)} rows, {len(book.kept)} kept from "
           f"{previous.get('generated', 'no earlier run')}, generated {iso(book.now)})")  # fmt: skip
     return 0

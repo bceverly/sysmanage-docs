@@ -227,3 +227,101 @@ def test_the_download_commands_are_written_for_sha512():
     commands = [f.get("commands", "") for p in data["products"] for f in p["families"]]
     assert not [c for c in commands if "sha256sum -c" in c]
     assert sum("sha512sum -c" in c for c in commands) == 3
+
+
+# -- issues for rows that leave the page -------------------------------------------
+
+LP_TITLE = "Download lag: agent Ubuntu 22.04 LTS riscv64 download (Launchpad)"
+MIRROR_RISCV64 = "agent/deb/pool/main/{v}-1/sysmanage-agent_{v}_riscv64.deb"
+
+
+def lagging_state():
+    """A state whose only row is an old Launchpad riscv64 .deb, three
+    releases behind and published long ago."""
+    row = {"kind": "file", "channel": "Launchpad", "processor": "riscv64", "version": "3.16.0.15",
+           "title": "agent Ubuntu 22.04 LTS riscv64",
+           "first_seen": {"3.16.0.15": "2026-12-01T00:00:00Z"},
+           "baseline": "3.16.0.15"}  # fmt: skip
+    published = {"3.16.0.16": "2026-12-02T00:00:00Z", "3.16.1.3": "2026-12-03T00:00:00Z"}
+    rows = {"agent|ubuntu|22.04 LTS|lp-file|riscv64": row}
+    return row, {"rows": rows, "published": {"agent": published}}
+
+
+def lag_group(doc):
+    return next(g for g in doc["groups"] if g["prefix"] == bd.LAG_PREFIX)
+
+
+def test_a_lagging_row_still_on_the_page_keeps_its_issue():
+    _row, state = lagging_state()
+    answer = resolution()
+    answer.product = "agent"
+    group = lag_group(bd.alert_groups(state, {"agent": answer}, [], NOW))
+    assert list(group["wanted"]) == [LP_TITLE]
+    assert group["settled"] == []
+
+
+def test_a_row_that_left_the_page_settles_its_issue():
+    """A Launchpad .deb replaced by the mirror's own (or any row dropped)
+    would otherwise keep its lag issue open for ever."""
+    row, previous = lagging_state()
+    state = {"rows": {}, "published": previous["published"]}
+    answer = resolution()
+    answer.product = "agent"
+    gone = {"agent|ubuntu|22.04 LTS|lp-file|riscv64": row}
+    group = lag_group(bd.alert_groups(state, {"agent": answer}, [], NOW, gone))
+    assert group["wanted"] == {}
+    assert group["settled"] == [LP_TITLE]
+
+
+def test_build_settles_the_issues_of_rows_it_no_longer_has(tmp_path, monkeypatch):
+    _row, previous = lagging_state()
+    previous.update(schema=ds.SCHEMA, current={}, generated="2026-12-14T00:00:00Z")
+    previous["rows"]["agent|mirror"] = {"kind": "mirror", "product": "agent", "version": "3.16.1.3"}
+    (tmp_path / "prev.json").write_text(json.dumps(previous))
+    page = tmp_path / "index.html"
+    page.write_text("<!-- downloads:agent -->\n<!-- /downloads:agent -->\n")
+    monkeypatch.setattr(bd, "PAGE", page)
+    answer = resolution()
+    answer.product = "agent"
+    monkeypatch.setattr(bd, "resolve_all", lambda fetch, data: {"agent": answer})
+    data = {"repository": REPO, "products": [{"id": "agent", "families": []}]}
+    alerts = tmp_path / "alerts.json"
+    args = argparse.Namespace(state_in=str(tmp_path / "prev.json"), state_out=None,
+                              alerts_out=alerts, out=page, github=False)  # fmt: skip
+    assert bd.build(args, data, FakeFetch({})) == 0
+    group = lag_group(json.loads(alerts.read_text()))
+    assert group["settled"] == [LP_TITLE]
+
+
+def test_every_ubuntu_agent_row_links_the_mirrors_riscv64_deb():
+    """Launchpad's riscv64 queue is longer than the time between releases,
+    so its riscv64 builds are skipped as superseded: Ubuntu riscv64 gets the
+    release's own riscv64 .deb from the mirror, like ppc64el and s390x."""
+    import yaml  # pylint: disable=import-outside-toplevel
+
+    data = yaml.safe_load(bd.DATA.read_text(encoding="utf-8"))
+    agent = next(p for p in data["products"] if p["id"] == "agent")
+    ubuntu = next(f for f in agent["families"] if f["id"] == "ubuntu")
+    for row in ubuntu["rows"]:
+        labels = {item["label"]: item["path"] for item in row.get("files", [])}
+        assert labels.get("riscv64") == MIRROR_RISCV64, row["release"]
+        for chan in row["channels"]:
+            assert not chan.get("files"), f"{row['release']}: a Launchpad .deb beside the mirror's"
+
+
+def test_no_ppa_row_lists_riscv64_and_ubuntu_riscv64_uses_the_repository():
+    """Both PPAs stopped building riscv64 (2026-12-23): Ubuntu riscv64, server
+    and agent, is served by the SysManage APT repository instead."""
+    import yaml  # pylint: disable=import-outside-toplevel
+
+    data = yaml.safe_load(bd.DATA.read_text(encoding="utf-8"))
+    for product in data["products"]:
+        for family in product["families"]:
+            for row in family["rows"]:
+                for chan in row.get("channels", []):
+                    if chan["kind"] == "ppa":
+                        assert "riscv64" not in chan["arches"], (product["id"], row["release"])
+        ubuntu = next(f for f in product["families"] if f["id"] == "ubuntu")
+        for row in ubuntu["rows"]:
+            apt = [c for c in row["channels"] if c["kind"] == "apt"]
+            assert [c["arches"] for c in apt] == [["riscv64"]], (product["id"], row["release"])
