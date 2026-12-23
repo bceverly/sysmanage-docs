@@ -42,6 +42,11 @@ WHAT IT HAS TO SHOW, AND WHY
     yesterday and one rejected two days ago.
   * Legal holds: two in force (an older ubuntu-web-01 snapshot for a
     matter, rhel-db-01's latest for an audit) and one released last week.
+  * Four-eyes for fleet-wide commands on, with more than 5 hosts at once
+    needing a second approver: a shell command to every demo host waiting
+    (asked for by the same other user, so the screenshot admin sees Approve
+    and send and Reject) and a clock resync of every host approved this
+    morning.
 
 The policy dialog shot opens ubuntu-web-01 and picks nas-2, which shows the
 note that a host with backups is copied first.
@@ -94,6 +99,10 @@ BACKUP_COMMANDS = ("backup_configure", "backup_run", "backup_restore")
 GRACE_DAYS = 14
 MOVED_DAYS = 3
 FOUR_EYES = "backup_four_eyes"
+# Four-eyes for fleet-wide commands (backend/services/fleet_four_eyes.py).
+FLEET_FOUR_EYES = "fleet_four_eyes"
+FLEET_FOUR_EYES_HOSTS = "fleet_four_eyes_hosts"
+FLEET_THRESHOLD = 5
 REQUESTER = "dana.ortiz@corp.northstar.io"
 
 
@@ -305,6 +314,36 @@ def _approvals(session, hosts):
         ))  # fmt: skip
 
 
+def _fleet_request(kind, name, request, status, asked):
+    """A fleet-wide request as fleet_four_eyes.hold() stores it: no host,
+    the hosts it was aimed at in its body."""
+    body = {"name": name, "hosts": len(request["host_ids"]), "request": request}
+    decided = status != "pending"
+    return BackupRestoreRequest(
+        id=uuid.uuid4(), host_id=None, kind=kind, body=json.dumps(body),
+        status=status, requested_by=REQUESTER, requested_at=asked,
+        decided_by=AUTHOR if decided else None,
+        decided_at=asked + timedelta(minutes=25) if decided else None,
+    )  # fmt: skip
+
+
+def _fleet_approvals(session):
+    """Fleet four-eyes on (more than FLEET_THRESHOLD hosts at once waits): a
+    shell command to every demo host waiting, a clock resync of them all
+    approved this morning.  Every host, active or not: the demo hosts never
+    report in, so the server soon marks them inactive."""
+    settings_service.set_setting(FLEET_FOUR_EYES, True)
+    settings_service.set_setting(FLEET_FOUR_EYES_HOSTS, FLEET_THRESHOLD)
+    every = [str(h.id) for h in session.query(Host).all()]
+    shell = {"command": "systemctl restart nginx", "working_directory": None,
+             "timeout": 300, "host_ids": every}  # fmt: skip
+    session.add(_fleet_request("fleet_shell", shell["command"], shell, "pending",
+                               NOW - timedelta(minutes=35)))  # fmt: skip
+    session.add(_fleet_request("clock_resync", None, {"host_ids": every},
+                               "approved", NOW - timedelta(hours=5)))  # fmt: skip
+    return len(every)
+
+
 def _holds(session, hosts):
     """Two holds in force, one released last week."""
     web, rhel = hosts["ubuntu-web-01"], hosts["rhel-db-01"]
@@ -358,13 +397,15 @@ def main() -> None:
         _moved(session, hosts["debian-app-01"], nas, nas2)
         _policy(session, hosts["debian-app-01"]).rpo_hours = 24  # Recovery point missed
         _approvals(session, hosts)
+        fleet_hosts = _fleet_approvals(session)
         _holds(session, hosts)
         _grants_sent(session)
         session.commit()
         print(f"  + targets nas (default, off-site copy to {OFFSITE}), {OFFSITE} (DC2), {NAS2}; "
               f"ubuntu-web-01's off-site copy holds {copied} snapshots; rhel-db-01 moving "
               f"to {NAS2} (3 of {total}); debian-app-01 moved from {NAS2}, old repository kept; "
-              "four-eyes on with one restore waiting; two legal holds in force, one released")
+              "four-eyes on with one restore waiting; fleet four-eyes on with a shell "
+              f"command to {fleet_hosts} hosts waiting; two legal holds in force, one released")
     finally:
         session.close()
 

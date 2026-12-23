@@ -441,7 +441,23 @@ async function scrollIntoView(page, shot) {
     if (shot.scrollAlign === 'start') {
       await target.evaluate((el, offset) => {
         el.scrollIntoView({ block: 'start' });
-        el.ownerDocument.defaultView.scrollBy(0, -offset);
+        // Whatever stays pinned to the top of the window (the app bar, and
+        // a sticky banner under it such as the post-quantum one) would hide
+        // the target: scroll back by the lowest such edge, never less than
+        // the app bar's height.
+        const win = el.ownerDocument.defaultView;
+        let pinned = 0;
+        for (const node of el.ownerDocument.body.querySelectorAll('*')) {
+          const position = win.getComputedStyle(node).position;
+          if (position !== 'fixed' && position !== 'sticky') continue;
+          const rect = node.getBoundingClientRect();
+          if (rect.top <= 1 || (rect.top < pinned + 1 && rect.height > 0)) {
+            if (rect.height > 0 && rect.height < win.innerHeight / 2) {
+              pinned = Math.max(pinned, rect.bottom);
+            }
+          }
+        }
+        win.scrollBy(0, -Math.max(offset, pinned + 20));
       }, APP_BAR_PX);
     }
     await page.waitForTimeout(600);

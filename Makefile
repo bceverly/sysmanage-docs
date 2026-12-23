@@ -429,7 +429,7 @@ screenshot:
 # ---- Automated documentation screenshots (screenshots/ pipeline) ------------
 # Reproducible screenshots: provision a VM, seed demo data (REST + WS), drive the
 # UI with Playwright, write PNGs into assets/images/. See screenshots/README.md.
-.PHONY: screenshots screenshots-community screenshots-assettag-seed screenshots-timesync-seed screenshots-hardware-seed screenshots-enterprise screenshots-seed screenshots-capture screenshots-vm-up screenshots-vm-down screenshots-pro-build screenshots-pro-seed screenshots-pro-capture screenshots-ent-build screenshots-ent-seed screenshots-ent-capture screenshots-ent-roles screenshots-fleet-seed screenshots-cfg-seed screenshots-facts-seed screenshots-facts-capture screenshots-advisor-seed screenshots-advisor-capture screenshots-discovery-seed screenshots-discovery-capture screenshots-autoupdates-seed screenshots-cleanup-seed screenshots-autoupdates-capture screenshots-malware-seed screenshots-malware-capture screenshots-hardware-capture screenshots-backups-seed screenshots-backups-capture screenshots-backups-alt screenshots-backups-pro-seed screenshots-backups-ent-seed screenshots-backups-pro-capture screenshots-backups-proxy screenshots-backups-proxy-pro screenshots-airgap-seed screenshots-multitenant screenshots-mt-build screenshots-mt-seed screenshots-mt-capture
+.PHONY: screenshots screenshots-community screenshots-assettag-seed screenshots-timesync-seed screenshots-hardware-seed screenshots-enterprise screenshots-seed screenshots-capture screenshots-vm-up screenshots-vm-down screenshots-pro-build screenshots-pro-seed screenshots-pro-capture screenshots-ent-build screenshots-ent-seed screenshots-ent-capture screenshots-ent-roles screenshots-fleet-seed screenshots-cfg-seed screenshots-facts-seed screenshots-facts-capture screenshots-advisor-seed screenshots-advisor-capture screenshots-discovery-seed screenshots-discovery-capture screenshots-autoupdates-seed screenshots-cleanup-seed screenshots-security-seed screenshots-autoupdates-capture screenshots-malware-seed screenshots-malware-capture screenshots-hardware-capture screenshots-backups-seed screenshots-backups-capture screenshots-backups-alt screenshots-backups-pro-seed screenshots-backups-ent-seed screenshots-backups-pro-capture screenshots-backups-proxy screenshots-backups-proxy-pro screenshots-airgap-seed screenshots-multitenant screenshots-mt-build screenshots-mt-seed screenshots-mt-capture
 
 SHOTS_DIR := screenshots
 # Run a seed inside the screenshot VM and STOP the run if it fails (see
@@ -489,6 +489,7 @@ screenshots:
 	@$(MAKE) screenshots-hardware-seed
 	@$(MAKE) screenshots-backups-seed
 	@$(MAKE) screenshots-cleanup-seed
+	@$(MAKE) screenshots-security-seed
 	@$(MAKE) screenshots-capture
 	@$(MAKE) screenshots-backups-alt
 	@$(MAKE) screenshots-backups-proxy
@@ -648,6 +649,7 @@ screenshots-community:
 	@$(MAKE) screenshots-hardware-seed
 	@$(MAKE) screenshots-backups-seed
 	@$(MAKE) screenshots-cleanup-seed
+	@$(MAKE) screenshots-security-seed
 	@$(MAKE) screenshots-capture
 	@$(MAKE) screenshots-backups-alt
 	@$(MAKE) screenshots-backups-proxy
@@ -753,8 +755,8 @@ screenshots-ent-build: screenshots-check-vm-config
 	@cd $(SHOTS_DIR) && vagrant rsync 2>/dev/null || true
 	@cd $(SHOTS_DIR) && SYSMANAGE_PRO=1 SYSMANAGE_TIER=enterprise SCREENSHOT_ADMIN_PW="$(SCREENSHOT_ADMIN_PW)" vagrant up --provision
 
-# Seed demo data. REST (seed.py, stdlib-only) creates hosts/updates/tags/users/
-# scripts; the rest of the inventory (OS, hardware, storage, network, software) is
+# Seed demo data. REST (seed.py, stdlib-only) creates hosts/tags/users/
+# scripts; the inventory (OS, hardware, storage, network, software, pending updates) is
 # written straight into the DB by gen_seed_sql.py -> seed_inventory.sql, applied
 # inside the VM. Targets SCREENSHOT_TARGET_API if set, else the running VM's IP.
 # Seed fleet_engine demo data (groups / bulk / rolling) via the licensed Pro+ fleet
@@ -983,6 +985,17 @@ screenshots-cleanup-seed:
 		[ -n "$$VMIP" ] || { echo "$(RED)Screenshot VM not running. Run 'make screenshots' first.$(RESET)"; exit 1; }; \
 		echo "$(BLUE)Seeding old kernels and cleanup plans (in-VM ORM)...$(RESET)"; \
 		$(VM_SEED) "cleanup seed" $@ "$(VM_PY)" seed_cleanup.py
+
+# Commands a host refused by its own command policy (the security pages):
+# rhel-db-01 accepts only inventory and security scans, and refused a
+# reboot, a package install and a script, recorded through the server's own
+# refusal handling so the audit entries are chained like real ones.  OSS
+# data, captured in the Community pass.  Run after screenshots-seed.
+screenshots-security-seed:
+	@cd $(SHOTS_DIR) && VMIP=$$(vagrant ssh -c 'hostname -I' 2>/dev/null | awk '{print $$1}' | tr -d '\r'); \
+		[ -n "$$VMIP" ] || { echo "$(RED)Screenshot VM not running. Run 'make screenshots' first.$(RESET)"; exit 1; }; \
+		echo "$(BLUE)Seeding commands refused by a host's command policy (in-VM ORM)...$(RESET)"; \
+		$(VM_SEED) "security seed" $@ "$(VM_PY)" seed_security.py
 
 screenshots-discovery-seed:
 	@cd $(SHOTS_DIR) && VMIP=$$(vagrant ssh -c 'hostname -I' 2>/dev/null | awk '{print $$1}' | tr -d '\r'); \
@@ -1376,7 +1389,7 @@ lint-file-length:
 # .js seeders (real-screenshot.js etc.) are covered by eslint below, not here.
 LINT_PY := add_test_user.py scripts/ screenshots/seed.py screenshots/seed_pro.py \
 	screenshots/seed_ent.py screenshots/seed_ent_config.py \
-	screenshots/seed_fleet.py screenshots/seed_assettags.py screenshots/seed_timesync.py screenshots/seed_hardware.py screenshots/seed_backups.py screenshots/seed_cloud_backup.py screenshots/seed_cloud_copy.py screenshots/seed_federation_backups.py screenshots/seed_backups_pro.py screenshots/seed_backups_ent.py screenshots/seed_advisor.py screenshots/seed_discovery.py screenshots/seed_malware.py screenshots/seed_airgap.py screenshots/seed_mt.py screenshots/seed_mt_tenant.py screenshots/set_roles.py \
+	screenshots/seed_fleet.py screenshots/seed_assettags.py screenshots/seed_timesync.py screenshots/seed_hardware.py screenshots/seed_backups.py screenshots/seed_cloud_backup.py screenshots/seed_cloud_copy.py screenshots/seed_federation_backups.py screenshots/seed_backups_pro.py screenshots/seed_backups_ent.py screenshots/seed_advisor.py screenshots/seed_discovery.py screenshots/seed_malware.py screenshots/seed_airgap.py screenshots/seed_mt.py screenshots/seed_mt_tenant.py screenshots/seed_security.py screenshots/set_roles.py \
 	screenshots/pro_keygen.py screenshots/fixture_agent.py screenshots/gen_seed_sql.py \
 	assets/locales/
 

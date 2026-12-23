@@ -585,7 +585,7 @@ def main():
             ))
         for registry, repository, tag, digest, status in IMAGE_CONTENT:
             session.add(MirrorImageContent(
-                repository_id=first_mirror_id, registry=registry,
+                repository_id=first_mirror_id, image_registry=registry,
                 repository=repository, tag=tag, digest=digest, capture_status=status,
                 last_capture_at=(NOW - timedelta(hours=4)) if status == "CAPTURED" else None,
                 created_at=NOW, updated_at=NOW,

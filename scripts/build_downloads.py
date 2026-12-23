@@ -262,10 +262,12 @@ class Checker:
                 if not self.fetch.exists(url):
                     continue
                 match = SHA_RE.search(body.decode(errors="replace")) if body else None
+                # SHA-512 beside it (every release from late December 2026).
+                sha512 = url + ".sha512" if self.fetch.exists(url + ".sha512") else None
                 return self.book.confirm(key, {
                     "kind": "file", "channel": ds.MIRROR, "processor": item["label"],
                     "version": version, "url": url, "sha": url + ".sha256" if body else None,
-                    "sha256": match.group(0).lower() if match else None,
+                    "sha512": sha512, "sha256": match.group(0).lower() if match else None,
                     "title": self.title(item["label"])})  # fmt: skip
         except Unreachable as error:
             self.notes.append(f"kept the last confirmed {item['label']}: {error}")
@@ -350,6 +352,8 @@ def render_files(files: List[dict], current: str) -> str:
         if is_older(item["version"], current):
             line += (' <span class="dl-older" data-i18n="download.newer_building">'
                      "a newer build is in progress</span>")  # fmt: skip
+        if item.get("sha512"):
+            line += f' <a class="dl-sum" href="{esc(item["sha512"])}">SHA-512</a>'
         if item.get("sha"):
             line += f' <a class="dl-sum" href="{esc(item["sha"])}">SHA-256</a>'
         elif item.get("sha256"):  # published as a value, not a file (Launchpad)
@@ -357,6 +361,12 @@ def render_files(files: List[dict], current: str) -> str:
                      f'<code>{esc(item["sha256"])}</code></details>')  # fmt: skip
         out.append(f"<li>{line}</li>")
     return f'<ul class="dl-files">{"".join(out)}</ul>' if out else ""
+
+
+def sha256_commands(commands: str) -> str:
+    """The SHA-256 form of a family's check commands, for a release the
+    mirror has no .sha512 for yet (releases before late December 2026)."""
+    return commands.replace("sha512sum -c", "sha256sum -c").replace(".sha512", ".sha256")
 
 
 def render_family(family: dict, rows: List[Tuple[dict, List[dict], List[dict]]],
@@ -369,6 +379,8 @@ def render_family(family: dict, rows: List[Tuple[dict, List[dict], List[dict]]],
     # The commands name a file: the newest one this family actually links.
     linked = newest(f["version"] for _r, _c, files in rows for f in files)
     commands = family.get("commands", "").replace("VERSION", linked or current).strip()
+    if not any(f.get("sha512") for _r, _c, files in rows for f in files):
+        commands = sha256_commands(commands)
     block = (f'<pre><code>{esc(commands)}</code></pre>' if commands else "")
     return (
         f'<section class="dl-family" id="{product}-{family["id"]}">'

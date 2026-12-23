@@ -188,3 +188,42 @@ def test_copr_counts_the_chroots_that_built_in_a_partly_failed_build():
     found = check._copr({"project": "sysmanage-agent",  # pylint: disable=protected-access
                          "chroots": ["epel-9-x86_64", "epel-9-aarch64"]})
     assert found == {"x86_64": "3.16.1.13", "aarch64": "3.11.0.14"}
+
+
+# -- SHA-512 beside a download ------------------------------------------------------
+
+FAMILY = {"id": "alpine", "name": "Alpine Linux",
+          "commands": "sha512sum -c sysmanage-VERSION-alpine325.apk.sha512\n"
+                      "apk add --allow-untrusted ./sysmanage-VERSION-alpine325.apk\n"}  # fmt: skip
+
+
+def test_a_published_sha512_is_linked_and_named_in_the_commands():
+    answers = available("3.16.1.3")
+    answers[url("3.16.1.3") + ".sha512"] = f"{'1' * 128}  x.apk\n".encode()
+    check, _ = checker(answers)
+    row = check.file_row(ITEM)
+    assert row["sha512"] == url("3.16.1.3") + ".sha512"
+    html = bd.render_files([row], "3.16.1.3")
+    assert f'href="{url("3.16.1.3")}.sha512">SHA-512</a>' in html
+    assert f'href="{url("3.16.1.3")}.sha256">SHA-256</a>' in html
+    page = bd.render_family(FAMILY, [({"release": "3.25"}, [], [row])], "3.16.1.3", "server")
+    assert "sha512sum -c sysmanage-3.16.1.3-alpine325.apk.sha512" in page
+
+
+def test_a_release_without_sha512_shows_the_sha256_commands():
+    check, _ = checker(available("3.16.1.3"))
+    row = check.file_row(ITEM)
+    assert row["sha512"] is None
+    assert "SHA-512" not in bd.render_files([row], "3.16.1.3")
+    page = bd.render_family(FAMILY, [({"release": "3.25"}, [], [row])], "3.16.1.3", "server")
+    assert "sha256sum -c sysmanage-3.16.1.3-alpine325.apk.sha256" in page
+    assert "sha512" not in page
+
+
+def test_the_download_commands_are_written_for_sha512():
+    import yaml  # pylint: disable=import-outside-toplevel
+
+    data = yaml.safe_load((bd.REPO / "data" / "downloads.yaml").read_text(encoding="utf-8"))
+    commands = [f.get("commands", "") for p in data["products"] for f in p["families"]]
+    assert not [c for c in commands if "sha256sum -c" in c]
+    assert sum("sha512sum -c" in c for c in commands) == 3

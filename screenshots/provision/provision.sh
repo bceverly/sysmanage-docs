@@ -534,7 +534,7 @@ PY
     # no separate Pro+ venv needed.
     TIER="$TIER" PRO_PLUS_DIR="$PRO" OUT_DIR="$LICDIR" "$SVPY" /vagrant/pro_keygen.py
     LIC="$(cat "$LICDIR/license.jwt")"
-    LIC="$LIC" "$SVPY" - <<'PY' || echo "  (yaml license inject failed)"
+    LIC="$LIC" LICDIR="$LICDIR" "$SVPY" - <<'PY' || echo "  (yaml license inject failed)"
 import os, yaml
 cfg = yaml.safe_load(open('/etc/sysmanage.yaml'))
 # phone_home_url="" is the crux: without it, config.config defaults it to the real
@@ -544,10 +544,16 @@ cfg = yaml.safe_load(open('/etc/sysmanage.yaml'))
 # falling back to our cached self-signed key -- and disables the download/phone-home
 # background tasks (they all guard on a truthy phone_home_url). Validation is purely
 # local, so the engines activate offline.
+# public_key_path names our self-signed key as the operator's own choice: the
+# server trusts only the pinned license.sysmanage.org key in its cache file
+# (ROADMAP 28.14, backend/licensing/public_key.py) and ignores any other key
+# found there, so without it the demo license never validates and every
+# licensed page comes out empty.
 cfg['license'] = {
     'key': os.environ['LIC'],
     'modules_path': '/var/lib/sysmanage/modules',
     'phone_home_url': '',
+    'public_key_path': os.path.join(os.environ['LICDIR'], 'public_key.pem'),
 }
 yaml.safe_dump(cfg, open('/etc/sysmanage.yaml', 'w'), sort_keys=False)
 PY
