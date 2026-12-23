@@ -5409,8 +5409,8 @@
         "pq": {
           "title": "Post-quantum keys",
           "body": "An RSA key could be broken by a large enough quantum computer, and a backup kept for years, off-site above all, is exactly what someone could copy now to read later. So every new key SysManage makes, when encryption is turned on or a key is rotated, is a post-quantum one where it can be: each file's key is sealed with ML-KEM-1024 and X448 together, which holds while either does. There is no setting: it happens on its own, and the host's <strong>Encrypted</strong> chip says <strong>Encrypted, post-quantum</strong> once it has.",
-          "needs": "A post-quantum key is made only when every machine that touches the repository can use it: the host, its storage host and restate-proxy all run restate 5.1 or later with a current agent, and so does the storage host of the target's off-site copy, if it has one. The first file sealed this way marks the repository, and an older restate would then refuse it. The SysManage server also needs a cryptography library with ML-KEM-1024 (OpenSSL 3.5 or later beneath it). Until all of that is true, new keys stay OpenPGP, the server logs why, and the next rotation tries again.",
-          "move": "To move a host that is already encrypted, rotate its key: new backups are sealed to the post-quantum key, while older ones stay sealed to the earlier OpenPGP keys and keep restoring with them, because a restore is given every key the host has held. Until a later restate release can rewrap the older files, such a repository holds both kinds. The break-glass export carries both: OpenPGP keys end in <code>.asc</code>, post-quantum keys end in <code>.sec</code> and need restate 5.1 or later to use.",
+          "needs": "A post-quantum key is made only when every machine that touches the repository can use it: the host runs restate 5.1 or later, and its storage host runs restate and restate-proxy 5.6.0.15 or later, each with a current agent; so does the storage host of the target's off-site copy, if it has one. The first file sealed this way marks the repository, and an older restate would then refuse it. restate 5.6.0.15 is the first release that can add that mark to a repository its storage host keeps append-only, as SysManage prepares every repository. The SysManage server also needs a cryptography library with ML-KEM-1024 (OpenSSL 3.5 or later beneath it). Until all of that is true, new keys stay OpenPGP, the server logs why, and the next rotation tries again.",
+          "move": "To move a host that is already encrypted, rotate its key: new backups are sealed to the post-quantum key, while older ones stay sealed to the earlier OpenPGP keys and keep restoring with them, because a restore is given every key the host has held. Such a repository holds both kinds for now. Resealing its older files to the post-quantum key is not available yet for the repositories SysManage prepares: their storage host keeps them append-only and protected, and a restate release has to support resealing files kept that way first. The break-glass export carries both kinds: OpenPGP keys end in <code>.asc</code>, post-quantum keys end in <code>.sec</code> and need restate 5.1 or later to use.",
           "clone": "<strong>Clone to a virtual machine</strong> cannot use a snapshot sealed to a post-quantum key yet, because the installer a clone boots reads OpenPGP keys only. SysManage offers only the snapshots taken before the host's key became a post-quantum one, and refuses to migrate a host whose current key is post-quantum."
         }
       },
@@ -20369,7 +20369,7 @@
           "title": "Custom Metrics"
         },
         "cve": {
-          "description": "Alert when hosts have vulnerabilities at or above a specified severity level. Each vulnerability counts once, and only when an update installs its fix, unless Alert on vulnerabilities with no fix yet is turned on.",
+          "description": "Alert when hosts have vulnerabilities at or above a specified severity level. Each vulnerability counts once, and only when an update installs its fix, unless Alert on vulnerabilities with no fix yet is turned on. One alert per host, resolved with a notice once the host's latest scan is under the rule's threshold, and sent again daily until someone acknowledges it.",
           "title": "CVE Severity"
         },
         "description": "Create alert rules based on various infrastructure conditions:",
@@ -20532,6 +20532,7 @@
         "intro": "Updating cannot fix a vulnerability the vendor has not fixed, so it never shows up as an update to apply. The <strong>Vulnerability with no vendor fix</strong> condition tells you about these instead, so you can decide whether to mitigate, isolate or accept them.",
         "fires": "<strong>When it fires.</strong> A host's latest vulnerability scan has a finding in an installed package with no fixed version. <strong>Minimum severity</strong> (Low by default) leaves out the less severe ones; a CVE with no severity at all is never reported. It fires only when <strong>Alert on vulnerabilities with no fix yet</strong>, under Settings, Alerting, is turned on (it is off by default), or when the rule is set to always alert on them.",
         "once": "<strong>Once each.</strong> Each CVE and package pair is reported once per host for each rule, in one email per host. The first alert lists everything already there; after that, only what is new.",
+        "resolved": "<strong>Resolved by itself.</strong> An alert is resolved, with a notice, once every vulnerability it reported has a fix from the vendor or is no longer installed. Those vulnerabilities are not reported again.",
         "contents": "<strong>What the email says.</strong> For each one: the CVE, its severity, the package and the installed version, a description, up to three references, and the vendor's page for the host's operating system: Ubuntu's CVE page, Debian's security tracker, Red Hat's CVE page for Red Hat Enterprise Linux and its rebuilds, and the NVD otherwise. The vendor's page is where mitigations are published, when there are any.",
         "long": "<strong>Long lists.</strong> After 50 entries the rest are counted, and the email points at the host's <strong>Vulnerabilities</strong> tab for all of them.",
         "edition": "This condition needs Professional+ and the vulnerability engine. See <a href=\"vulnerability-scanning.html\">Vulnerability Scanning</a> for how findings are matched."
@@ -23438,6 +23439,11 @@
           "staging_symptom": "If UEFI clients are ignored while BIOS clients boot normally, a config was generated without this file and serves BIOS alone:",
           "staging_when": "The UEFI entries appear in the generated dnsmasq configuration only when the UEFI first stage has been staged in the TFTP root.",
           "title": "BIOS and UEFI Clients"
+        },
+        "debugpw": {
+          "title": "Debug Root Password (Test Benches Only)",
+          "description": "A provisioned machine locks root and creates no user, so an unattended install leaves no known credential behind. The cost shows when an install fails: the console asks for a login nobody can give. To diagnose such failures on a test bench, set the environment variable <code>PXE_DEBUG_PASSWORD</code> for the SysManage server process (for example with <code>sudo systemctl edit sysmanage</code> and an <code>Environment=</code> line), then restart it. Every answer file the server renders then gives the machine that root password, with a banner in the file saying so.",
+          "warning": "<strong>Never leave it set while provisioning machines you keep.</strong> Anyone who knows the value can log in as root on every machine installed while it was set. The server makes this hard to miss: it logs a warning at startup and for every answer file it renders, writes an audit log entry naming each machine, and the Provisioning page shows a red banner for as long as the variable is set. The value must be 8 to 64 letters, digits or the characters <code>. _ @ + -</code>; any other value makes answer files fail to render. When you are done, remove it, restart the server, and change the root password on (or reinstall) every machine provisioned in the meantime."
         }
       }
     },
@@ -25673,7 +25679,9 @@
       "multitenancy": "Multi-tenancy stays off unless <code>multitenancy: enabled: true</code>; the environment variable <code>SYSMANAGE_MULTITENANCY=false</code> forces it off for a single run.",
       "run": "Run the migrations, then start and stop everything with:",
       "ports": "The API listens on port 8080 and the Vite web UI on port 3000. The database migrations use the same tool operators run in production.",
-      "second": "Need a second, disposable server (for example to test something without touching your own data)? The scale harness starts one with its own PostgreSQL container, configuration and port, and deletes it afterwards:"
+      "second": "Need a second, disposable server (for example to test something without touching your own data)? The scale harness starts one with its own PostgreSQL container, configuration and port, and deletes it afterwards:",
+      "jwt_secret": "Give your copy its own <code>jwt_secret</code>, for example the output of <code>python3 -c \"import secrets; print(secrets.token_urlsafe(48))\"</code>. The value in <code>sysmanage-dev.yaml.example</code> is published, so anyone could sign login tokens with it: the server refuses to start on it, or on a placeholder such as <code>CHANGE_ME</code>, and says how to fix it.",
+      "dev_mode_env": "For a quick run from a source checkout without your own <code>sysmanage-dev.yaml</code>, set <code>SYSMANAGE_DEV_MODE=1</code> in the environment (it is not a setting in the file). Only then does the server read <code>sysmanage-dev.yaml.example</code> as it is and start on its published <code>jwt_secret</code>, with a warning; without it, a server with no configuration file stops and names the file to create. It also lets a backend without TLS accept federation requests that are not signed. The test suites set it themselves. Never set it on a server anyone else can reach."
     },
     "meta_description": "Install the SysManage server from the package for your platform, then set up the database, TLS certificate, firewall and first sign-in.",
     "before": {
@@ -25709,7 +25717,8 @@
       "rhel": {
         "tab": "RHEL",
         "intro": "RHEL, Rocky Linux, AlmaLinux, Oracle Linux and CentOS Stream 8, 9 and 10 (x86_64 and aarch64) install from the <code>bceverly/sysmanage</code> Fedora Copr project. Fedora itself is not built for the server at the moment; use <a href=\"#from-source\">Building from Source</a> there.",
-        "intro_el910": "RHEL, Rocky Linux, AlmaLinux and Oracle Linux 8, 9 and 10, CentOS Stream 9 and 10, Fedora 44 and 45 and Amazon Linux 2023 install from the <code>bceverly/sysmanage</code> Fedora Copr project, which signs its packages."
+        "intro_el910": "RHEL, Rocky Linux, AlmaLinux and Oracle Linux 8, 9 and 10, CentOS Stream 9 and 10, Fedora 44 and 45 and Amazon Linux 2023 install from the <code>bceverly/sysmanage</code> Fedora Copr project, which signs its packages.",
+        "el8_postgres": "On RHEL, Rocky Linux, AlmaLinux and Oracle Linux 8, enable a newer PostgreSQL module stream before installing. The default stream there is PostgreSQL 10, so without this step <code>dnf install sysmanage</code> fails: no PostgreSQL server 12 or newer can be installed."
       },
       "arch": {
         "tab": "Arch Linux",
@@ -29230,7 +29239,7 @@
     "backups": {
       "p1": "Backups are the longest-lived secrets most installations keep, so they matter most for harvest now, decrypt later. Today each file in a restate repository (every pack, index and snapshot) is its own OpenPGP message: its contents are encrypted with a symmetric session key, and that session key is wrapped to the policy's RSA-3072 key. The symmetric encryption stays strong against quantum computers; the RSA-3072 wrapping of each session key does not.",
       "p2": "The off-site copy already adds a symmetric AES-256-GCM layer of its own, which is quantum-safe. See <a href=\"../professional-plus/fleet-backups-pro.html\">Fleet Backups (Professional+)</a>.",
-      "planned": "<strong>Planned:</strong> hybrid ML-KEM + X25519 key wrapping for new repositories, and a re-key path for existing ones, including off-site and Deep Archive copies. Re-encrypting an archived copy means retrieving it, which costs retrieval and early-deletion fees.",
+      "planned": "<strong>Post-quantum keys (Professional+):</strong> new backup keys are sealed with ML-KEM-1024 and X448 together wherever every machine that touches the repository supports it (restate and restate-proxy 5.6.0.15 or later on the storage host). <strong>Not yet:</strong> resealing the older files of an existing repository, and of its off-site and Deep Archive copies, to the post-quantum key; until then those files keep their RSA-wrapped keys. Resealing an archived copy will mean retrieving it, which costs retrieval and early-deletion fees. See <a href=\"../professional-plus/fleet-backups-pro.html\">Fleet Backups (Professional+)</a>.",
       "title": "Backups"
     },
     "browsers": {
@@ -29250,7 +29259,7 @@
     },
     "checklist": {
       "agents": "<strong>Upgrade the agents.</strong> A host showing Unknown runs an agent too old to report. A host that stays Classical after the upgrade to 3.16 is in FIPS mode, runs a FreeBSD agent built from the ports tree, or sits behind a device that inspects TLS (see Browsers and Middleboxes).",
-      "backups": "<strong>Plan backup re-keying.</strong> List the repositories, and the off-site and Deep Archive copies, that will need the re-key path when it arrives, and budget for the retrieval and early-deletion fees of archived copies.",
+      "backups": "<strong>Plan backup re-keying.</strong> Upgrade restate and restate-proxy on every storage host to 5.6.0.15 or later, and rotate each encrypted host's key, so that new backups are sealed to a post-quantum key. List the repositories, and the off-site and Deep Archive copies, whose older files will need resealing when that is available, and budget for the retrieval and early-deletion fees of archived copies.",
       "banner": "<strong>Watch the banner.</strong> It counts the approved hosts seen in the last 7 days that are still classical or not reporting, so a host that has been down longer does not hold it back.",
       "inventory": "<strong>Take inventory.</strong> Upgrade the server and open the Hosts list. The Key exchange column shows which hosts are Post-quantum, Classical or Unknown.",
       "refuse": "<strong>Turn on Refuse classical connections</strong> on <strong>Settings -&gt; Configuration</strong> once the banner says every host is post-quantum, from a browser that itself connects with post-quantum key exchange. Review any hosts left out before you confirm.",
@@ -29310,7 +29319,7 @@
       "intro": "Whether a connection can be post-quantum depends on the TLS library at each end: nginx's on the server, and the agent's Python on each host. Measured on real systems:",
       "notyet_detail": "Agents older than 3.16: upgrade them while they can still connect. Hosts in FIPS mode (see below). A FreeBSD agent or server built from the ports tree instead of SysManage's package, which links FreeBSD 14's OpenSSL 3.0. Servers in the row above until <code>sysmanage-nginx</code> is installed. OpenBSD 7.9 agents (LibreSSL 4.3) have not been tested yet.",
       "notyet_label": "Not yet capable",
-      "planned_detail": "Post-quantum key wrapping for backups (see Backups), and ML-DSA on backup snapshot signatures (see Signatures).",
+      "planned_detail": "Resealing the older files of existing backup repositories, and of their off-site and Deep Archive copies, to post-quantum keys (see Backups).",
       "planned_label": "Planned",
       "server_detail": "nginx linked with OpenSSL 3.5 or later (for example Ubuntu 26.04, Debian 13, RHEL 10, Alpine 3.22 and later, openSUSE Leap 16, Homebrew on macOS, and the Windows server, whose bundled nginx carries OpenSSL 3.5). OpenBSD's own nginx negotiates post-quantum key exchange with LibreSSL, but cannot report or require it, so OpenBSD servers use <code>sysmanage-nginx</code>.",
       "server_label": "Servers capable today",
@@ -29327,7 +29336,7 @@
       "p3": "<strong>Both signatures required.</strong> Every published bundle now carries both signatures, so a current server refuses a bundle that has only an Ed25519 signature; earlier 3.16 servers still accept one. A server whose cryptography library has no ML-DSA (OpenBSD, and FreeBSD or NetBSD built from ports or pkgsrc) uses the C module its package builds instead (see <a href=\"pq-channel.html#platforms\">Platform Support</a>); a server with neither cannot load engines and says why in its log.",
       "p4": "<strong>The agent identity statement.</strong> Before an agent trusts a changed server certificate, the server signs a statement naming its TLS keys. That statement now also carries an ML-DSA-87 signature from a key the server creates beside its TLS identity key. The agent pins that key the first time it sees it; from then on a certificate change is accepted only with a valid signature from the pinned key, so a forged classical certificate chain alone cannot move an agent to another server.",
       "p5": "<strong>Keep the key with the certificates.</strong> The server's ML-DSA key is <code>server-identity-mldsa.key</code> in the certificates directory, which the server backup already includes. If it is lost, agents that pinned it refuse the next certificate change until they are re-pinned deliberately, the same recovery as for a replaced certificate authority.",
-      "planned": "<strong>Planned:</strong> ML-DSA on backup snapshot signatures.",
+      "planned": "<strong>Backup snapshots</strong> (Professional+) are signed twice where the storage host runs restate and restate-proxy 5.4 or later: with OpenPGP as before, and with ML-DSA-87 and Ed448 in a second signature. A restore checks each signature for which the host has a trusted key. See <a href=\"../professional-plus/fleet-backups-pro.html\">Fleet Backups (Professional+)</a>.",
       "commands": "<strong>Commands</strong> the server sends to agents carry both signatures too; see <a href=\"#signed-commands\">Signed Commands</a>."
     },
     "title": "Planning the Move to Post-Quantum Cryptography",
@@ -30020,7 +30029,7 @@
       "notyet": {
         "title": "What is not post-quantum yet",
         "list": {
-          "1": "<strong>Backups.</strong> Each file in a backup repository is encrypted with a symmetric key, which is strong against quantum computers, but in released versions that key is wrapped with RSA-3072, which is not. The off-site copy adds an AES-256-GCM layer of its own, which is. Post-quantum key wrapping is being built: new backup keys sealed with ML-KEM-1024 and X448 together whenever every machine that touches the repository supports it, with existing repositories moving over at their next key rotation. ML-DSA on backup snapshot signatures is planned.",
+          "1": "<strong>Backups.</strong> Each file in a backup repository is encrypted with a symmetric key, which is strong against quantum computers; in older repositories that key is wrapped with RSA-3072, which is not. The off-site copy adds an AES-256-GCM layer of its own, which is. With Professional+, new backup keys are sealed with ML-KEM-1024 and X448 together whenever every machine that touches the repository supports it, and snapshots are signed with ML-DSA-87 as well as OpenPGP. Not yet: resealing the older files of a repository, or of its off-site or Deep Archive copy, to the post-quantum key.",
           "2": "<strong>TLS certificates.</strong> Server certificates are classical, because nginx, browsers and public certificate authorities do not support post-quantum certificates yet. The inner channel exists for exactly this reason. Reporting which certificate clients see, and recommending a stronger one once every connected agent can validate it, is planned.",
           "3": "<strong>Things SysManage does not control.</strong> Operating system package signing keys, Windows Authenticode, Apple notarization and the browsers themselves move when their owners move them.",
           "4": "<strong>Middleboxes.</strong> Some TLS-inspecting proxies and firewalls fail on the larger post-quantum handshake. Hosts behind such a device stay classical until the server is exempted from inspection or the device is upgraded."
@@ -30033,7 +30042,7 @@
           "2": "Upgrade the agents and watch the Key exchange column and the banner.",
           "3": "Investigate the hosts that stay classical: FIPS mode, an agent built outside SysManage's packages, or a TLS-inspecting device in the path.",
           "4": "Turn on refusing classical connections, then require the post-quantum channel.",
-          "5": "List the backup repositories and off-site copies that will need new keys when post-quantum key wrapping arrives."
+          "5": "Upgrade restate and restate-proxy on the storage hosts to 5.6.0.15 or later and rotate each encrypted host's backup key, then list the repositories and off-site copies whose older files will need resealing when that is available."
         }
       },
       "verify": {

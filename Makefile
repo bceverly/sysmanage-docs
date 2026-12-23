@@ -1541,7 +1541,7 @@ lint-css-fix: ensure-css-lint-tools
 	@./node_modules/.bin/stylelint "assets/css/**/*.css" --fix
 	@echo "[OK] CSS auto-fix completed"
 
-lint: lint-file-length lint-license-headers lint-python lint-security lint-js lint-css matrix-check downloads-check check-install-docs i18n-validate i18n-strict i18n-verify i18n-markup i18n-code i18n-html-sync translate-check no-phases docs-version lint-hidden-chars lint-opaque-content lint-malware-self-match lint-backdoor lint-semgrep-packs lint-security-matrix
+lint: lint-file-length lint-license-headers lint-python lint-security lint-js lint-css matrix-check downloads-check check-install-docs i18n-validate i18n-strict i18n-verify i18n-markup i18n-code i18n-html-sync translate-check no-phases docs-version lint-hidden-chars lint-opaque-content lint-malware-self-match lint-harden-runner lint-backdoor lint-semgrep-packs lint-security-matrix
 	@echo "[OK] docs lint (python + security + js + i18n) passed"
 
 # The docs home names the release it describes; it said 3.12 long after 3.15
