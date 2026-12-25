@@ -960,6 +960,11 @@
       "windows": "Un script Windows de première connexion avec un MSI vérifié",
       "shell": "Un script shell pour les BSD, macOS et kickstart",
       "link": "Installation depuis des images"
+    },
+    "macos": {
+      "title": "macOS : signature et Accès complet au disque",
+      "description": "Ce que SysManage signe avec son Apple Developer ID, et comment accorder une seule fois l'Accès complet au disque à l'agent et à restate, avec un profil MDM ou dans Réglages Système.",
+      "link": "Guide macOS"
     }
   },
   "airgap": {
@@ -3613,7 +3618,8 @@
         "services_alt": "Les tableaux iCloud Drive, Contacts, Calendriers et Notes sur la page Sauvegardes",
         "fig_services": "Chaque type a son propre tableau, avec une ligne pour chaque compte : son état, le dernier téléchargement, ce qui est stocké et, pour iCloud Drive, la fin de la connexion. Un type qui n'est pas activé affiche Désactivé.",
         "kind_dialog_alt": "La boîte de dialogue des réglages de Notes d'un compte iCloud",
-        "fig_kind_dialog": "Les réglages de Notes d'un compte : les notes viennent d'un Mac connecté avec l'identifiant Apple, selon leur propre planification."
+        "fig_kind_dialog": "Les réglages de Notes d'un compte : les notes viennent d'un Mac connecté avec l'identifiant Apple, selon leur propre planification.",
+        "notes_fda_mdm": "Avec un MDM, déployez le profil d'Accès complet au disque au lieu de ces étapes ; voir <a href=\"../agent/macos.html\">macOS : signature et Accès complet au disque</a>."
       },
       "backup_proxy": {
         "meta_description": "Comment les hôtes se sauvegardent vers l'hôte de stockage en HTTPS via restate-proxy : des autorisations en ajout seul par hôte, des jetons que les hôtes créent eux-mêmes, un certificat de la CA SysManage et une voie d'accès depuis l'extérieur à travers un pare-feu.",
@@ -3884,6 +3890,55 @@
         "next_config": "<a href=\"configuration.html\">Configuration de l'agent</a>",
         "next_multitenancy": "<a href=\"../deployment/multi-tenancy.html\">Déployer le mode multilocataire</a>",
         "next_onboard": "<a href=\"../runbooks/onboard-many-hosts.html\">Intégrer une centaine d'hôtes</a>"
+      },
+      "macos": {
+        "page_title": "macOS : signature et Accès complet au disque - SysManage Agent",
+        "meta_description": "Comment l'agent SysManage, son Python et restate sont signés sur un Mac, et comment leur accorder une seule fois l'Accès complet au disque pour que les sauvegardes lisent chaque fichier.",
+        "crumb": "macOS",
+        "title": "macOS : signature et Accès complet au disque",
+        "intro": "Comment les programmes de SysManage sont signés sur un Mac, et comment leur accorder une seule fois l'Accès complet au disque, pour que les sauvegardes lisent chaque fichier et que l'autorisation subsiste après les mises à niveau.",
+        "signed": {
+          "heading": "Ce qui est signé",
+          "team": "Les paquets macOS de SysManage sont signés avec l'Apple Developer ID de BCE Associates, Inc., Team ID <code>M2M9W5M6KG</code>, et notariés par Apple. Une version compilée sans les clés de signature l'indique dans ses notes de version.",
+          "pkg": "<strong>Le paquet de l'agent</strong> (<code>sysmanage-agent-VERSION-macos.pkg</code>) : signé avec le certificat Developer ID Installer, notarié et agrafé (stapled).",
+          "python": "<strong>Le Python de l'agent :</strong> le paquet contient son propre Python pour les Mac avec puce Apple et les Mac Intel, signé sous l'identifiant <code>org.sysmanage.agent.python</code> avec le runtime renforcé. Il est installé dans <code>/opt/sysmanage-agent/python</code>. launchd le démarre, c'est donc le programme pour lequel macOS pose la question lorsque l'agent lit un fichier.",
+          "restate": "<strong>restate</strong> (<code>/usr/local/sbin/restate</code>), le programme de sauvegarde, signé sous l'identifiant <code>restate</code>.",
+          "check": "Pour vérifier un paquet téléchargé, exécutez <code>pkgutil --check-signature FILE</code> : il indique <code>Developer ID Installer: BCE Associates, Inc. (M2M9W5M6KG)</code>.",
+          "refused": "L'agent vérifie la même signature avant de se mettre à niveau lui-même, et avant que <strong>Équiper pour la sauvegarde</strong> n'installe restate : un paquet, ou un restate qu'il contient, que l'équipe de SysManage n'a pas signé est refusé, quelle que soit sa somme de contrôle.",
+          "entitlement": "Le Python de l'agent possède un seul droit (entitlement), <code>com.apple.security.cs.disable-library-validation</code>. Les bibliothèques Python qu'utilise l'agent sont installées sur le Mac lors de l'installation de l'agent, à partir d'une liste de fichiers épinglés dont les sommes de contrôle sont vérifiées, et elles ne sont pas signées par l'équipe de SysManage. Le runtime renforcé protège toujours tout le reste : la signature propre de l'interpréteur, aucune bibliothèque injectée par des variables d'environnement et aucun débogueur attaché."
+        },
+        "why": {
+          "heading": "Pourquoi l'Accès complet au disque",
+          "body": "macOS ne permet à un programme de lire des fichiers protégés, comme les données de Mail, Messages et Safari, que si quelqu'un lui a accordé l'Accès complet au disque, même lorsque le programme s'exécute en tant que root. Sans lui, une sauvegarde ignore les dossiers protégés et se termine incomplète, et l'exportation de Notes ne peut pas ouvrir la base de données de Notes.",
+          "programs": "Ce que lit chaque programme, et pourquoi",
+          "python": "<strong>Le Python de l'agent</strong> (<code>/opt/sysmanage-agent/python/bin/python3.12</code>) : exécute l'agent, démarre les sauvegardes et exécute l'exportation de Notes. macOS vérifie le programme qui a démarré une sauvegarde, donc cette autorisation couvre les sauvegardes que démarre l'agent.",
+          "restate": "<strong>restate</strong> (<code>/usr/local/sbin/restate</code>) : lit chaque fichier qu'inclut une sauvegarde lorsqu'il s'exécute seul.",
+          "lasts": "Comme les deux programmes sont signés, une autorisation les désigne par leur identifiant et leur Team ID plutôt que par une seule build, elle subsiste donc lorsque l'agent et restate sont mis à niveau."
+        },
+        "mdm": {
+          "heading": "L'accorder avec un MDM",
+          "download": "Téléchargez le profil d'Accès complet au disque depuis la page d'hôte du Mac, ou depuis l'onglet <strong>Hôtes</strong> de la page Sauvegardes, et déployez-le avec votre MDM. macOS n'installe un profil de confidentialité que depuis un MDM : ouvert à la main sur le Mac, il est refusé.",
+          "contents": "Le profil accorde <code>SystemPolicyAllFiles</code> aux deux programmes, chacun avec l'exigence de code <code>anchor apple generic and certificate leaf[subject.OU] = \"M2M9W5M6KG\"</code> et son propre identifiant.",
+          "jamf": "<strong>Jamf Pro:</strong> Computers, Configuration Profiles, Upload; choisissez le fichier, puis définissez la portée (scope).",
+          "intune": "<strong>Microsoft Intune:</strong> Devices, macOS, Configuration, Create, Templates, Custom; téléversez le fichier et attribuez-le.",
+          "kandji": "<strong>Kandji:</strong> Library, Add new, Custom Profile; téléversez le fichier et attribuez-le à un Blueprint.",
+          "mosyle": "<strong>Mosyle:</strong> Management, Custom Profiles, Add new profile; téléversez le fichier et attribuez-le.",
+          "signed": "Chaque version contient une copie du profil signée avec le Developer ID (<code>SysManage-Full-Disk-Access-VERSION.mobileconfig</code>). Le serveur fournit le profil non signé, sauf si vous copiez le profil signé dans <code>/var/lib/sysmanage/macos/SysManage-Full-Disk-Access.mobileconfig</code> sur le serveur. Un MDM signe ce qu'il déploie dans tous les cas."
+        },
+        "manual": {
+          "heading": "L'accorder sans MDM",
+          "open": "Sur le Mac, ouvrez Réglages Système, puis Confidentialité et sécurité, puis Accès complet au disque.",
+          "python": "Cliquez sur <strong>+</strong>, appuyez sur Commande-Maj-G, saisissez <code>/opt/sysmanage-agent/python/bin/python3.12</code> et cliquez sur <strong>Ouvrir</strong>. Activez-le.",
+          "restate": "Faites de même pour <code>/usr/local/sbin/restate</code>.",
+          "check": "Sur la page d'hôte du Mac dans SysManage, cliquez sur <strong>Vérifier de nouveau</strong>.",
+          "once": "Vous le faites une fois par Mac : l'autorisation subsiste lorsque l'agent et restate sont mis à niveau."
+        },
+        "report": {
+          "heading": "Comment SysManage le sait",
+          "body": "L'agent vérifie s'il dispose de l'Accès complet au disque en ouvrant, en lecture seule, un fichier que seul un programme disposant de l'Accès complet au disque peut ouvrir, et il communique la réponse au serveur. Un Mac qui n'en dispose pas affiche <strong>Accès complet au disque non accordé</strong> sur sa page d'hôte, avec ces étapes, avant sa première sauvegarde plutôt qu'après qu'une sauvegarde s'est terminée incomplète."
+        },
+        "nav_cross_platform": "Prise en charge multiplateforme",
+        "nav_installation": "Installation"
       }
     },
     "api": {
@@ -18541,6 +18596,15 @@
           "li3": "Export de l'utilisation pour la facturation",
           "li4": "Stockage propre aux locataires",
           "link": "Guide des sauvegardes multi-locataires →"
+        },
+        "tenantkeys": {
+          "desc": "Des sauvegardes chiffrées avec une clé que seul le locataire détient : l'opérateur les stocke mais ne peut pas les lire, avec une copie de séquestre scellée facultative et une procédure de restauration manuelle.",
+          "li1": "SysManage ne reçoit jamais que la clé publique",
+          "li2": "Un nouveau dépôt pour chaque hôte ; les précédents restent restaurables",
+          "li3": "Copie de séquestre facultative, scellée avec la clé hors ligne de l'opérateur",
+          "li4": "Restauration manuelle avec restate et la clé du locataire",
+          "link": "Guide des clés de sauvegarde détenues par le locataire →",
+          "title": "🔑 Clés de sauvegarde détenues par le locataire (Enterprise SaaS)"
         }
       },
       "mirror": {
@@ -19054,7 +19118,8 @@
           "mount": "Les clés de sauvegarde de chaque locataire sont conservées dans un montage OpenBAO qui lui est propre, <code>sysmanage-backup-&lt;tenant id&gt;</code>, avec sa propre stratégie. Seul le jeton de ce locataire détient cette stratégie : le jeton du serveur ne peut donc pas lire les clés, et le jeton d'aucun locataire ne peut lire celles d'un autre. SysManage crée le montage, la stratégie et le jeton lorsque le locataire est provisionné ou lorsqu'il a besoin d'une première clé, et déplace de lui-même les clés créées auparavant dans le montage, quelques-unes à la fois ; tant que le déplacement d'un locataire n'est pas terminé, ses anciennes clés sont toujours lues là où elles se trouvaient.",
           "bootstrap": "Pour permettre au serveur de créer ces montages et ces jetons, exécutez l'amorçage du provisionnement une fois après la mise à niveau : <code>sudo sysmanage-provision-bootstrap</code> sur un serveur installé par paquet, ou <code>make provision-bootstrap</code> depuis une copie du dépôt source. Il ajoute ces droits à la stratégie de provisionnement du serveur, ainsi que le rôle de jeton <code>sysmanage-tenant-backup</code> à partir duquel est émis le jeton de chaque locataire. Ce jeton a le moindre privilège : il ne peut lire que le montage de clés de son propre locataire, et SysManage s'en sert pour lire les clés de sauvegarde d'un locataire, sur les pools du fournisseur comme sur le stockage propre du locataire. Tant que l'amorçage n'a pas été exécuté, les nouvelles clés sont conservées dans le montage partagé, sous le chemin propre au locataire, comme auparavant.",
           "wait": "Tant qu'OpenBAO ne peut pas créer la clé d'un hôte, par exemple parce qu'il est indisponible, la première sauvegarde de l'hôte attend et est retentée à chaque passage : une première sauvegarde écrite sans chiffrement ne pourrait jamais être chiffrée ensuite. Sans licence, la sauvegarde a lieu quand même.",
-          "current": "Une sauvegarde ne démarre qu'après que l'hôte a accepté ses fichiers de tâches actuels, clé de chiffrement comprise, et que l'agent de stockage a préparé le nouveau dépôt chiffré. D'ici là, <strong>Sauvegarder maintenant</strong> attend, et la sauvegarde démarre d'elle-même dès que les deux sont prêts."
+          "current": "Une sauvegarde ne démarre qu'après que l'hôte a accepté ses fichiers de tâches actuels, clé de chiffrement comprise, et que l'agent de stockage a préparé le nouveau dépôt chiffré. D'ici là, <strong>Sauvegarder maintenant</strong> attend, et la sauvegarde démarre d'elle-même dès que les deux sont prêts.",
+          "tenant_held": "Un locataire peut aussi faire chiffrer ses sauvegardes avec une clé que lui seul détient, de sorte que vous les stockez sans pouvoir les lire ; voir <a href=\"tenant-backup-keys.html\">Clés de sauvegarde détenues par le locataire</a>."
         },
         "removal": {
           "title": "Supprimer un locataire",
@@ -19083,6 +19148,70 @@
           "desc": "Des pools de stockage que vous fournissez, un quota et un répertoire propres à chaque locataire, et une utilisation mesurée pour la facturation.",
           "link": "Sauvegardes multi-locataires →"
         }
+      },
+      "tenantkeys": {
+        "breadcrumb": "Clés de sauvegarde détenues par le locataire",
+        "escrow": {
+          "file": "Il s'agit d'un fichier sur le serveur que seul l'opérateur contrôle, et non d'un paramètre qu'un administrateur du locataire peut modifier dans la console. Le serveur le relit chaque fois que le fichier change.",
+          "intro": "L'opérateur peut proposer de conserver une copie scellée de la clé secrète de chaque locataire, pour le locataire qui perdrait la sienne. L'opérateur crée une paire de clés de séquestre sur une machine hors ligne, y conserve la moitié secrète et indique la moitié publique dans <code>sysmanage.yaml</code> sur le serveur :",
+          "save": "Le locataire colle le résultat, un bloc <code>-----BEGIN PGP MESSAGE-----</code>, puis utilise <strong>Enregistrer la copie scellée</strong>. SysManage vérifie uniquement qu'elle est scellée avec la clé de séquestre de l'opérateur, puis la conserve ; le serveur ne peut pas l'ouvrir. Seule la clé secrète hors ligne de l'opérateur le peut.",
+          "tenant": "Le locataire ouvre ensuite <strong>Laisser une copie scellée à l'opérateur</strong>. Il compare l'empreinte de la clé de séquestre de l'opérateur qui y est affichée avec celle que l'opérateur lui a communiquée par un autre canal, importe cette clé et exécute sur sa propre machine la commande affichée par la boîte de dialogue, qui exporte la clé secrète et la chiffre avec la clé de l'opérateur :",
+          "title": "La copie de séquestre facultative",
+          "tradeoff": "<strong>Une copie scellée donne à l'opérateur un moyen d'accès.</strong> Quiconque détient la clé de séquestre hors ligne de l'opérateur peut ouvrir la copie et lire les sauvegardes de ce locataire. Ne laissez une copie que si c'est ce que souhaite votre organisation, et supprimez-la avec <strong>Supprimer la copie scellée</strong> si cela change.",
+          "use": "Pour utiliser la copie, l'opérateur la déchiffre avec <code>gpg --decrypt</code> sur la machine hors ligne et rend sa clé au locataire, ou effectue avec le locataire la restauration décrite ci-dessous."
+        },
+        "existing": {
+          "change": "Une nouvelle clé définie plus tard est utilisée pour les prochaines sauvegardes des dépôts déjà associés à la clé du locataire ; les instantanés pris avant le changement nécessitent toujours l'ancienne clé, conservez-la donc. <strong>Ne plus l'utiliser pour les nouveaux dépôts</strong> laisse en l'état les dépôts déjà associés à la clé : SysManage ne peut pas les rechiffrer.",
+          "fresh": "L'enregistrement de la clé ne rechiffre rien. Avant la prochaine sauvegarde de chaque hôte, SysManage crée pour lui un <strong>nouveau dépôt</strong> sur le même stockage, nommé d'après l'hôte avec <code>-tenant</code> à la fin et chiffré avec la clé du locataire dès son premier fichier. Le dépôt que l'hôte utilisait auparavant est conservé tel quel, en lecture seule, et reste restaurable depuis la boîte de dialogue <strong>Restaurer des fichiers</strong> de l'hôte, comme toujours, avec les clés que détient le service, jusqu'à son retrait. C'est de là que reviennent les fichiers sauvegardés avant le changement.",
+          "kept": "Un hôte qui conserve encore un dépôt antérieur issu d'un changement précédent, par exemple de l'époque où ses sauvegardes ont été chiffrées pour la première fois, continue de sauvegarder là où il se trouve jusqu'au retrait de ce dépôt antérieur : ses sauvegardes ne sont jamais interrompues. La carte indique combien d'hôtes sauvegardent encore vers un dépôt que le service peut lire.",
+          "title": "Hôtes déjà sauvegardés"
+        },
+        "header": {
+          "subtitle": "Dans l'édition <a href=\"enterprise-saas.html\">Enterprise SaaS</a>, un locataire peut faire chiffrer ses sauvegardes avec une clé que seul le locataire détient. L'opérateur qui exploite le service stocke ces sauvegardes mais ne peut pas les lire. Cette page s'adresse aux deux parties : ce que chacune détient, ce qu'il advient des hôtes déjà sauvegardés, la copie de séquestre facultative et la façon dont un locataire restaure manuellement.",
+          "title": "Clés de sauvegarde détenues par le locataire (Enterprise SaaS)"
+        },
+        "holds": {
+          "intro": "Le locataire crée une paire de clés sur une machine qui lui appartient et ne remet à SysManage que la moitié <strong>publique</strong> : une clé OpenPGP capable de chiffrer, ou une clé publique post-quantique restate. SysManage refuse une clé secrète collée à sa place. La sauvegarde n'a besoin que de la clé publique : les sauvegardes de chaque hôte sont chiffrées avec elle sur l'hôte, et rien qui permette de les déchiffrer n'est jamais envoyé au serveur, conservé dans sa base de données ni stocké dans OpenBAO.",
+          "make": "Pour créer une clé OpenPGP avec GnuPG sur une machine que le locataire contrôle, avec une clé primaire RSA 3072 et une sous-clé de chiffrement, puis exporter la moitié publique à coller :",
+          "title": "Ce que détient le locataire, et ce que conserve SysManage",
+          "where": "Définissez la clé sur la page <strong>Sauvegardes</strong>, onglet <strong>Stockage</strong>, dans la carte <strong>La clé de sauvegarde de votre organisation</strong>, avec <strong>Définir une clé de sauvegarde</strong>. L'enregistrement exige le rôle <strong>Gérer les sauvegardes</strong> et la case <strong>Je comprends qu'une clé perdue signifie des sauvegardes que personne ne peut restaurer</strong>. Lorsque la messagerie est configurée, chaque gestionnaire de sauvegardes du locataire est averti chaque fois que la clé est définie, modifiée ou supprimée : quiconque pourrait remplacer la clé pourrait rendre les prochaines sauvegardes illisibles pour le locataire."
+        },
+        "lost": {
+          "keep": "Conservez au moins deux copies de la clé secrète hors ligne, dans des lieux distincts, et testez une restauration manuelle peu après avoir défini la clé. Tant qu'aucune copie scellée n'est laissée à l'opérateur, la carte indique qu'une clé perdue signifie des sauvegardes que personne ne peut restaurer.",
+          "title": "Si la clé est perdue",
+          "warning": "<strong>Une clé perdue, ce sont des sauvegardes perdues.</strong> Sans la clé secrète, et sans copie scellée chez l'opérateur, personne ne peut restaurer les sauvegardes chiffrées avec elle : ni le locataire, ni l'opérateur, ni SysManage. Il n'existe aucune réinitialisation et aucune récupération."
+        },
+        "meta_description": "Clés de sauvegarde détenues par le locataire dans l'édition multi-locataire : des sauvegardes chiffrées avec une clé que seul le locataire détient, ce que l'opérateur peut et ne peut pas faire, la copie de séquestre scellée facultative et la façon dont un locataire restaure manuellement avec restate et sa propre clé.",
+        "operator": {
+          "can": "<strong>Peut</strong> toujours stocker les sauvegardes, les élaguer selon la rétention du locataire, mesurer leur taille pour la facturation, vérifier leur structure sans la clé (chaque pack par rapport à son condensat, aucun instantané auquel manque un pack), les sceller sur l'hôte de stockage et les copier hors site. Rien de tout cela ne nécessite la clé secrète.",
+          "cannot": "<strong>Ne peut pas</strong> lire, restaurer, parcourir ni vérifier entièrement une sauvegarde chiffrée avec la clé d'un locataire, et SysManage non plus. Dans la console, la restauration de fichiers, la navigation dans un instantané, <strong>Ce qui a changé</strong>, la comparaison d'instantanés, la vérification planifiée par lecture complète, les exercices de reprise, les clones et les reconstructions d'une telle sauvegarde sont refusés avec un message qui renvoie à la restauration manuelle.",
+          "lapse": "Si la licence expire, les sauvegardes continuent, puisque la clé publique reste dans la stratégie de chaque hôte, et la restauration manuelle n'a besoin de rien de la part de SysManage.",
+          "never": "SysManage ne fait jamais de rotation de la clé d'un locataire et ne crée jamais sa propre clé pour ces sauvegardes, et l'export de clés d'urgence les exclut : il n'y a aucune clé sur le serveur à exporter.",
+          "root": "Root sur l'hôte de stockage ne voit que des fichiers chiffrés : le contenu de chaque fichier, les index et la liste des fichiers de chaque instantané sont tous chiffrés avec la clé du locataire. Les tailles et les dates restent visibles.",
+          "title": "Ce que l'opérateur peut et ne peut pas faire"
+        },
+        "requirements": {
+          "engine": "Le module Professional+ <code>backup_engine</code>.",
+          "gnupg": "GnuPG (ou restate, pour une clé post-quantique) sur la machine où le locataire crée et conserve sa clé.",
+          "license": "Une licence Enterprise SaaS, avec la multi-location configurée comme le décrit <a href=\"../deployment/multi-tenancy.html\">Déployer la multi-location</a>. Un serveur mono-locataire ne propose pas de clés détenues par le locataire.",
+          "pq": "Pour une clé de locataire post-quantique, chaque hôte et son hôte de stockage doivent pouvoir utiliser des clés post-quantiques ; tant qu'ils ne le peuvent pas, un hôte déjà sauvegardé reste sur son dépôt actuel et la première sauvegarde d'un nouvel hôte attend.",
+          "related": "Voir aussi <a href=\"backup-multi-tenancy.html\">Sauvegardes multi-locataires</a> pour les pools et les clés de l'opérateur, et <a href=\"fleet-backups-pro.html\">Fleet Backups Pro</a> pour le chiffrement avec des clés que détient le service.",
+          "title": "Prérequis"
+        },
+        "restore": {
+          "before": "Les fichiers sauvegardés avant le passage à votre clé se trouvent dans le dépôt précédent de l'hôte et reviennent, comme avant, depuis la boîte de dialogue <strong>Restaurer des fichiers</strong> de l'hôte dans la console.",
+          "gone": "Si l'hôte lui-même a disparu, demandez à l'opérateur une copie du répertoire du dépôt, ou une autorisation de restauration en lecture seule sur restate-proxy. L'une comme l'autre peut être remise sans risque, puisque le dépôt est chiffré avec votre clé ; les mêmes commandes le lisent alors depuis le chemin local ou depuis l'adresse et le jeton de l'autorisation.",
+          "intro": "SysManage ne restaure pas depuis la console les sauvegardes chiffrées avec la clé d'un locataire. Le locataire les restaure sur l'hôte lui-même, en tant que root, avec restate et sa clé secrète. L'hôte dispose déjà de ce qu'il lui faut pour atteindre son dépôt : le fichier de tâche de capture écrit par l'agent indique l'adresse du dépôt, le jeton d'accès de l'hôte et le certificat auquel il fait confiance.",
+          "refused": "Sans <code>--decrypt-with</code>, les mêmes commandes refusent de s'exécuter : l'index de l'instantané ne peut pas être déchiffré. Une clé post-quantique est transmise à <code>--decrypt-with</code> de la même manière, sous la forme du fichier <code>.sec</code> créé par <code>restate keygen</code>.",
+          "step_check": "<strong>Vérifiez les fichiers restaurés, puis recopiez ce dont vous avez besoin.</strong> restate vérifie chaque fichier par rapport à l'index de l'instantané au moment où il le remet en place, avec son propriétaire, son mode et ses horodatages.",
+          "step_find": "<strong>Trouvez les paramètres du dépôt.</strong> Sur l'hôte, la tâche de capture est <code>/etc/restate/jobs.d/&lt;policy id&gt;.capture.conf</code>. Ses lignes <code>repository</code>, <code>repository_token_file</code> et <code>repository_ca_file</code> (ou <code>repository_pin_sha256</code>) sont ce qu'utilisent les commandes ci-dessous.",
+          "step_key": "<strong>Apportez la clé secrète sur l'hôte, en mémoire.</strong> restate ne peut pas demander de phrase secrète, donnez-lui donc une copie de la clé sans phrase secrète : si votre clé a une phrase secrète, importez-la dans un répertoire GnuPG jetable sur votre propre machine, retirez-y la phrase secrète avec <code>gpg --passwd</code>, exportez la clé et supprimez ce répertoire. Placez la copie dans un répertoire que seul root peut lire, sur un système de fichiers en mémoire tel que <code>/run</code>, et supprimez le fichier exporté de votre propre machine.",
+          "step_list": "<strong>Listez les instantanés</strong> avec la clé et les paramètres de l'étape 1.",
+          "step_remove": "<strong>Supprimez la clé</strong> de l'hôte dès que la restauration est terminée.",
+          "step_restore": "<strong>Regardez ce que contient un instantané, puis restaurez-le dans un répertoire de préparation vide</strong>, et non par-dessus les propres fichiers de l'hôte. <code>--include</code> limite la restauration à ce dont vous avez besoin. Si vos instantanés sont signés, indiquez la clé publique du signataire avec <code>--trusted-key /etc/restate/keys/&lt;policy id&gt;.trusted.asc</code> ; sinon, <code>--allow-unverified</code> restaure un instantané non signé et avertit qu'il n'est pas signé.",
+          "title": "Restauration manuelle : la procédure de restauration du locataire"
+        },
+        "title": "Clés de sauvegarde détenues par le locataire (Enterprise SaaS) - SysManage"
       }
     },
     "security": {
@@ -28565,7 +28694,7 @@
         "intro": "macOS installe le paquet depuis le miroir. Il installe l'agent dans <code>/opt/sysmanage-agent</code> et enregistre le démon de lancement <code>com.sysmanage.agent</code>. Si le Python du Mac est antérieur à 3.10 (un Mac sans Homebrew a le Python 3.9 d'Apple), le paquet télécharge aussi une version de Python 3.12, vérifie son SHA-256 et l'installe dans <code>/opt/sysmanage-agent/python</code>.",
         "brew": "Les utilisateurs de Homebrew peuvent plutôt l'installer depuis le tap SysManage : <code>brew install bceverly/tap/sysmanage-agent</code>.",
         "brew_first": "Sur macOS, installez l'agent avec Homebrew depuis le tap SysManage. Homebrew vérifie le hachage SHA-256 du téléchargement, et les versions ultérieures arrivent par <code>brew upgrade</code>.",
-        "pkg_checksum": "Sans Homebrew, installez le paquet depuis le miroir. Il installe l'agent dans <code>/opt/sysmanage-agent</code> et enregistre le démon de lancement <code>com.sysmanage.agent</code>. Si le Python du Mac est antérieur à 3.10 (un Mac sans Homebrew a le Python 3.9 d'Apple), le paquet télécharge aussi une version de Python 3.12, vérifie son SHA-256 et l'installe dans <code>/opt/sysmanage-agent/python</code>. Le paquet n'est ni signé ni notarié par Apple : vérifiez donc d'abord sa somme de contrôle :"
+        "pkg_checksum": "Sans Homebrew, installez le paquet depuis le miroir. Il installe l'agent dans <code>/opt/sysmanage-agent</code> et enregistre le daemon de lancement <code>com.sysmanage.agent</code>. Il installe aussi le Python 3.12 que contient le paquet, pour les Mac avec puce Apple et les Mac Intel, dans <code>/opt/sysmanage-agent/python</code> ; les sauvegardes ont besoin de l'Accès complet au disque pour lui, voir <a href=\"macos.html\">macOS : signature et Accès complet au disque</a>. Vérifiez d'abord sa somme de contrôle ; <code>pkgutil --check-signature</code> indique ensuite qui l'a signé :"
       },
       "windows": {
         "intro": "Téléchargez le programme d'installation pour votre architecture depuis la <a href=\"https://github.com/bceverly/sysmanage-agent/releases/latest\">dernière version</a> et exécutez-le en tant qu'administrateur. Utilisez le bundle <code>.exe</code> (<code>sysmanage-agent-X.Y.Z-windows-x64.exe</code>, ou <code>-windows-arm64.exe</code> sur ARM) : il installe d'abord le runtime Visual C++ et Python, puis l'agent, et enregistre le service <code>SysManageAgent</code>.",

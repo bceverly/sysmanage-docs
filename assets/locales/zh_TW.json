@@ -960,6 +960,11 @@
       "windows": "附有已驗證 MSI 的 Windows 首次登入指令碼",
       "shell": "適用於 BSD、macOS 與 kickstart 的 Shell 指令碼",
       "link": "從映像檔安裝"
+    },
+    "macos": {
+      "title": "macOS: 簽署與完整磁碟取用權限",
+      "description": "SysManage 使用其 Apple Developer ID 簽署哪些項目，以及如何透過 MDM 描述檔或在系統設定中，為代理程式和 restate 一次性授予完整磁碟取用權限。",
+      "link": "macOS 指南"
     }
   },
   "airgap": {
@@ -3613,7 +3618,8 @@
         "services_alt": "備份頁面上的 iCloud Drive、聯絡人、行事曆和備忘錄表格",
         "fig_services": "每種類型都有自己的表格，每個帳號一列：其狀態、上次下載、已儲存的內容，以及 iCloud Drive 的登入何時到期。未開啟的類型顯示為已關閉。",
         "kind_dialog_alt": "某個 iCloud 帳號的備忘錄設定對話框",
-        "fig_kind_dialog": "某個帳號的備忘錄設定：備忘錄來自登入該 Apple ID 的 Mac，依其自己的排程執行。"
+        "fig_kind_dialog": "某個帳號的備忘錄設定：備忘錄來自登入該 Apple ID 的 Mac，依其自己的排程執行。",
+        "notes_fda_mdm": "若使用 MDM，請部署完整磁碟取用權限描述檔，而不是執行這些步驟；請參閱<a href=\"../agent/macos.html\">macOS: 簽署與完整磁碟取用權限</a>。"
       },
       "backup_proxy": {
         "meta_description": "主機如何透過 restate-proxy 以 HTTPS 備份到儲存主機：每台主機的僅附加授權、主機自行產生的權杖、來自 SysManage CA 的憑證，以及經由防火牆從外部進入的路由。",
@@ -3884,6 +3890,55 @@
         "next_config": "<a href=\"configuration.html\">代理程式設定</a>",
         "next_multitenancy": "<a href=\"../deployment/multi-tenancy.html\">部署多租戶</a>",
         "next_onboard": "<a href=\"../runbooks/onboard-many-hosts.html\">導入一百台主機</a>"
+      },
+      "macos": {
+        "page_title": "macOS: 簽署與完整磁碟取用權限 - SysManage Agent",
+        "meta_description": "SysManage 代理程式、其 Python 和 restate 在 Mac 上如何簽署，以及如何為它們一次性授予完整磁碟取用權限，讓備份能讀取每個檔案。",
+        "crumb": "macOS",
+        "title": "macOS: 簽署與完整磁碟取用權限",
+        "intro": "SysManage 的程式在 Mac 上如何簽署，以及如何為它們一次性授予完整磁碟取用權限，讓備份能讀取每個檔案，且授權在升級後仍然有效。",
+        "signed": {
+          "heading": "已簽署的項目",
+          "team": "SysManage 的 macOS 套件使用 BCE Associates, Inc. 的 Apple Developer ID (Team ID <code>M2M9W5M6KG</code>) 簽署，並經過 Apple 公證。未使用簽署金鑰建置的版本會在其版本說明中註明這一點。",
+          "pkg": "<strong>代理程式套件</strong> (<code>sysmanage-agent-VERSION-macos.pkg</code>): 使用 Developer ID Installer 憑證簽署，已公證並已裝訂。",
+          "python": "<strong>代理程式的 Python:</strong> 套件內附適用於 Apple 晶片和 Intel 處理器 Mac 的 Python，以識別碼 <code>org.sysmanage.agent.python</code> 並啟用強化執行階段簽署。它安裝在 <code>/opt/sysmanage-agent/python</code> 中。由 launchd 啟動它，因此代理程式讀取檔案時，macOS 詢問的就是這個程式。",
+          "restate": "<strong>restate</strong> (<code>/usr/local/sbin/restate</code>): 備份程式，以識別碼 <code>restate</code> 簽署。",
+          "check": "若要檢查下載的套件，請執行 <code>pkgutil --check-signature FILE</code>: 它會顯示 <code>Developer ID Installer: BCE Associates, Inc. (M2M9W5M6KG)</code>。",
+          "refused": "代理程式在升級自身之前，以及在<strong>為備份做準備</strong>安裝 restate 之前，都會檢查同樣的簽章: 未經 SysManage 團隊簽署的套件或其中的 restate 會被拒絕，無論其總和檢查碼為何。",
+          "entitlement": "代理程式的 Python 有一項權限 <code>com.apple.security.cs.disable-library-validation</code>。代理程式使用的 Python 程式庫會在安裝代理程式時，從一份固定檔案清單安裝到 Mac 上，這些檔案的總和檢查碼會受到檢查，而且它們並非由 SysManage 團隊簽署。強化執行階段仍保護其他一切: 直譯器本身的簽章、不能透過環境變數注入程式庫，以及不能附加除錯器。"
+        },
+        "why": {
+          "heading": "為什麼需要完整磁碟取用權限",
+          "body": "只有在有人為程式授予完整磁碟取用權限時，macOS 才允許該程式讀取受保護的檔案，例如郵件、訊息和 Safari 的資料，即使該程式以 root 身分執行也是如此。沒有它，備份會略過受保護的檔案夾並以不完整的狀態結束，備忘錄匯出也無法開啟備忘錄資料庫。",
+          "programs": "每個程式讀取什麼以及原因",
+          "python": "<strong>代理程式的 Python</strong> (<code>/opt/sysmanage-agent/python/bin/python3.12</code>): 執行代理程式、啟動備份並執行備忘錄匯出。macOS 會檢查啟動備份的程式，因此這項授權涵蓋代理程式啟動的備份。",
+          "restate": "<strong>restate</strong> (<code>/usr/local/sbin/restate</code>): 在單獨執行時讀取備份包含的每個檔案。",
+          "lasts": "由於兩個程式都已簽署，授權依其識別碼和 Team ID 而不是依某一個建置來指定它們，因此在代理程式和 restate 升級後授權仍然有效。"
+        },
+        "mdm": {
+          "heading": "使用 MDM 授予",
+          "download": "從 Mac 的主機頁面，或從備份頁面的<strong>主機</strong>標籤頁下載完整磁碟取用權限描述檔，並使用您的 MDM 部署它。macOS 只從 MDM 安裝隱私權描述檔: 在 Mac 上手動開啟時，它會被拒絕。",
+          "contents": "此描述檔向兩個程式授予 <code>SystemPolicyAllFiles</code>，每個程式都帶有程式碼要求 <code>anchor apple generic and certificate leaf[subject.OU] = \"M2M9W5M6KG\"</code> 及其自己的識別碼。",
+          "jamf": "<strong>Jamf Pro:</strong> Computers, Configuration Profiles, Upload；選擇檔案，然後設定範圍。",
+          "intune": "<strong>Microsoft Intune:</strong> Devices, macOS, Configuration, Create, Templates, Custom；上傳檔案並指派。",
+          "kandji": "<strong>Kandji:</strong> Library, Add new, Custom Profile；上傳檔案並將其指派給 Blueprint。",
+          "mosyle": "<strong>Mosyle:</strong> Management, Custom Profiles, Add new profile；上傳檔案並指派。",
+          "signed": "每個版本都附有一份使用 Developer ID 簽署的描述檔副本 (<code>SysManage-Full-Disk-Access-VERSION.mobileconfig</code>)。除非您將已簽署的副本複製到伺服器上的 <code>/var/lib/sysmanage/macos/SysManage-Full-Disk-Access.mobileconfig</code>，否則伺服器提供的是未簽署的描述檔。無論哪種情況，MDM 都會簽署其部署的內容。"
+        },
+        "manual": {
+          "heading": "不使用 MDM 授予",
+          "open": "在 Mac 上，依序開啟系統設定、隱私權與安全性、完整磁碟取用權限。",
+          "python": "按一下 <strong>+</strong>，按下 Command-Shift-G，輸入 <code>/opt/sysmanage-agent/python/bin/python3.12</code> 並按一下<strong>打開</strong>。將其開啟。",
+          "restate": "對 <code>/usr/local/sbin/restate</code> 執行同樣的操作。",
+          "check": "在 SysManage 中該 Mac 的主機頁面上，按一下<strong>重新檢查</strong>。",
+          "once": "每台 Mac 只需執行一次: 在代理程式和 restate 升級後授權仍會保留。"
+        },
+        "report": {
+          "heading": "SysManage 如何得知",
+          "body": "代理程式會以唯讀方式開啟一個只有擁有完整磁碟取用權限的程式才能開啟的檔案，藉此檢查自己是否擁有完整磁碟取用權限，並將結果回報給伺服器。沒有此權限的 Mac 會在其主機頁面上顯示<strong>未授予完整磁碟取用權限</strong>以及這些步驟，而且是在第一次備份之前顯示，而不是在某次備份以不完整狀態結束之後。"
+        },
+        "nav_cross_platform": "跨平台支援",
+        "nav_installation": "安裝"
       }
     },
     "api": {
@@ -18541,6 +18596,15 @@
           "li3": "用於計費的用量匯出",
           "li4": "租戶自備儲存空間",
           "link": "備份多租戶指南 →"
+        },
+        "tenantkeys": {
+          "desc": "以只有租戶持有的金鑰加密的備份：營運方儲存這些備份，但無法讀取，並提供選用的密封託管副本與手動還原操作手冊。",
+          "li1": "交給 SysManage 的始終只有公開金鑰",
+          "li2": "每部主機使用新的儲存庫；先前的儲存庫仍可還原",
+          "li3": "選用的託管副本，以營運方的離線金鑰密封",
+          "li4": "使用 restate 和租戶的金鑰手動還原",
+          "link": "租戶持有的備份金鑰指南 →",
+          "title": "🔑 租戶持有的備份金鑰（Enterprise SaaS）"
         }
       },
       "mirror": {
@@ -19054,7 +19118,8 @@
           "mount": "每個租戶的備份金鑰保存在其專屬的 OpenBAO 掛載 <code>sysmanage-backup-&lt;tenant id&gt;</code> 中，並帶有專屬的原則。只有該租戶的權杖擁有此原則，因此伺服器自己的權杖無法讀取這些金鑰，任何租戶的權杖也無法讀取其他租戶的金鑰。SysManage 會在租戶佈建時或首次需要金鑰時建立掛載、原則與權杖，並自動將先前建立的金鑰分批移入該掛載；在某個租戶的移轉完成之前，其舊金鑰仍從原來的位置讀取。",
           "bootstrap": "若要讓伺服器能建立這些掛載和權杖，請在升級後執行一次佈建啟動程序：在以套件安裝的伺服器上執行 <code>sudo sysmanage-provision-bootstrap</code>，或在原始碼簽出目錄中執行 <code>make provision-bootstrap</code>。它會將這些權限加入伺服器的佈建原則，並建立權杖角色 <code>sysmanage-tenant-backup</code>，每個租戶的權杖都由它簽發。該權杖只具有最小權限：它只能讀取其所屬租戶的金鑰掛載，SysManage 使用它讀取租戶的備份金鑰，無論是在供應商的儲存池上還是在租戶自己的儲存空間上。在執行啟動程序之前，新金鑰仍會像以前一樣保存在共用掛載中租戶自己的路徑下。",
           "wait": "當 OpenBAO 無法建立某部主機的金鑰時（例如它已停機），該主機的首次備份會等待，並在每一輪重試：以未加密方式寫入的首次備份，之後將永遠無法再加密。沒有授權時，備份照常進行。",
-          "current": "只有在主機接受了包含加密金鑰在內的目前作業檔案，且儲存代理程式已準備好新的加密儲存庫之後，備份才會開始。在此之前，<strong>立即備份</strong>會等待，兩者都就緒後備份會自動開始。"
+          "current": "只有在主機接受了包含加密金鑰在內的目前作業檔案，且儲存代理程式已準備好新的加密儲存庫之後，備份才會開始。在此之前，<strong>立即備份</strong>會等待，兩者都就緒後備份會自動開始。",
+          "tenant_held": "租戶也可以改為讓其備份以只有它自己持有的金鑰加密，如此一來您負責儲存這些備份，但無法讀取；請參閱<a href=\"tenant-backup-keys.html\">租戶持有的備份金鑰</a>。"
         },
         "removal": {
           "title": "移除租戶",
@@ -19083,6 +19148,70 @@
           "desc": "您提供的儲存池，每個租戶都有自己的配額和目錄，並計量用量以供計費。",
           "link": "備份多租戶 →"
         }
+      },
+      "tenantkeys": {
+        "breadcrumb": "租戶持有的備份金鑰",
+        "escrow": {
+          "file": "它是伺服器上只有營運方能控制的檔案，而不是租戶管理員可以在主控台中變更的設定。每當該檔案變更，伺服器都會重新讀取它。",
+          "intro": "營運方可以為遺失自己金鑰的租戶提供服務，保存每個租戶私密金鑰的一份密封副本。營運方在一部離線電腦上產生託管金鑰對，將私密部分保留在那裡，並在伺服器上的 <code>sysmanage.yaml</code> 中指定公開部分：",
+          "save": "租戶貼上所得的結果，也就是一個 <code>-----BEGIN PGP MESSAGE-----</code> 區塊，然後使用<strong>儲存密封副本</strong>。SysManage 只檢查它是否以營運方的託管金鑰密封，然後予以保存；伺服器無法開啟它。只有營運方的離線私密金鑰可以開啟。",
+          "tenant": "接著，租戶開啟<strong>將密封副本交給營運方</strong>。租戶將其中顯示的營運方託管金鑰指紋，與營運方透過其他管道提供的指紋進行比對，匯入該金鑰，並在自己的電腦上執行對話方塊中顯示的命令；該命令會匯出私密金鑰，並以營運方的金鑰加密：",
+          "title": "選用的託管副本",
+          "tradeoff": "<strong>密封副本為營運方提供了一條存取途徑。</strong>任何持有營運方離線託管金鑰的人，都可以開啟該副本並讀取該租戶的備份。只有在貴組織確實希望如此時才留存副本；若情況改變，請使用<strong>移除密封副本</strong>將其移除。",
+          "use": "若要使用該副本，營運方在離線電腦上以 <code>gpg --decrypt</code> 將其解密，再把金鑰交還給租戶，或與租戶一起執行下文的還原。"
+        },
+        "existing": {
+          "change": "之後設定的新金鑰，會用於已使用租戶金鑰之儲存庫的下一次備份；在變更之前建立的快照仍然需要先前的金鑰，因此請保留它。<strong>不再用於新的儲存庫</strong>會讓已使用該金鑰的儲存庫維持原樣：SysManage 無法將它們重新加密。",
+          "fresh": "儲存金鑰不會重新加密任何內容。在每部主機的下一次備份之前，SysManage 會在同一個儲存空間上為其啟動一個<strong>新儲存庫</strong>，以主機名稱加上結尾的 <code>-tenant</code> 命名，並從第一個檔案起就以租戶的金鑰加密。主機先前使用的儲存庫維持原樣，唯讀，並且在停用之前，仍可像以往一樣透過主機的<strong>還原檔案</strong>對話方塊、使用服務持有的金鑰進行還原。在切換之前備份的檔案就從那裡還原。",
+          "kept": "若某部主機仍保留著因先前一次變更（例如其備份首次加密時）而留下的舊儲存庫，它會繼續在目前的位置備份，直到該舊儲存庫停用為止：它的備份絕不會停止。卡片上會顯示仍在備份到服務可讀取之儲存庫的主機數量。",
+          "title": "已備份的主機"
+        },
+        "header": {
+          "subtitle": "在 <a href=\"enterprise-saas.html\">Enterprise SaaS</a> 版本中，租戶可以讓其備份以只有該租戶持有的金鑰加密。執行該服務的營運方儲存這些備份，但無法讀取。本頁的對象是雙方：各方持有什麼、已備份的主機會發生什麼事、選用的託管副本，以及租戶如何手動還原。",
+          "title": "租戶持有的備份金鑰（Enterprise SaaS）"
+        },
+        "holds": {
+          "intro": "租戶在自己的電腦上產生金鑰對，只把<strong>公開（PUBLIC）</strong>部分交給 SysManage：一個可用於加密的 OpenPGP 金鑰，或一個 restate 後量子公開金鑰。若在此處貼上的是私密金鑰，SysManage 會拒絕。備份只需要公開金鑰：每部主機的備份都在主機上以它加密，任何能夠解密備份的東西都絕不會傳送到伺服器、保存在其資料庫中或儲存在 OpenBAO 中。",
+          "make": "若要在租戶控制的電腦上使用 GnuPG 產生一個具有 RSA 3072 主金鑰和一個加密子金鑰的 OpenPGP 金鑰，然後匯出要貼上的公開部分：",
+          "title": "租戶持有什麼，SysManage 保存什麼",
+          "where": "在<strong>備份</strong>頁面的<strong>儲存空間</strong>索引標籤中，於<strong>貴組織的備份金鑰</strong>卡片上使用<strong>設定備份金鑰</strong>來設定金鑰。儲存金鑰需要<strong>管理備份</strong>角色，並勾選<strong>我了解金鑰遺失代表備份無人能夠還原</strong>核取方塊。若已設定電子郵件，每當金鑰被設定、變更或移除時，都會通知該租戶的每一位備份管理員：能夠調換金鑰的人，就能讓接下來的備份對租戶而言無法讀取。"
+        },
+        "lost": {
+          "keep": "請在不同的地方離線保存至少兩份私密金鑰副本，並在設定金鑰後盡快測試一次手動還原。在向營運方留存密封副本之前，卡片上會提示金鑰遺失代表備份無人能夠還原。",
+          "title": "如果金鑰遺失",
+          "warning": "<strong>金鑰遺失就代表備份遺失。</strong>沒有私密金鑰，且營運方那裡也沒有密封副本時，任何人都無法還原以它加密的備份：租戶不能，營運方不能，SysManage 也不能。沒有重設手段，也無法復原。"
+        },
+        "meta_description": "多租戶版本中的租戶持有的備份金鑰：以只有租戶持有的金鑰加密的備份，營運方能做與不能做的事，選用的密封託管副本，以及租戶如何使用 restate 和自己的金鑰手動還原。",
+        "operator": {
+          "can": "<strong>能夠</strong>繼續儲存這些備份、依租戶的保留設定清除它們、為計費計量其大小、在沒有金鑰的情況下檢查其結構（將每個資料包與其摘要比對，且沒有任何快照缺少資料包）、在儲存主機上封存它們，以及將它們複製到異地。這些都不需要私密金鑰。",
+          "cannot": "<strong>無法</strong>讀取、還原、瀏覽或完整驗證以租戶金鑰加密的備份，SysManage 也不能。在主控台中，對此類備份的還原檔案、瀏覽快照、<strong>變更內容</strong>、比較快照、排程的完整讀取驗證、復原演練、複製和重建都會被拒絕，並顯示一則指向手動還原的訊息。",
+          "lapse": "如果授權到期，備份仍會繼續，因為公開金鑰保留在每部主機的原則中；而手動還原不需要 SysManage 提供任何東西。",
+          "never": "SysManage 絕不會輪替租戶的金鑰，也絕不會為這些備份產生自己的金鑰；緊急金鑰匯出也不包含它們：伺服器上沒有可匯出的金鑰。",
+          "root": "儲存主機上的 root 只能看到加密的檔案：每個檔案的內容、索引以及每個快照的檔案清單，全部以租戶的金鑰加密。大小和日期仍然可見。",
+          "title": "營運方能做與不能做的事"
+        },
+        "requirements": {
+          "engine": "Professional+ <code>backup_engine</code> 模組。",
+          "gnupg": "在租戶產生並保存其金鑰的電腦上安裝 GnuPG（若為後量子金鑰則為 restate）。",
+          "license": "Enterprise SaaS 授權，並依照<a href=\"../deployment/multi-tenancy.html\">部署多租戶</a>中的說明設定多租戶。單一租戶伺服器不提供租戶持有的金鑰。",
+          "pq": "使用後量子租戶金鑰時，每部主機及其儲存主機都必須能夠使用後量子金鑰；在此之前，已備份的主機會保留在其目前的儲存庫上，而新主機的首次備份會等待。",
+          "related": "另請參閱<a href=\"backup-multi-tenancy.html\">備份多租戶</a>以了解營運方的儲存池和金鑰，以及 <a href=\"fleet-backups-pro.html\">Fleet Backups Pro</a> 以了解使用服務持有的金鑰進行加密。",
+          "title": "需求"
+        },
+        "restore": {
+          "before": "在切換到您的金鑰之前備份的檔案，位於主機先前的儲存庫中，並像以往一樣透過主控台中主機的<strong>還原檔案</strong>對話方塊還原。",
+          "gone": "如果主機本身已經不存在，請向營運方索取該儲存庫目錄的副本，或 restate-proxy 上的唯讀還原授權。由於儲存庫是以您的金鑰加密的，兩者都可以安全地移交；之後，同樣的命令會從本機路徑讀取，或使用授權的位址和權杖讀取。",
+          "intro": "SysManage 不會在主控台中還原以租戶金鑰加密的備份。租戶以 root 身分在主機本身上，使用 restate 和自己的私密金鑰進行還原。主機已經具備連線到其儲存庫所需的資訊：代理程式寫入的擷取作業檔案中指明了儲存庫的位址、主機的存取權杖以及它信任的憑證。",
+          "refused": "如果不使用 <code>--decrypt-with</code>，同樣的命令會拒絕執行：快照的索引無法解密。後量子金鑰也以同樣的方式交給 <code>--decrypt-with</code>，也就是 <code>restate keygen</code> 產生的 <code>.sec</code> 檔案。",
+          "step_check": "<strong>檢查還原的檔案，然後複製回您需要的內容。</strong>restate 在放回每個檔案時，會對照快照的索引檢查該檔案及其擁有者、模式和時間。",
+          "step_find": "<strong>找到儲存庫設定。</strong>在主機上，擷取作業是 <code>/etc/restate/jobs.d/&lt;policy id&gt;.capture.conf</code>。其中的 <code>repository</code>、<code>repository_token_file</code> 和 <code>repository_ca_file</code>（或 <code>repository_pin_sha256</code>）行，就是下面命令所需的內容。",
+          "step_key": "<strong>將私密金鑰帶到主機上，並放在記憶體中。</strong>restate 無法詢問通關密語，因此請給它一份沒有通關密語的金鑰副本：如果您的金鑰有通關密語，請在您自己的電腦上將其匯入一個臨時的 GnuPG 主目錄，在那裡以 <code>gpg --passwd</code> 移除通關密語，匯出金鑰，然後刪除該主目錄。將副本放在記憶體檔案系統（例如 <code>/run</code>）上一個只有 root 能讀取的目錄中，並從您自己的電腦上移除匯出的檔案。",
+          "step_list": "使用金鑰和步驟 1 中的設定<strong>列出快照</strong>。",
+          "step_remove": "還原完成後，立即從主機上<strong>移除金鑰</strong>。",
+          "step_restore": "<strong>查看快照包含的內容，然後將其還原到一個空的暫存目錄中</strong>，而不是覆寫主機本身的檔案。<code>--include</code> 會將還原範圍限制為您需要的內容。如果您的快照已簽署，請以 <code>--trusted-key /etc/restate/keys/&lt;policy id&gt;.trusted.asc</code> 提供簽署者的公開金鑰；否則，<code>--allow-unverified</code> 會還原未簽署的快照，並警告該快照未簽署。",
+          "title": "手動還原：租戶還原操作手冊"
+        },
+        "title": "租戶持有的備份金鑰（Enterprise SaaS） - SysManage"
       }
     },
     "security": {
@@ -28565,7 +28694,7 @@
         "intro": "macOS 從鏡像站安裝套件。它會將代理安裝到 <code>/opt/sysmanage-agent</code>，並註冊 <code>com.sysmanage.agent</code> 啟動常駐程式。如果 Mac 本身的 Python 早於 3.10（沒有 Homebrew 的 Mac 內建 Apple 的 Python 3.9），套件還會下載一個 Python 3.12 建置版本，驗證其 SHA-256，並將其安裝到 <code>/opt/sysmanage-agent/python</code>。",
         "brew": "Homebrew 使用者也可以改從 SysManage tap 安裝:<code>brew install bceverly/tap/sysmanage-agent</code>。",
         "brew_first": "在macOS上，使用Homebrew從SysManage的tap安裝代理。Homebrew會檢查下載的SHA-256值，後續版本會透過<code>brew upgrade</code>抵達。",
-        "pkg_checksum": "不使用 Homebrew 時，請從鏡像站安裝套件。它會將代理安裝到 <code>/opt/sysmanage-agent</code>，並註冊 <code>com.sysmanage.agent</code> 啟動常駐程式。如果 Mac 本身的 Python 早於 3.10（沒有 Homebrew 的 Mac 內建 Apple 的 Python 3.9），套件還會下載一個 Python 3.12 建置版本，驗證其 SHA-256，並將其安裝到 <code>/opt/sysmanage-agent/python</code>。此套件未經 Apple 簽署或公證，因此請先驗證其總和檢查碼："
+        "pkg_checksum": "不使用 Homebrew 時，請從鏡像站安裝套件。它會將代理程式安裝到 <code>/opt/sysmanage-agent</code> 中，並註冊 <code>com.sysmanage.agent</code> 啟動常駐程式。它也會將套件內附、適用於 Apple 晶片和 Intel 處理器 Mac 的 Python 3.12 安裝到 <code>/opt/sysmanage-agent/python</code> 中；備份需要為它授予完整磁碟取用權限，請參閱<a href=\"macos.html\">macOS: 簽署與完整磁碟取用權限</a>。請先檢查其總和檢查碼；然後 <code>pkgutil --check-signature</code> 會顯示是誰簽署的:"
       },
       "windows": {
         "intro": "從<a href=\"https://github.com/bceverly/sysmanage-agent/releases/latest\">最新發行版本</a>下載適合您架構的安裝程式,並以系統管理員身分執行。請使用 <code>.exe</code> 套組(<code>sysmanage-agent-X.Y.Z-windows-x64.exe</code>,ARM 上為 <code>-windows-arm64.exe</code>):它會先安裝 Visual C++ 執行階段與 Python,再安裝代理程式,並註冊 <code>SysManageAgent</code> 服務。",

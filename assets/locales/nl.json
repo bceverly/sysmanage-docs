@@ -960,6 +960,11 @@
       "windows": "Een Windows-script voor de eerste aanmelding met een gecontroleerde MSI",
       "shell": "Een shellscript voor de BSD's, macOS en kickstart",
       "link": "Installeren vanuit images"
+    },
+    "macos": {
+      "title": "macOS: ondertekening en Volledige schijftoegang",
+      "description": "Wat SysManage ondertekent met zijn Apple Developer ID, en hoe je de agent en restate eenmalig Volledige schijftoegang geeft, met een MDM-profiel of in Systeeminstellingen.",
+      "link": "macOS-handleiding"
     }
   },
   "airgap": {
@@ -3613,7 +3618,8 @@
         "services_alt": "De tabellen voor iCloud Drive, Contacten, Agenda's en Notities op de pagina Back-ups",
         "fig_services": "Elke soort heeft een eigen tabel, met een regel voor elk account: de status, de laatste download, wat er is opgeslagen en, voor iCloud Drive, wanneer de aanmelding afloopt. Een soort die niet is ingeschakeld, toont Uit.",
         "kind_dialog_alt": "Het instellingenvenster voor Notities van een iCloud-account",
-        "fig_kind_dialog": "De instellingen voor Notities van één account: de notities komen van een Mac die met de Apple ID is aangemeld, volgens een eigen schema."
+        "fig_kind_dialog": "De instellingen voor Notities van één account: de notities komen van een Mac die met de Apple ID is aangemeld, volgens een eigen schema.",
+        "notes_fda_mdm": "Met een MDM implementeer je in plaats van deze stappen het profiel voor Volledige schijftoegang; zie <a href=\"../agent/macos.html\">macOS: ondertekening en Volledige schijftoegang</a>."
       },
       "backup_proxy": {
         "meta_description": "Hoe hosts via HTTPS met restate-proxy een back-up maken naar de opslaghost: alleen-toevoegen-machtigingen per host, tokens die de hosts zelf aanmaken, een certificaat van de SysManage-CA en een toegangsroute van buitenaf via een firewall.",
@@ -3884,6 +3890,55 @@
         "next_config": "<a href=\"configuration.html\">Agentconfiguratie</a>",
         "next_multitenancy": "<a href=\"../deployment/multi-tenancy.html\">Multi-tenant implementeren</a>",
         "next_onboard": "<a href=\"../runbooks/onboard-many-hosts.html\">Honderd hosts onboarden</a>"
+      },
+      "macos": {
+        "page_title": "macOS: ondertekening en Volledige schijftoegang - SysManage Agent",
+        "meta_description": "Hoe de SysManage-agent, zijn Python en restate op een Mac zijn ondertekend, en hoe je ze eenmalig Volledige schijftoegang geeft zodat back-ups elk bestand lezen.",
+        "crumb": "macOS",
+        "title": "macOS: ondertekening en Volledige schijftoegang",
+        "intro": "Hoe de programma's van SysManage op een Mac zijn ondertekend, en hoe je ze eenmalig Volledige schijftoegang geeft, zodat back-ups elk bestand lezen en de toestemming na upgrades blijft gelden.",
+        "signed": {
+          "heading": "Wat is ondertekend",
+          "team": "De macOS-pakketten van SysManage zijn ondertekend met de Apple Developer ID van BCE Associates, Inc., Team ID <code>M2M9W5M6KG</code>, en door Apple genotariseerd. Een release die zonder de ondertekeningssleutels is gebouwd, vermeldt dat in de release-opmerkingen.",
+          "pkg": "<strong>Het agentpakket</strong> (<code>sysmanage-agent-VERSION-macos.pkg</code>): ondertekend met het Developer ID Installer-certificaat, genotariseerd en gestapled.",
+          "python": "<strong>De Python van de agent:</strong> het pakket bevat een eigen Python voor Macs met Apple-chip en Intel-Macs, ondertekend onder de identificatie <code>org.sysmanage.agent.python</code> met de geharde runtime. Deze wordt geïnstalleerd in <code>/opt/sysmanage-agent/python</code>. launchd start deze, dus dit is het programma waarnaar macOS vraagt wanneer de agent een bestand leest.",
+          "restate": "<strong>restate</strong> (<code>/usr/local/sbin/restate</code>), het back-upprogramma, ondertekend onder de identificatie <code>restate</code>.",
+          "check": "Voer <code>pkgutil --check-signature FILE</code> uit om een gedownload pakket te controleren: het noemt <code>Developer ID Installer: BCE Associates, Inc. (M2M9W5M6KG)</code>.",
+          "refused": "De agent controleert dezelfde handtekening voordat hij zichzelf upgradet, en voordat <strong>Voorbereiden voor back-up</strong> restate installeert: een pakket, of een restate daarin, dat het team van SysManage niet heeft ondertekend, wordt geweigerd, ongeacht de checksum.",
+          "entitlement": "De Python van de agent heeft één entitlement, <code>com.apple.security.cs.disable-library-validation</code>. De Python-bibliotheken die de agent gebruikt, worden op de Mac geïnstalleerd wanneer de agent wordt geïnstalleerd, uit een lijst met vastgepinde bestanden waarvan de checksums worden gecontroleerd, en ze zijn niet ondertekend door het team van SysManage. De geharde runtime beschermt nog steeds al het andere: de eigen handtekening van de interpreter, geen geïnjecteerde bibliotheken via omgevingsvariabelen en geen gekoppelde debugger."
+        },
+        "why": {
+          "heading": "Waarom Volledige schijftoegang",
+          "body": "macOS laat een programma beveiligde bestanden, zoals de gegevens van Mail, Berichten en Safari, alleen lezen wanneer iemand het Volledige schijftoegang heeft gegeven, zelfs wanneer het programma als root draait. Zonder deze toegang slaat een back-up de beveiligde mappen over en eindigt onvolledig, en kan de Notities-export de Notities-database niet openen.",
+          "programs": "Wat elk programma leest, en waarom",
+          "python": "<strong>De Python van de agent</strong> (<code>/opt/sysmanage-agent/python/bin/python3.12</code>): draait de agent, start back-ups en voert de Notities-export uit. macOS controleert het programma dat een back-up heeft gestart, dus deze toestemming dekt de back-ups die de agent start.",
+          "restate": "<strong>restate</strong> (<code>/usr/local/sbin/restate</code>): leest elk bestand dat een back-up omvat wanneer het zelfstandig draait.",
+          "lasts": "Omdat beide programma's zijn ondertekend, noemt een toestemming ze bij hun identificatie en Team ID in plaats van bij één build, dus blijft deze gelden wanneer de agent en restate worden geüpgraded."
+        },
+        "mdm": {
+          "heading": "Toestemming geven met een MDM",
+          "download": "Download het profiel voor Volledige schijftoegang van de hostpagina van de Mac, of van het tabblad <strong>Hosts</strong> van de pagina Back-ups, en implementeer het met je MDM. macOS installeert een privacyprofiel alleen via een MDM: met de hand geopend op de Mac wordt het geweigerd.",
+          "contents": "Het profiel verleent <code>SystemPolicyAllFiles</code> aan beide programma's, elk met de codevereiste <code>anchor apple generic and certificate leaf[subject.OU] = \"M2M9W5M6KG\"</code> en een eigen identificatie.",
+          "jamf": "<strong>Jamf Pro:</strong> Computers, Configuration Profiles, Upload; kies het bestand en stel daarna het bereik (scope) in.",
+          "intune": "<strong>Microsoft Intune:</strong> Devices, macOS, Configuration, Create, Templates, Custom; upload het bestand en wijs het toe.",
+          "kandji": "<strong>Kandji:</strong> Library, Add new, Custom Profile; upload het bestand en wijs het toe aan een Blueprint.",
+          "mosyle": "<strong>Mosyle:</strong> Management, Custom Profiles, Add new profile; upload het bestand en wijs het toe.",
+          "signed": "Elke release bevat een met de Developer ID ondertekende kopie van het profiel (<code>SysManage-Full-Disk-Access-VERSION.mobileconfig</code>). De server levert het profiel onondertekend, tenzij je het ondertekende naar <code>/var/lib/sysmanage/macos/SysManage-Full-Disk-Access.mobileconfig</code> op de server kopieert. Een MDM ondertekent hoe dan ook wat het implementeert."
+        },
+        "manual": {
+          "heading": "Toestemming geven zonder MDM",
+          "open": "Open op de Mac Systeeminstellingen, dan Privacy en beveiliging, dan Volledige schijftoegang.",
+          "python": "Klik op <strong>+</strong>, druk op Command-Shift-G, voer <code>/opt/sysmanage-agent/python/bin/python3.12</code> in en klik op <strong>Open</strong>. Schakel het in.",
+          "restate": "Doe hetzelfde voor <code>/usr/local/sbin/restate</code>.",
+          "check": "Klik op de hostpagina van de Mac in SysManage op <strong>Opnieuw controleren</strong>.",
+          "once": "Je doet dit eenmaal per Mac: de toestemming blijft behouden wanneer de agent en restate worden geüpgraded."
+        },
+        "report": {
+          "heading": "Hoe SysManage het weet",
+          "body": "De agent controleert of hij Volledige schijftoegang heeft door, alleen-lezen, een bestand te openen dat alleen een programma met Volledige schijftoegang mag openen, en meldt het antwoord aan de server. Een Mac zonder deze toegang toont <strong>Volledige schijftoegang niet verleend</strong> op zijn hostpagina, met deze stappen, vóór zijn eerste back-up in plaats van nadat er een onvolledig is geëindigd."
+        },
+        "nav_cross_platform": "Platformonafhankelijke ondersteuning",
+        "nav_installation": "Installatie"
       }
     },
     "api": {
@@ -18541,6 +18596,15 @@
           "li3": "Gebruiksexport voor facturering",
           "li4": "Eigen opslag voor tenants",
           "link": "Handleiding back-up-multitenancy →"
+        },
+        "tenantkeys": {
+          "desc": "Back-ups die zijn versleuteld met een sleutel die alleen de tenant bezit: de operator slaat ze op maar kan ze niet lezen, met een optionele verzegelde escrow-kopie en een draaiboek om handmatig te herstellen.",
+          "li1": "Alleen de publieke sleutel wordt ooit aan SysManage gegeven",
+          "li2": "Een nieuwe repository voor elke host; eerdere blijven herstelbaar",
+          "li3": "Optionele escrow-kopie, verzegeld met de offline sleutel van de operator",
+          "li4": "Handmatig herstellen met restate en de sleutel van de tenant",
+          "link": "Handleiding voor back-upsleutels in handen van de tenant →",
+          "title": "🔑 Back-upsleutels in handen van de tenant (Enterprise SaaS)"
         }
       },
       "mirror": {
@@ -19054,7 +19118,8 @@
           "mount": "De back-upsleutels van elke tenant staan in een eigen OpenBAO-mount, <code>sysmanage-backup-&lt;tenant id&gt;</code>, met een eigen beleid. Alleen het token van die tenant heeft dat beleid, dus het eigen token van de server kan de sleutels niet lezen en het token van geen enkele tenant kan die van een andere tenant lezen. SysManage maakt de mount, het beleid en het token wanneer de tenant wordt ingericht of voor het eerst een sleutel nodig heeft, en verplaatst eerder gemaakte sleutels zelf naar de mount, een paar tegelijk; tot de verplaatsing van een tenant klaar is, worden zijn oudere sleutels nog gelezen waar ze stonden.",
           "bootstrap": "Voer na de upgrade de inrichtings-bootstrap één keer uit om de server deze mounts en tokens te laten maken: <code>sudo sysmanage-provision-bootstrap</code> op een server die uit een pakket is geïnstalleerd, of <code>make provision-bootstrap</code> vanuit een checkout. Die voegt de rechten toe aan het inrichtingsbeleid van de server en maakt de tokenrol <code>sysmanage-tenant-backup</code> waaruit het token van elke tenant wordt uitgegeven. Dat token heeft minimale rechten: het kan alleen de sleutelmount van zijn eigen tenant lezen, en SysManage leest er de back-upsleutels van een tenant mee, op de pools van de aanbieder en op de eigen opslag van de tenant. Zolang de bootstrap niet is uitgevoerd, worden nieuwe sleutels zoals voorheen in de gedeelde mount bewaard, onder het eigen pad van de tenant.",
           "wait": "Zolang OpenBAO de sleutel van een host niet kan maken, bijvoorbeeld omdat het niet bereikbaar is, wacht de eerste back-up van de host en wordt die bij elke ronde opnieuw geprobeerd: een eerste back-up die onversleuteld is geschreven, kan achteraf nooit meer worden versleuteld. Zonder licentie gaat de back-up gewoon door.",
-          "current": "Een back-up start pas nadat de host zijn huidige taakbestanden, inclusief de versleutelingssleutel, heeft geaccepteerd en de opslagagent de nieuwe versleutelde repository heeft voorbereid. Tot dan wacht <strong>Nu back-uppen</strong>, en de back-up start vanzelf zodra beide klaar zijn."
+          "current": "Een back-up start pas nadat de host zijn huidige taakbestanden, inclusief de versleutelingssleutel, heeft geaccepteerd en de opslagagent de nieuwe versleutelde repository heeft voorbereid. Tot dan wacht <strong>Nu back-uppen</strong>, en de back-up start vanzelf zodra beide klaar zijn.",
+          "tenant_held": "Een tenant kan zijn back-ups in plaats daarvan laten versleutelen met een sleutel die alleen hij bezit, zodat u ze opslaat maar niet kunt lezen; zie <a href=\"tenant-backup-keys.html\">Back-upsleutels in handen van de tenant</a>."
         },
         "removal": {
           "title": "Een tenant verwijderen",
@@ -19083,6 +19148,70 @@
           "desc": "Opslagpools die u levert, een quotum en een eigen map voor elke tenant, en gemeten gebruik voor facturering.",
           "link": "Back-up-multitenancy →"
         }
+      },
+      "tenantkeys": {
+        "breadcrumb": "Back-upsleutels in handen van de tenant",
+        "escrow": {
+          "file": "Het is een bestand op de server dat alleen de operator beheert, geen instelling die een tenantbeheerder in de console kan wijzigen. De server leest het opnieuw telkens wanneer het bestand verandert.",
+          "intro": "De operator kan aanbieden een verzegelde kopie van de geheime sleutel van elke tenant te bewaren, voor een tenant die zijn eigen sleutel kwijtraakt. De operator maakt een escrow-sleutelpaar op een offline machine, bewaart de geheime helft daar en noemt de publieke helft in <code>sysmanage.yaml</code> op de server:",
+          "save": "De tenant plakt het resultaat, een blok <code>-----BEGIN PGP MESSAGE-----</code>, en gebruikt <strong>Verzegelde kopie opslaan</strong>. SysManage controleert alleen of het is verzegeld met de escrow-sleutel van de operator en bewaart het dan; de server kan het niet openen. Alleen de offline geheime sleutel van de operator kan dat.",
+          "tenant": "De tenant opent daarna <strong>Een verzegelde kopie bij de beheerder achterlaten</strong>. Hij vergelijkt de vingerafdruk van de escrow-sleutel van de operator die daar wordt getoond met die welke de operator hem via een ander kanaal heeft gegeven, importeert die sleutel en voert op zijn eigen machine de opdracht uit die het dialoogvenster toont, die de geheime sleutel exporteert en versleutelt met de sleutel van de operator:",
+          "title": "De optionele escrow-kopie",
+          "tradeoff": "<strong>Een verzegelde kopie geeft de operator toegang.</strong> Wie de offline escrow-sleutel van de operator bezit, kan de kopie openen en de back-ups van die tenant lezen. Laat alleen een kopie achter als uw organisatie dat wil, en verwijder die met <strong>Verzegelde kopie verwijderen</strong> als dat verandert.",
+          "use": "Om de kopie te gebruiken, ontsleutelt de operator die met <code>gpg --decrypt</code> op de offline machine en geeft hij de tenant zijn sleutel terug, of voert hij samen met de tenant het onderstaande herstel uit."
+        },
+        "existing": {
+          "change": "Een later ingestelde nieuwe sleutel wordt gebruikt voor de volgende back-ups van de repositories die al op de sleutel van de tenant staan; snapshots die vóór de wijziging zijn gemaakt, hebben nog steeds de eerdere sleutel nodig, dus bewaar die. <strong>Niet meer gebruiken voor nieuwe repositories</strong> laat repositories die al op de sleutel staan zoals ze zijn: SysManage kan ze niet opnieuw versleutelen.",
+          "fresh": "Het opslaan van de sleutel versleutelt niets opnieuw. Vóór de volgende back-up van elke host start SysManage voor die host een <strong>nieuwe repository</strong> op dezelfde opslag, genoemd naar de host met <code>-tenant</code> aan het eind en vanaf het eerste bestand versleuteld met de sleutel van de tenant. De repository die de host eerder gebruikte, blijft behouden zoals hij was, alleen-lezen, en blijft herstelbaar via het dialoogvenster <strong>Bestanden herstellen</strong> van de host, zoals altijd, met de sleutels die de dienst bezit, totdat hij wordt uitgefaseerd. Daaruit komen bestanden terug waarvan vóór de overstap een back-up is gemaakt.",
+          "kept": "Een host die nog een eerdere repository van een vorige wijziging heeft, bijvoorbeeld van toen zijn back-ups voor het eerst werden versleuteld, blijft back-ups maken waar hij dat nu doet totdat die eerdere repository wordt uitgefaseerd: zijn back-ups worden nooit gestopt. De kaart toont hoeveel hosts nog back-ups maken naar een repository die de dienst kan lezen.",
+          "title": "Hosts waarvan al back-ups bestaan"
+        },
+        "header": {
+          "subtitle": "In de editie <a href=\"enterprise-saas.html\">Enterprise SaaS</a> kan een tenant zijn back-ups laten versleutelen met een sleutel die alleen de tenant bezit. De operator die de dienst beheert, slaat die back-ups op maar kan ze niet lezen. Deze pagina is voor beide partijen: wat elk van hen bezit, wat er gebeurt met hosts waarvan al back-ups bestaan, de optionele escrow-kopie, en hoe een tenant handmatig herstelt.",
+          "title": "Back-upsleutels in handen van de tenant (Enterprise SaaS)"
+        },
+        "holds": {
+          "intro": "De tenant maakt een sleutelpaar op een eigen machine en geeft SysManage alleen de <strong>publieke</strong> helft: een OpenPGP-sleutel die kan versleutelen, of een post-quantum publieke sleutel van restate. SysManage weigert een geheime sleutel die in plaats daarvan wordt geplakt. Voor het maken van back-ups is alleen de publieke sleutel nodig: de back-ups van elke host worden op de host zelf ermee versleuteld, en niets waarmee ze kunnen worden ontsleuteld, wordt ooit naar de server gestuurd, in de database ervan bewaard of in OpenBAO opgeslagen.",
+          "make": "Een OpenPGP-sleutel maken met GnuPG op een machine die de tenant beheert, met een primaire RSA 3072-sleutel en een versleutelingssubsleutel, en daarna de publieke helft exporteren om te plakken:",
+          "title": "Wat de tenant bezit en wat SysManage bewaart",
+          "where": "Stel de sleutel in op de pagina <strong>Back-ups</strong>, tabblad <strong>Opslag</strong>, in de kaart <strong>De back-upsleutel van uw organisatie</strong>, met <strong>Een back-upsleutel instellen</strong>. Voor het opslaan zijn de rol <strong>Back-ups beheren</strong> en het vakje <strong>Ik begrijp dat een verloren sleutel back-ups betekent die niemand kan herstellen</strong> nodig. Wanneer e-mail is geconfigureerd, wordt elke back-upbeheerder van de tenant op de hoogte gebracht telkens wanneer de sleutel wordt ingesteld, gewijzigd of verwijderd: wie de sleutel kan verwisselen, kan de volgende back-ups onleesbaar maken voor de tenant."
+        },
+        "lost": {
+          "keep": "Bewaar ten minste twee kopieën van de geheime sleutel offline, op verschillende plaatsen, en test kort na het instellen van de sleutel een handmatig herstel. Zolang er geen verzegelde kopie bij de operator is achtergelaten, vermeldt de kaart dat een verloren sleutel back-ups betekent die niemand kan herstellen.",
+          "title": "Als de sleutel verloren is",
+          "warning": "<strong>Een verloren sleutel betekent verloren back-ups.</strong> Zonder de geheime sleutel, en zonder een verzegelde kopie bij de operator, kan niemand de back-ups herstellen die ermee zijn versleuteld: niet de tenant, niet de operator, niet SysManage. Er is geen reset en geen herstelmogelijkheid."
+        },
+        "meta_description": "Back-upsleutels in handen van de tenant in de multitenant-editie: back-ups die zijn versleuteld met een sleutel die alleen de tenant bezit, wat de operator wel en niet kan doen, de optionele verzegelde escrow-kopie, en hoe een tenant handmatig herstelt met restate en zijn eigen sleutel.",
+        "operator": {
+          "can": "<strong>Kan</strong> de back-ups nog steeds opslaan, ze opschonen volgens de bewaarregels van de tenant, hun grootte meten voor facturering, hun structuur controleren zonder de sleutel (elk pack tegen zijn digest, geen snapshot waarvan een pack ontbreekt), ze verzegelen op de opslaghost en ze naar een externe locatie kopiëren. Daarvoor is de geheime sleutel nergens nodig.",
+          "cannot": "<strong>Kan niet</strong> een back-up lezen, herstellen, doorbladeren of volledig verifiëren die is versleuteld met de sleutel van een tenant, en SysManage kan dat evenmin. In de console worden het herstellen van bestanden, het doorbladeren van een snapshot, <strong>Wat is veranderd</strong>, het vergelijken van snapshots, geplande verificatie door volledig lezen, hersteloefeningen, klonen en herbouw van zo'n back-up geweigerd met een melding die naar handmatig herstellen verwijst.",
+          "lapse": "Als de licentie verloopt, gaan de back-ups door, omdat de publieke sleutel in het beleid van elke host blijft staan, en handmatig herstellen heeft niets van SysManage nodig.",
+          "never": "SysManage roteert nooit de sleutel van een tenant en maakt nooit een eigen sleutel voor deze back-ups, en de noodexport van sleutels laat ze buiten beschouwing: er staat geen sleutel op de server om te exporteren.",
+          "root": "Root op de opslaghost ziet alleen versleutelde bestanden: de inhoud van elk bestand, de indexen en de bestandslijst van elke snapshot zijn allemaal versleuteld met de sleutel van de tenant. Groottes en datums blijven zichtbaar.",
+          "title": "Wat de operator wel en niet kan doen"
+        },
+        "requirements": {
+          "engine": "De Professional+-module <code>backup_engine</code>.",
+          "gnupg": "GnuPG (of restate, voor een post-quantum sleutel) op de machine waarop de tenant zijn sleutel maakt en bewaart.",
+          "license": "Een Enterprise SaaS-licentie, met multitenancy ingericht zoals beschreven in <a href=\"../deployment/multi-tenancy.html\">Multitenancy implementeren</a>. Een server met één tenant biedt geen sleutels in handen van de tenant.",
+          "pq": "Voor een post-quantum tenantsleutel moeten elke host en zijn opslaghost post-quantum sleutels kunnen gebruiken; totdat ze dat kunnen, blijft een host waarvan al back-ups bestaan op zijn huidige repository en wacht de eerste back-up van een nieuwe host.",
+          "related": "Zie ook <a href=\"backup-multi-tenancy.html\">Back-up-multitenancy</a> voor de pools en sleutels van de operator, en <a href=\"fleet-backups-pro.html\">Back-ups van het machinepark</a> voor versleuteling met sleutels die de dienst bezit.",
+          "title": "Vereisten"
+        },
+        "restore": {
+          "before": "Bestanden waarvan een back-up is gemaakt vóór de overstap naar uw sleutel, staan in de vorige repository van de host en komen, net als voorheen, terug via het dialoogvenster <strong>Bestanden herstellen</strong> van de host in de console.",
+          "gone": "Als de host zelf niet meer bestaat, vraag de operator dan om een kopie van de map van de repository, of om een alleen-lezen hersteltoekenning op restate-proxy. Beide kunnen veilig worden overgedragen, omdat de repository is versleuteld met uw sleutel; dezelfde opdrachten lezen hem dan vanaf het lokale pad of vanaf het adres en het token van de toekenning.",
+          "intro": "SysManage herstelt back-ups die zijn versleuteld met de sleutel van een tenant niet vanuit de console. De tenant herstelt ze op de host zelf, als root, met restate en zijn geheime sleutel. De host heeft al wat hij nodig heeft om zijn repository te bereiken: het capture-taakbestand dat de agent heeft geschreven, noemt het adres van de repository, het toegangstoken van de host en het certificaat dat hij vertrouwt.",
+          "refused": "Zonder <code>--decrypt-with</code> weigeren dezelfde opdrachten: de index van de snapshot kan niet worden ontsleuteld. Een post-quantum sleutel wordt op dezelfde manier aan <code>--decrypt-with</code> gegeven, als het <code>.sec</code>-bestand dat <code>restate keygen</code> heeft gemaakt.",
+          "step_check": "<strong>Controleer de herstelde bestanden en kopieer daarna terug wat u nodig hebt.</strong> restate controleert elk bestand tegen de index van de snapshot terwijl het dat terugzet, met eigenaar, modus en tijden.",
+          "step_find": "<strong>Zoek de instellingen van de repository op.</strong> Op de host is de capture-taak <code>/etc/restate/jobs.d/&lt;policy id&gt;.capture.conf</code>. De regels <code>repository</code>, <code>repository_token_file</code> en <code>repository_ca_file</code> (of <code>repository_pin_sha256</code>) daarin zijn wat de onderstaande opdrachten gebruiken.",
+          "step_key": "<strong>Breng de geheime sleutel naar de host, in het geheugen.</strong> restate kan niet om een wachtwoordzin vragen, dus geef het een kopie van de sleutel zonder wachtwoordzin: als uw sleutel een wachtwoordzin heeft, importeer hem dan in een wegwerp-GnuPG-home op uw eigen machine, verwijder daar de wachtwoordzin met <code>gpg --passwd</code>, exporteer de sleutel en verwijder die home. Plaats de kopie in een map die alleen root kan lezen, op een bestandssysteem in het geheugen zoals <code>/run</code>, en verwijder het geëxporteerde bestand van uw eigen machine.",
+          "step_list": "<strong>Toon de snapshots</strong> met de sleutel en de instellingen uit stap 1.",
+          "step_remove": "<strong>Verwijder de sleutel</strong> van de host zodra het herstel klaar is.",
+          "step_restore": "<strong>Bekijk wat een snapshot bevat en herstel hem daarna in een lege tussenmap</strong>, niet over de eigen bestanden van de host heen. <code>--include</code> beperkt het herstel tot wat u nodig hebt. Als uw snapshots zijn ondertekend, geef dan de publieke sleutel van de ondertekenaar op met <code>--trusted-key /etc/restate/keys/&lt;policy id&gt;.trusted.asc</code>; anders herstelt <code>--allow-unverified</code> een niet-ondertekende snapshot en waarschuwt het dat die niet is ondertekend.",
+          "title": "Handmatig herstellen: het herstel-draaiboek voor de tenant"
+        },
+        "title": "Back-upsleutels in handen van de tenant (Enterprise SaaS) - SysManage"
       }
     },
     "security": {
@@ -28565,7 +28694,7 @@
         "intro": "macOS installeert het pakket vanaf de mirror. Het installeert de agent in <code>/opt/sysmanage-agent</code> en registreert de launch daemon <code>com.sysmanage.agent</code>. Is de eigen Python van de Mac ouder dan 3.10 (een Mac zonder Homebrew heeft de Python 3.9 van Apple), dan downloadt het pakket ook een build van Python 3.12, controleert de SHA-256 ervan en installeert die in <code>/opt/sysmanage-agent/python</code>.",
         "brew": "Homebrew-gebruikers kunnen hem in plaats daarvan installeren vanuit de SysManage-tap: <code>brew install bceverly/tap/sysmanage-agent</code>.",
         "brew_first": "Op macOS, installeer de agent met Homebrew vanuit de SysManage tap. Homebrew controleert het SHA-256-hash van de download en latere versies komen via <code>brew upgrade</code>.",
-        "pkg_checksum": "Installeer het pakket zonder Homebrew vanaf de mirror. Het installeert de agent in <code>/opt/sysmanage-agent</code> en registreert de launch daemon <code>com.sysmanage.agent</code>. Is de eigen Python van de Mac ouder dan 3.10 (een Mac zonder Homebrew heeft de Python 3.9 van Apple), dan downloadt het pakket ook een build van Python 3.12, controleert de SHA-256 ervan en installeert die in <code>/opt/sysmanage-agent/python</code>. Het pakket is niet door Apple ondertekend of genotariseerd, dus controleer eerst de checksum:"
+        "pkg_checksum": "Installeer zonder Homebrew het pakket vanaf de mirror. Het installeert de agent in <code>/opt/sysmanage-agent</code> en registreert de launch daemon <code>com.sysmanage.agent</code>. Het installeert ook de Python 3.12 die het pakket bevat, voor Macs met Apple-chip en Intel-Macs, in <code>/opt/sysmanage-agent/python</code>; back-ups hebben er Volledige schijftoegang voor nodig, zie <a href=\"macos.html\">macOS: ondertekening en Volledige schijftoegang</a>. Controleer eerst de checksum; <code>pkgutil --check-signature</code> toont daarna wie het heeft ondertekend:"
       },
       "windows": {
         "intro": "Download het installatieprogramma voor uw architectuur uit de <a href=\"https://github.com/bceverly/sysmanage-agent/releases/latest\">nieuwste release</a> en voer het uit als beheerder. Gebruik de <code>.exe</code>-bundel (<code>sysmanage-agent-X.Y.Z-windows-x64.exe</code>, of <code>-windows-arm64.exe</code> op ARM): die installeert eerst de Visual C++-runtime en Python, daarna de agent, en registreert de service <code>SysManageAgent</code>.",

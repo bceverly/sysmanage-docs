@@ -960,6 +960,11 @@
       "windows": "Ein Windows-Skript für die erste Anmeldung mit geprüftem MSI",
       "shell": "Ein Shell-Skript für die BSDs, macOS und kickstart",
       "link": "Installation aus Images"
+    },
+    "macos": {
+      "title": "macOS: Signierung und Festplattenvollzugriff",
+      "description": "Was SysManage mit seiner Apple Developer ID signiert und wie Sie dem Agenten und restate einmalig Festplattenvollzugriff geben, mit einem MDM-Profil oder in den Systemeinstellungen.",
+      "link": "macOS-Anleitung"
     }
   },
   "airgap": {
@@ -3613,7 +3618,8 @@
         "services_alt": "Die Tabellen für iCloud Drive, Kontakte, Kalender und Notizen auf der Seite Backups",
         "fig_services": "Jede Art hat eine eigene Tabelle mit einer Zeile für jedes Konto: ihr Status, der letzte Download, was gespeichert ist und bei iCloud Drive, wann die Anmeldung endet. Eine Art, die nicht eingeschaltet ist, zeigt Aus.",
         "kind_dialog_alt": "Der Einstellungsdialog für Notizen eines iCloud-Kontos",
-        "fig_kind_dialog": "Die Notizen-Einstellungen eines Kontos: Die Notizen kommen von einem Mac, der mit der Apple-ID angemeldet ist, nach einem eigenen Zeitplan."
+        "fig_kind_dialog": "Die Notizen-Einstellungen eines Kontos: Die Notizen kommen von einem Mac, der mit der Apple-ID angemeldet ist, nach einem eigenen Zeitplan.",
+        "notes_fda_mdm": "Mit einem MDM verteilen Sie anstelle dieser Schritte das Profil für den Festplattenvollzugriff; siehe <a href=\"../agent/macos.html\">macOS: Signierung und Festplattenvollzugriff</a>."
       },
       "backup_proxy": {
         "meta_description": "Wie Hosts über HTTPS durch restate-proxy auf den Speicher-Host sichern: nur anhängende Berechtigungen pro Host, Tokens, die die Hosts selbst erzeugen, ein Zertifikat von der SysManage-CA und ein Zugang von außen über eine Firewall.",
@@ -3884,6 +3890,55 @@
         "next_config": "<a href=\"configuration.html\">Agent-Konfiguration</a>",
         "next_multitenancy": "<a href=\"../deployment/multi-tenancy.html\">Mandantenfähigkeit bereitstellen</a>",
         "next_onboard": "<a href=\"../runbooks/onboard-many-hosts.html\">Hundert Hosts aufnehmen</a>"
+      },
+      "macos": {
+        "page_title": "macOS: Signierung und Festplattenvollzugriff - SysManage Agent",
+        "meta_description": "Wie der SysManage-Agent, sein Python und restate auf einem Mac signiert sind und wie Sie ihnen einmalig Festplattenvollzugriff geben, damit Backups jede Datei lesen.",
+        "crumb": "macOS",
+        "title": "macOS: Signierung und Festplattenvollzugriff",
+        "intro": "Wie die Programme von SysManage auf einem Mac signiert sind und wie Sie ihnen einmalig Festplattenvollzugriff geben, damit Backups jede Datei lesen und die Freigabe über Upgrades hinweg bestehen bleibt.",
+        "signed": {
+          "heading": "Was signiert ist",
+          "team": "Die macOS-Pakete von SysManage sind mit der Apple Developer ID von BCE Associates, Inc., Team ID <code>M2M9W5M6KG</code>, signiert und von Apple notariell beglaubigt. Ein Release, das ohne die Signaturschlüssel erstellt wurde, weist in seinen Versionshinweisen darauf hin.",
+          "pkg": "<strong>Das Agent-Paket</strong> (<code>sysmanage-agent-VERSION-macos.pkg</code>): mit dem Developer ID Installer-Zertifikat signiert, notariell beglaubigt und geheftet (stapled).",
+          "python": "<strong>Das Python des Agenten:</strong> Das Paket bringt ein eigenes Python für Macs mit Apple Chip und Intel-Macs mit, signiert unter der Kennung <code>org.sysmanage.agent.python</code> mit der gehärteten Laufzeitumgebung. Es wird in <code>/opt/sysmanage-agent/python</code> installiert. launchd startet es, daher ist es das Programm, nach dem macOS fragt, wenn der Agent eine Datei liest.",
+          "restate": "<strong>restate</strong> (<code>/usr/local/sbin/restate</code>), das Backup-Programm, signiert unter der Kennung <code>restate</code>.",
+          "check": "Um ein heruntergeladenes Paket zu prüfen, führen Sie <code>pkgutil --check-signature FILE</code> aus: Es nennt <code>Developer ID Installer: BCE Associates, Inc. (M2M9W5M6KG)</code>.",
+          "refused": "Der Agent prüft dieselbe Signatur, bevor er sich selbst aktualisiert und bevor <strong>Für Backups einrichten</strong> restate installiert: Ein Paket oder ein restate darin, das nicht vom Team von SysManage signiert wurde, wird abgelehnt, unabhängig von seiner Prüfsumme.",
+          "entitlement": "Das Python des Agenten hat eine Berechtigung (Entitlement), <code>com.apple.security.cs.disable-library-validation</code>. Die Python-Bibliotheken, die der Agent verwendet, werden bei der Installation des Agenten auf dem Mac installiert, aus einer Liste fest vorgegebener Dateien, deren Prüfsummen geprüft werden, und sie sind nicht vom Team von SysManage signiert. Die gehärtete Laufzeitumgebung schützt weiterhin alles andere: die eigene Signatur des Interpreters, keine über Umgebungsvariablen eingeschleusten Bibliotheken und kein angehängter Debugger."
+        },
+        "why": {
+          "heading": "Warum Festplattenvollzugriff",
+          "body": "macOS lässt ein Programm geschützte Dateien, etwa die Daten von Mail, Nachrichten und Safari, nur lesen, wenn ihm jemand Festplattenvollzugriff gegeben hat, selbst wenn das Programm als root läuft. Ohne ihn überspringt ein Backup die geschützten Ordner und endet unvollständig, und der Notizen-Export kann die Notizen-Datenbank nicht öffnen.",
+          "programs": "Was jedes Programm liest und warum",
+          "python": "<strong>Das Python des Agenten</strong> (<code>/opt/sysmanage-agent/python/bin/python3.12</code>): führt den Agenten aus, startet Backups und führt den Notizen-Export aus. macOS prüft das Programm, das ein Backup gestartet hat, daher deckt diese Freigabe die Backups ab, die der Agent startet.",
+          "restate": "<strong>restate</strong> (<code>/usr/local/sbin/restate</code>): liest jede Datei, die ein Backup umfasst, wenn es eigenständig läuft.",
+          "lasts": "Da beide Programme signiert sind, nennt eine Freigabe sie über ihre Kennung und Team ID statt über einen einzelnen Build, daher bleibt sie bestehen, wenn der Agent und restate aktualisiert werden."
+        },
+        "mdm": {
+          "heading": "Freigabe mit einem MDM",
+          "download": "Laden Sie das Profil für den Festplattenvollzugriff von der Host-Seite des Mac oder vom Tab <strong>Hosts</strong> der Backup-Seite herunter und verteilen Sie es mit Ihrem MDM. macOS installiert ein Datenschutzprofil nur über ein MDM: Von Hand auf dem Mac geöffnet, wird es abgelehnt.",
+          "contents": "Das Profil gewährt beiden Programmen <code>SystemPolicyAllFiles</code>, jeweils mit der Code-Anforderung <code>anchor apple generic and certificate leaf[subject.OU] = \"M2M9W5M6KG\"</code> und der eigenen Kennung.",
+          "jamf": "<strong>Jamf Pro:</strong> Computers, Configuration Profiles, Upload; Datei auswählen, dann den Geltungsbereich (Scope) festlegen.",
+          "intune": "<strong>Microsoft Intune:</strong> Devices, macOS, Configuration, Create, Templates, Custom; Datei hochladen und zuweisen.",
+          "kandji": "<strong>Kandji:</strong> Library, Add new, Custom Profile; Datei hochladen und einem Blueprint zuweisen.",
+          "mosyle": "<strong>Mosyle:</strong> Management, Custom Profiles, Add new profile; Datei hochladen und zuweisen.",
+          "signed": "Jedes Release enthält eine mit der Developer ID signierte Kopie des Profils (<code>SysManage-Full-Disk-Access-VERSION.mobileconfig</code>). Der Server liefert das Profil unsigniert aus, es sei denn, Sie kopieren das signierte nach <code>/var/lib/sysmanage/macos/SysManage-Full-Disk-Access.mobileconfig</code> auf dem Server. Ein MDM signiert in jedem Fall, was es verteilt."
+        },
+        "manual": {
+          "heading": "Freigabe ohne MDM",
+          "open": "Öffnen Sie auf dem Mac die Systemeinstellungen, dann Datenschutz & Sicherheit, dann Festplattenvollzugriff.",
+          "python": "Klicken Sie auf <strong>+</strong>, drücken Sie Befehl-Umschalt-G, geben Sie <code>/opt/sysmanage-agent/python/bin/python3.12</code> ein und klicken Sie auf <strong>Öffnen</strong>. Schalten Sie es ein.",
+          "restate": "Gehen Sie für <code>/usr/local/sbin/restate</code> genauso vor.",
+          "check": "Klicken Sie auf der Host-Seite des Mac in SysManage auf <strong>Erneut prüfen</strong>.",
+          "once": "Sie tun dies einmal pro Mac: Die Freigabe bleibt bestehen, wenn der Agent und restate aktualisiert werden."
+        },
+        "report": {
+          "heading": "Woher SysManage es weiß",
+          "body": "Der Agent prüft, ob er Festplattenvollzugriff hat, indem er schreibgeschützt eine Datei öffnet, die nur ein Programm mit Festplattenvollzugriff öffnen darf, und meldet die Antwort an den Server. Ein Mac ohne ihn zeigt auf seiner Host-Seite <strong>Festplattenvollzugriff nicht erteilt</strong> mit diesen Schritten an, vor seinem ersten Backup statt nachdem eines unvollständig endet."
+        },
+        "nav_cross_platform": "Plattformübergreifende Unterstützung",
+        "nav_installation": "Installation"
       }
     },
     "api": {
@@ -18541,6 +18596,15 @@
           "li3": "Nutzungsexport für die Abrechnung",
           "li4": "Eigener Speicher der Mandanten",
           "link": "Leitfaden zur Backup-Mandantenfähigkeit →"
+        },
+        "tenantkeys": {
+          "desc": "Backups, die mit einem Schlüssel verschlüsselt sind, den nur der Mandant besitzt: Der Betreiber speichert sie, kann sie aber nicht lesen. Dazu eine optionale versiegelte Hinterlegungskopie und ein Runbook für die Wiederherstellung von Hand.",
+          "li1": "SysManage erhält immer nur den öffentlichen Schlüssel",
+          "li2": "Ein neues Repository für jeden Host; frühere bleiben wiederherstellbar",
+          "li3": "Optionale Hinterlegungskopie, versiegelt mit dem Offline-Schlüssel des Betreibers",
+          "li4": "Wiederherstellung von Hand mit restate und dem Schlüssel des Mandanten",
+          "link": "Leitfaden zu Backup-Schlüsseln in Mandantenhand →",
+          "title": "🔑 Backup-Schlüssel in Mandantenhand (Enterprise SaaS)"
         }
       },
       "mirror": {
@@ -19054,7 +19118,8 @@
           "mount": "Die Backup-Schlüssel jedes Mandanten liegen in einem eigenen OpenBAO-Mount, <code>sysmanage-backup-&lt;tenant id&gt;</code>, mit einer eigenen Richtlinie. Nur das Token dieses Mandanten hat diese Richtlinie, daher kann das eigene Token des Servers die Schlüssel nicht lesen, und kein Token eines Mandanten kann die Schlüssel eines anderen Mandanten lesen. SysManage legt Mount, Richtlinie und Token an, wenn der Mandant bereitgestellt wird oder zum ersten Mal einen Schlüssel braucht, und verschiebt früher erstellte Schlüssel selbstständig in den Mount, jeweils einige auf einmal; bis die Verschiebung eines Mandanten abgeschlossen ist, werden seine älteren Schlüssel weiterhin dort gelesen, wo sie lagen.",
           "bootstrap": "Damit der Server diese Mounts und Tokens anlegen darf, führen Sie das Bereitstellungs-Bootstrap nach dem Upgrade einmal aus: <code>sudo sysmanage-provision-bootstrap</code> auf einem paketierten Server oder <code>make provision-bootstrap</code> aus einem Checkout. Es ergänzt die Richtlinie für die Bereitstellung des Servers um diese Rechte und legt die Token-Rolle <code>sysmanage-tenant-backup</code> an, aus der das Token jedes Mandanten ausgestellt wird. Dieses Token hat nur die geringsten nötigen Rechte: Es kann nur den Schlüssel-Mount seines eigenen Mandanten lesen, und SysManage liest damit die Backup-Schlüssel eines Mandanten, auf den Pools des Anbieters ebenso wie auf dem eigenen Speicher des Mandanten. Bis das Bootstrap ausgeführt wurde, werden neue Schlüssel wie bisher im gemeinsamen Mount unter dem eigenen Pfad des Mandanten abgelegt.",
           "wait": "Solange OpenBAO den Schlüssel eines Hosts nicht erstellen kann, etwa weil es nicht erreichbar ist, wartet das erste Backup des Hosts und wird bei jedem Durchlauf erneut versucht: Ein unverschlüsselt geschriebenes erstes Backup ließe sich später nie mehr verschlüsseln. Ohne Lizenz läuft das Backup trotzdem.",
-          "current": "Ein Backup startet erst, wenn der Host seine aktuellen Auftragsdateien einschließlich des Verschlüsselungsschlüssels angenommen und der Speicher-Agent das neue verschlüsselte Repository vorbereitet hat. Bis dahin wartet <strong>Jetzt sichern</strong>, und das Backup startet von selbst, sobald beides bereit ist."
+          "current": "Ein Backup startet erst, wenn der Host seine aktuellen Auftragsdateien einschließlich des Verschlüsselungsschlüssels angenommen und der Speicher-Agent das neue verschlüsselte Repository vorbereitet hat. Bis dahin wartet <strong>Jetzt sichern</strong>, und das Backup startet von selbst, sobald beides bereit ist.",
+          "tenant_held": "Ein Mandant kann seine Backups stattdessen mit einem Schlüssel verschlüsseln lassen, den nur er besitzt, sodass Sie sie speichern, aber nicht lesen können; siehe <a href=\"tenant-backup-keys.html\">Backup-Schlüssel in Mandantenhand</a>."
         },
         "removal": {
           "title": "Einen Mandanten entfernen",
@@ -19083,6 +19148,70 @@
           "desc": "Speicherpools, die Sie bereitstellen, eine Quote und ein eigenes Verzeichnis für jeden Mandanten sowie eine gemessene Nutzung für die Abrechnung.",
           "link": "Backup-Mandantenfähigkeit →"
         }
+      },
+      "tenantkeys": {
+        "breadcrumb": "Backup-Schlüssel in Mandantenhand",
+        "escrow": {
+          "file": "Es handelt sich um eine Datei auf dem Server, die nur der Betreiber kontrolliert, nicht um eine Einstellung, die ein Mandantenadministrator in der Konsole ändern kann. Der Server liest sie jedes Mal neu ein, wenn sich die Datei ändert.",
+          "intro": "Der Betreiber kann anbieten, eine versiegelte Kopie des geheimen Schlüssels jedes Mandanten aufzubewahren, für einen Mandanten, der seinen eigenen verliert. Der Betreiber erzeugt auf einem Offline-Rechner ein Hinterlegungs-Schlüsselpaar, behält die geheime Hälfte dort und trägt die öffentliche Hälfte in <code>sysmanage.yaml</code> auf dem Server ein:",
+          "save": "Der Mandant fügt das Ergebnis, einen Block <code>-----BEGIN PGP MESSAGE-----</code>, ein und verwendet <strong>Versiegelte Kopie speichern</strong>. SysManage prüft nur, ob sie mit dem Hinterlegungsschlüssel des Betreibers versiegelt ist, und bewahrt sie dann auf; der Server kann sie nicht öffnen. Das kann nur der geheime Offline-Schlüssel des Betreibers.",
+          "tenant": "Anschließend öffnet der Mandant <strong>Eine versiegelte Kopie beim Betreiber hinterlegen</strong>. Er vergleicht den dort angezeigten Fingerabdruck des Hinterlegungsschlüssels des Betreibers mit dem, den ihm der Betreiber über einen anderen Kanal mitgeteilt hat, importiert diesen Schlüssel und führt auf seinem eigenen Rechner den Befehl aus, den der Dialog anzeigt; dieser exportiert den geheimen Schlüssel und verschlüsselt ihn mit dem Schlüssel des Betreibers:",
+          "title": "Die optionale Hinterlegungskopie",
+          "tradeoff": "<strong>Eine versiegelte Kopie verschafft dem Betreiber einen Zugang.</strong> Wer den Offline-Hinterlegungsschlüssel des Betreibers besitzt, kann die Kopie öffnen und die Backups dieses Mandanten lesen. Hinterlegen Sie eine Kopie nur, wenn Ihre Organisation genau das will, und entfernen Sie sie mit <strong>Versiegelte Kopie entfernen</strong>, wenn sich das ändert.",
+          "use": "Um die Kopie zu verwenden, entschlüsselt der Betreiber sie mit <code>gpg --decrypt</code> auf dem Offline-Rechner und gibt dem Mandanten seinen Schlüssel zurück, oder er führt die unten beschriebene Wiederherstellung gemeinsam mit dem Mandanten durch."
+        },
+        "existing": {
+          "change": "Ein später festgelegter neuer Schlüssel wird für die nächsten Backups der Repositories verwendet, die bereits mit dem Schlüssel des Mandanten arbeiten; Snapshots, die vor der Änderung erstellt wurden, benötigen weiterhin den früheren Schlüssel, bewahren Sie ihn also auf. <strong>Für neue Repositories nicht mehr verwenden</strong> lässt Repositories, die bereits mit dem Schlüssel arbeiten, unverändert: SysManage kann sie nicht neu verschlüsseln.",
+          "fresh": "Das Speichern des Schlüssels verschlüsselt nichts neu. Vor dem nächsten Backup jedes Hosts legt SysManage für ihn auf demselben Speicher ein <strong>neues Repository</strong> an, benannt nach dem Host mit <code>-tenant</code> am Ende und ab seiner ersten Datei mit dem Schlüssel des Mandanten verschlüsselt. Das Repository, das der Host bisher verwendet hat, bleibt unverändert und schreibgeschützt erhalten und lässt sich bis zu seiner Stilllegung wie bisher über den Dialog <strong>Dateien wiederherstellen</strong> des Hosts wiederherstellen, mit den Schlüsseln, die der Dienst verwaltet. Von dort kommen Dateien zurück, die vor der Umstellung gesichert wurden.",
+          "kept": "Ein Host, der noch ein früheres Repository aus einer vorherigen Änderung hat, zum Beispiel aus der Zeit, als seine Backups erstmals verschlüsselt wurden, sichert weiterhin dorthin, bis dieses frühere Repository stillgelegt wird: Seine Backups werden nie angehalten. Die Karte zeigt, wie viele Hosts noch in ein Repository sichern, das der Dienst lesen kann.",
+          "title": "Bereits gesicherte Hosts"
+        },
+        "header": {
+          "subtitle": "In der Edition <a href=\"enterprise-saas.html\">Enterprise SaaS</a> kann ein Mandant seine Backups mit einem Schlüssel verschlüsseln lassen, den nur der Mandant besitzt. Der Betreiber des Dienstes speichert diese Backups, kann sie aber nicht lesen. Diese Seite richtet sich an beide Seiten: was jede Seite besitzt, was mit bereits gesicherten Hosts geschieht, die optionale Hinterlegungskopie und wie ein Mandant von Hand wiederherstellt.",
+          "title": "Backup-Schlüssel in Mandantenhand (Enterprise SaaS)"
+        },
+        "holds": {
+          "intro": "Der Mandant erzeugt ein Schlüsselpaar auf einem eigenen Rechner und gibt SysManage nur die <strong>öffentliche</strong> Hälfte: einen OpenPGP-Schlüssel, der verschlüsseln kann, oder einen öffentlichen Post-Quanten-Schlüssel von restate. SysManage lehnt einen geheimen Schlüssel ab, der stattdessen eingefügt wird. Für das Sichern genügt der öffentliche Schlüssel: Die Backups jedes Hosts werden auf dem Host damit verschlüsselt, und nichts, womit sie sich entschlüsseln lassen, wird jemals an den Server gesendet, in seiner Datenbank gespeichert oder in OpenBAO abgelegt.",
+          "make": "So erzeugen Sie mit GnuPG auf einem Rechner, den der Mandant kontrolliert, einen OpenPGP-Schlüssel mit einem RSA-3072-Primärschlüssel und einem Verschlüsselungs-Unterschlüssel und exportieren dann die öffentliche Hälfte zum Einfügen:",
+          "title": "Was der Mandant besitzt und was SysManage aufbewahrt",
+          "where": "Legen Sie den Schlüssel auf der Seite <strong>Sicherungen</strong>, Registerkarte <strong>Speicher</strong>, in der Karte <strong>Der Backup-Schlüssel Ihrer Organisation</strong> mit <strong>Backup-Schlüssel festlegen</strong> fest. Zum Speichern sind die Rolle <strong>Backups verwalten</strong> und das Kästchen <strong>Ich verstehe, dass ein verlorener Schlüssel Backups bedeutet, die niemand wiederherstellen kann</strong> erforderlich. Ist E-Mail konfiguriert, wird jeder Backup-Verwalter des Mandanten jedes Mal benachrichtigt, wenn der Schlüssel festgelegt, geändert oder entfernt wird: Wer den Schlüssel austauschen könnte, könnte die nächsten Backups für den Mandanten unlesbar machen."
+        },
+        "lost": {
+          "keep": "Bewahren Sie mindestens zwei Kopien des geheimen Schlüssels offline an getrennten Orten auf, und testen Sie bald nach dem Festlegen des Schlüssels eine Wiederherstellung von Hand. Solange keine versiegelte Kopie beim Betreiber hinterlegt ist, weist die Karte darauf hin, dass ein verlorener Schlüssel Backups bedeutet, die niemand wiederherstellen kann.",
+          "title": "Wenn der Schlüssel verloren geht",
+          "warning": "<strong>Ein verlorener Schlüssel bedeutet verlorene Backups.</strong> Ohne den geheimen Schlüssel und ohne eine versiegelte Kopie beim Betreiber kann niemand die damit verschlüsselten Backups wiederherstellen: nicht der Mandant, nicht der Betreiber, nicht SysManage. Es gibt kein Zurücksetzen und keine Rettung."
+        },
+        "meta_description": "Backup-Schlüssel in Mandantenhand in der Multi-Mandanten-Edition: Backups, die mit einem Schlüssel verschlüsselt sind, den nur der Mandant besitzt, was der Betreiber tun kann und was nicht, die optionale versiegelte Hinterlegungskopie und wie ein Mandant mit restate und seinem eigenen Schlüssel von Hand wiederherstellt.",
+        "operator": {
+          "can": "<strong>Kann</strong> die Backups weiterhin speichern, sie gemäß der Aufbewahrung des Mandanten bereinigen, ihre Größe für die Abrechnung messen, ihre Struktur ohne den Schlüssel prüfen (jedes Pack gegen seinen Digest, kein Snapshot, dem ein Pack fehlt), sie auf dem Speicherhost versiegeln und sie extern kopieren. Nichts davon benötigt den geheimen Schlüssel.",
+          "cannot": "<strong>Kann nicht</strong> ein mit dem Schlüssel eines Mandanten verschlüsseltes Backup lesen, wiederherstellen, durchsuchen oder vollständig verifizieren, und SysManage ebenso wenig. In der Konsole werden für ein solches Backup das Wiederherstellen von Dateien, das Durchsuchen eines Snapshots, <strong>Was sich geändert hat</strong>, der Vergleich von Snapshots, die geplante Verifizierung durch vollständiges Lesen, Wiederherstellungsübungen, Klone und Neuaufbauten mit einer Meldung abgelehnt, die auf die Wiederherstellung von Hand verweist.",
+          "lapse": "Läuft die Lizenz ab, laufen die Backups weiter, da der öffentliche Schlüssel in der Richtlinie jedes Hosts bleibt, und die Wiederherstellung von Hand benötigt nichts von SysManage.",
+          "never": "SysManage rotiert niemals den Schlüssel eines Mandanten und erzeugt niemals einen eigenen Schlüssel für diese Backups, und der Notfall-Schlüsselexport lässt sie aus: Auf dem Server gibt es keinen Schlüssel, der exportiert werden könnte.",
+          "root": "Root auf dem Speicherhost sieht nur verschlüsselte Dateien: Der Inhalt jeder Datei, die Indizes und die Dateiliste jedes Snapshots sind alle mit dem Schlüssel des Mandanten verschlüsselt. Größen und Datumsangaben bleiben sichtbar.",
+          "title": "Was der Betreiber tun kann und was nicht"
+        },
+        "requirements": {
+          "engine": "Das Professional+-Modul <code>backup_engine</code>.",
+          "gnupg": "GnuPG (oder restate, für einen Post-Quanten-Schlüssel) auf dem Rechner, auf dem der Mandant seinen Schlüssel erzeugt und aufbewahrt.",
+          "license": "Eine Lizenz für Enterprise SaaS, mit Mandantenfähigkeit eingerichtet, wie unter <a href=\"../deployment/multi-tenancy.html\">Mandantenfähigkeit bereitstellen</a> beschrieben. Ein Server mit nur einem Mandanten bietet keine Schlüssel in Mandantenhand an.",
+          "pq": "Für einen Post-Quanten-Mandantenschlüssel müssen jeder Host und sein Speicherhost Post-Quanten-Schlüssel verwenden können; solange sie das nicht können, bleibt ein bereits gesicherter Host bei seinem aktuellen Repository, und das erste Backup eines neuen Hosts wartet.",
+          "related": "Siehe auch <a href=\"backup-multi-tenancy.html\">Backup-Mandantenfähigkeit</a> für die Pools und Schlüssel des Betreibers und <a href=\"fleet-backups-pro.html\">Fleet Backups Pro</a> für die Verschlüsselung mit Schlüsseln, die der Dienst verwaltet.",
+          "title": "Voraussetzungen"
+        },
+        "restore": {
+          "before": "Dateien, die vor der Umstellung auf Ihren Schlüssel gesichert wurden, liegen im vorherigen Repository des Hosts und kommen wie bisher über den Dialog <strong>Dateien wiederherstellen</strong> des Hosts in der Konsole zurück.",
+          "gone": "Existiert der Host selbst nicht mehr, bitten Sie den Betreiber um eine Kopie des Verzeichnisses des Repositorys oder um eine schreibgeschützte Wiederherstellungsfreigabe auf restate-proxy. Beides kann gefahrlos übergeben werden, da das Repository mit Ihrem Schlüssel verschlüsselt ist; dieselben Befehle lesen es dann aus dem lokalen Pfad oder über die Adresse und das Token der Freigabe.",
+          "intro": "SysManage stellt Backups, die mit dem Schlüssel eines Mandanten verschlüsselt sind, nicht über die Konsole wieder her. Der Mandant stellt sie auf dem Host selbst wieder her, als root, mit restate und seinem geheimen Schlüssel. Der Host hat bereits alles, was er braucht, um sein Repository zu erreichen: Die Capture-Auftragsdatei, die der Agent geschrieben hat, nennt die Adresse des Repositorys, das Zugriffstoken des Hosts und das Zertifikat, dem er vertraut.",
+          "refused": "Ohne <code>--decrypt-with</code> verweigern dieselben Befehle die Ausführung: Der Index des Snapshots kann nicht entschlüsselt werden. Ein Post-Quanten-Schlüssel wird <code>--decrypt-with</code> auf dieselbe Weise übergeben, als die <code>.sec</code>-Datei, die <code>restate keygen</code> erzeugt hat.",
+          "step_check": "<strong>Prüfen Sie die wiederhergestellten Dateien und kopieren Sie dann zurück, was Sie benötigen.</strong> restate prüft jede Datei beim Zurückschreiben anhand des Index des Snapshots, samt Eigentümer, Modus und Zeitstempeln.",
+          "step_find": "<strong>Ermitteln Sie die Einstellungen des Repositorys.</strong> Auf dem Host ist der Capture-Auftrag <code>/etc/restate/jobs.d/&lt;policy id&gt;.capture.conf</code>. Seine Zeilen <code>repository</code>, <code>repository_token_file</code> und <code>repository_ca_file</code> (oder <code>repository_pin_sha256</code>) sind das, was die folgenden Befehle verwenden.",
+          "step_key": "<strong>Bringen Sie den geheimen Schlüssel auf den Host, in den Arbeitsspeicher.</strong> restate kann nicht nach einer Passphrase fragen, geben Sie ihm daher eine Kopie des Schlüssels ohne Passphrase: Hat Ihr Schlüssel eine Passphrase, importieren Sie ihn auf Ihrem eigenen Rechner in ein Wegwerf-GnuPG-Home, entfernen Sie die Passphrase dort mit <code>gpg --passwd</code>, exportieren Sie den Schlüssel und löschen Sie dieses Home. Legen Sie die Kopie in einem Verzeichnis ab, das nur root lesen kann, auf einem speicherbasierten Dateisystem wie <code>/run</code>, und entfernen Sie die exportierte Datei von Ihrem eigenen Rechner.",
+          "step_list": "<strong>Listen Sie die Snapshots auf</strong>, mit dem Schlüssel und den Einstellungen aus Schritt 1.",
+          "step_remove": "<strong>Entfernen Sie den Schlüssel</strong> vom Host, sobald die Wiederherstellung abgeschlossen ist.",
+          "step_restore": "<strong>Sehen Sie sich an, was ein Snapshot enthält, und stellen Sie ihn dann in einem leeren Staging-Verzeichnis wieder her</strong>, nicht über die eigenen Dateien des Hosts. <code>--include</code> beschränkt die Wiederherstellung auf das, was Sie benötigen. Sind Ihre Snapshots signiert, geben Sie den öffentlichen Schlüssel des Signierers mit <code>--trusted-key /etc/restate/keys/&lt;policy id&gt;.trusted.asc</code> an; andernfalls stellt <code>--allow-unverified</code> einen unsignierten Snapshot wieder her und warnt, dass er nicht signiert ist.",
+          "title": "Wiederherstellung von Hand: das Runbook für die Wiederherstellung durch den Mandanten"
+        },
+        "title": "Backup-Schlüssel in Mandantenhand (Enterprise SaaS) - SysManage"
       }
     },
     "security": {
@@ -28631,7 +28760,7 @@
         "intro": "macOS installiert das Paket vom Mirror. Es installiert den Agenten in <code>/opt/sysmanage-agent</code> und registriert den Launch-Daemon <code>com.sysmanage.agent</code>. Ist das eigene Python des Mac älter als 3.10 (ein Mac ohne Homebrew hat Apples Python 3.9), lädt das Paket zusätzlich einen Python-3.12-Build herunter, prüft dessen SHA-256 und installiert ihn in <code>/opt/sysmanage-agent/python</code>.",
         "brew": "Homebrew-Nutzer können ihn stattdessen aus dem SysManage-Tap installieren: <code>brew install bceverly/tap/sysmanage-agent</code>.",
         "brew_first": "Auf macOS installiert man den Agenten mit Homebrew aus dem SysManage-Tap. Homebrew überprüft die SHA-256-Prüfung der heruntergeladenen Datei und spätere Versionen kommen über <code>brew upgrade</code>.",
-        "pkg_checksum": "Ohne Homebrew installieren Sie das Paket vom Mirror. Es installiert den Agenten in <code>/opt/sysmanage-agent</code> und registriert den Launch-Daemon <code>com.sysmanage.agent</code>. Ist das eigene Python des Mac älter als 3.10 (ein Mac ohne Homebrew hat Apples Python 3.9), lädt das Paket zusätzlich einen Python-3.12-Build herunter, prüft dessen SHA-256 und installiert ihn in <code>/opt/sysmanage-agent/python</code>. Das Paket ist von Apple weder signiert noch notarisiert, prüfen Sie daher zuerst seine Prüfsumme:"
+        "pkg_checksum": "Ohne Homebrew installieren Sie das Paket vom Mirror. Es installiert den Agenten in <code>/opt/sysmanage-agent</code> und registriert den Launch-Daemon <code>com.sysmanage.agent</code>. Außerdem installiert es das mitgelieferte Python 3.12 für Macs mit Apple Chip und Intel-Macs in <code>/opt/sysmanage-agent/python</code>; Backups benötigen dafür Festplattenvollzugriff, siehe <a href=\"macos.html\">macOS: Signierung und Festplattenvollzugriff</a>. Prüfen Sie zuerst seine Prüfsumme; <code>pkgutil --check-signature</code> zeigt dann, wer es signiert hat:"
       },
       "windows": {
         "intro": "Laden Sie das Installationsprogramm für Ihre Architektur aus dem <a href=\"https://github.com/bceverly/sysmanage-agent/releases/latest\">neuesten Release</a> herunter und führen Sie es als Administrator aus. Verwenden Sie das <code>.exe</code>-Bundle (<code>sysmanage-agent-X.Y.Z-windows-x64.exe</code>, oder <code>-windows-arm64.exe</code> auf ARM): Es installiert zuerst die Visual-C++-Laufzeit und Python, dann den Agenten, und registriert den Dienst <code>SysManageAgent</code>.",

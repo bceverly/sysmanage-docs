@@ -1,0 +1,134 @@
+<!DOCTYPE html>
+<html lang="en" data-i18n-title="docs.proplus.tenantkeys.title">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title data-i18n="docs.proplus.tenantkeys.title" data-i18n-html>Tenant-Held Backup Keys (Enterprise SaaS) - SysManage</title>
+    <meta name="description" content="Tenant-held backup keys in the multi-tenant edition: backups encrypted to a key only the tenant holds, what the operator can and cannot do, the optional sealed escrow copy, and how a tenant restores by hand with restate and its own key." data-i18n-attr="content" data-i18n="docs.proplus.tenantkeys.meta_description" data-i18n-html>
+    <link rel="stylesheet" href="/assets/css/style.css">
+    <link rel="icon" type="image/svg+xml" href="/assets/images/favicon.svg">
+</head>
+<body data-auto-header="documentation" data-auto-footer>
+
+    <main class="docs-main">
+        <div class="container">
+            <div class="docs-breadcrumb">
+                <a href="../" data-i18n="docs.breadcrumb.documentation" data-i18n-html>Documentation</a> &gt; <a href="./" data-i18n="docs.breadcrumb.professional_plus" data-i18n-html>Professional+</a> &gt; <span data-i18n="docs.proplus.tenantkeys.breadcrumb" data-i18n-html>Tenant-Held Backup Keys</span>
+            </div>
+
+            <div class="docs-header">
+                <div class="pro-plus-badge">&#11088; PRO+ ENTERPRISE SAAS</div>
+                <h1 data-i18n="docs.proplus.tenantkeys.header.title" data-i18n-html>Tenant-Held Backup Keys (Enterprise SaaS)</h1>
+                <p data-i18n="docs.proplus.tenantkeys.header.subtitle" data-i18n-html>In the <a href="enterprise-saas.html">Enterprise SaaS</a> edition, a tenant can have its backups encrypted to a key that only the tenant holds. The operator running the service stores those backups but cannot read them. This page is for both sides: what each one holds, what happens to hosts already backed up, the optional escrow copy, and how a tenant restores by hand.</p>
+            </div>
+
+            <div class="docs-content">
+                <section id="holds">
+                    <h2 data-i18n="docs.proplus.tenantkeys.holds.title" data-i18n-html>What the tenant holds, and what SysManage keeps</h2>
+                    <p data-i18n="docs.proplus.tenantkeys.holds.intro" data-i18n-html>The tenant makes a key pair on a machine of its own and gives SysManage only the <strong>public</strong> half: an OpenPGP key that can encrypt, or a restate post-quantum public key. SysManage refuses a secret key pasted in its place. Backing up needs only the public key: each host's backups are encrypted to it on the host, and nothing that can decrypt them is ever sent to the server, kept in its database or stored in OpenBAO.</p>
+                    <p data-i18n="docs.proplus.tenantkeys.holds.where" data-i18n-html>Set the key on the <strong>Backups</strong> page, <strong>Storage</strong> tab, in the card <strong>Your organization's backup key</strong>, with <strong>Set a backup key</strong>. Saving it needs the <strong>Manage Backups</strong> role and the box <strong>I understand that a lost key means backups nobody can restore</strong>. When e-mail is configured, every backup manager of the tenant is told each time the key is set, changed or removed: whoever could swap the key could make the next backups unreadable to the tenant.</p>
+                    <p data-i18n="docs.proplus.tenantkeys.holds.make" data-i18n-html>To make an OpenPGP key with GnuPG on a machine the tenant controls, with an RSA 3072 primary key and an encryption subkey, then export the public half to paste:</p>
+                    <pre><code>gpg --quick-generate-key "Example Org backups &lt;backups@example.org&gt;" rsa3072 sign,cert never
+gpg --quick-add-key FINGERPRINT rsa3072 encr never
+gpg --armor --export FINGERPRINT &gt; backup-key.pub.asc</code></pre>
+                </section>
+
+                <section id="operator">
+                    <h2 data-i18n="docs.proplus.tenantkeys.operator.title" data-i18n-html>What the operator can and cannot do</h2>
+                    <ul>
+                        <li data-i18n="docs.proplus.tenantkeys.operator.cannot" data-i18n-html><strong>Cannot</strong> read, restore, browse or fully verify a backup encrypted to a tenant's key, and neither can SysManage. In the console, restoring files, browsing a snapshot, <strong>What changed</strong>, comparing snapshots, scheduled full-read verification, recovery drills, clones and rebuilds of such a backup are refused with a message that points to restoring by hand.</li>
+                        <li data-i18n="docs.proplus.tenantkeys.operator.can" data-i18n-html><strong>Can</strong> still store the backups, prune them by the tenant's retention, meter their size for billing, check their structure without the key (every pack against its digest, no snapshot missing a pack), seal them on the storage host and copy them off site. None of that needs the secret key.</li>
+                        <li data-i18n="docs.proplus.tenantkeys.operator.root" data-i18n-html>Root on the storage host sees only encrypted files: the content of every file, the indexes and each snapshot's list of files are all encrypted to the tenant's key. Sizes and dates remain visible.</li>
+                        <li data-i18n="docs.proplus.tenantkeys.operator.never" data-i18n-html>SysManage never rotates a tenant's key or makes a key of its own for these backups, and the break-glass key export leaves them out: there is no key on the server to export.</li>
+                        <li data-i18n="docs.proplus.tenantkeys.operator.lapse" data-i18n-html>If the license lapses, backups go on, since the public key stays on each host's policy, and restoring by hand needs nothing from SysManage.</li>
+                    </ul>
+                </section>
+
+                <section id="existing">
+                    <h2 data-i18n="docs.proplus.tenantkeys.existing.title" data-i18n-html>Hosts already backed up</h2>
+                    <p data-i18n="docs.proplus.tenantkeys.existing.fresh" data-i18n-html>Saving the key re-encrypts nothing. Before each host's next backup, SysManage starts a <strong>new repository</strong> for it on the same storage, named after the host with <code>-tenant</code> at the end and encrypted to the tenant's key from its first file. The repository the host used before is kept as it was, read-only, and stays restorable from the host's <strong>Restore files</strong> dialog the way it always was, with the keys the service holds, until it is retired. That is where files backed up before the switch come back from.</p>
+                    <p data-i18n="docs.proplus.tenantkeys.existing.kept" data-i18n-html>A host that still keeps an earlier repository from a previous change, for example from when its backups were first encrypted, goes on backing up where it is until that earlier repository is retired: its backups are never stopped. The card shows how many hosts still back up to a repository the service can read.</p>
+                    <p data-i18n="docs.proplus.tenantkeys.existing.change" data-i18n-html>A new key set later is used for the next backups of the repositories already on the tenant's key; snapshots taken before the change still need the earlier key, so keep it. <strong>Stop using it for new repositories</strong> leaves repositories already on the key as they are: SysManage cannot re-encrypt them.</p>
+                </section>
+
+                <section id="escrow">
+                    <h2 data-i18n="docs.proplus.tenantkeys.escrow.title" data-i18n-html>The optional escrow copy</h2>
+                    <p data-i18n="docs.proplus.tenantkeys.escrow.intro" data-i18n-html>The operator can offer to keep a sealed copy of each tenant's secret key, for a tenant that loses its own. The operator makes an escrow key pair on an offline machine, keeps the secret half there, and names the public half in <code>sysmanage.yaml</code> on the server:</p>
+                    <pre><code>multitenancy:
+  enabled: true
+  operator_escrow_key: "/etc/sysmanage/operator-escrow.asc"</code></pre>
+                    <p data-i18n="docs.proplus.tenantkeys.escrow.file" data-i18n-html>It is a file on the server that only the operator controls, not a setting a tenant administrator can change in the console. The server reads it again whenever the file changes.</p>
+                    <p data-i18n="docs.proplus.tenantkeys.escrow.tenant" data-i18n-html>The tenant then opens <strong>Leave a sealed copy with the operator</strong>. It compares the fingerprint of the operator escrow key shown there with the one the operator gave it by another channel, imports that key, and runs the command the dialog shows on its own machine, which exports the secret key and encrypts it to the operator's key:</p>
+                    <pre><code>gpg --import operator-escrow.asc
+gpg --armor --export-secret-keys TENANT-FINGERPRINT | gpg --armor --encrypt -r OPERATOR-FINGERPRINT</code></pre>
+                    <p data-i18n="docs.proplus.tenantkeys.escrow.save" data-i18n-html>The tenant pastes the result, a <code>-----BEGIN PGP MESSAGE-----</code> block, and uses <strong>Save sealed copy</strong>. SysManage checks only that it is sealed to the operator's escrow key, then keeps it; the server cannot open it. Only the operator's offline secret key can.</p>
+                    <div class="warning-box">
+                        <p data-i18n="docs.proplus.tenantkeys.escrow.tradeoff" data-i18n-html><strong>A sealed copy gives the operator a way in.</strong> Whoever holds the operator's offline escrow key can open the copy and read that tenant's backups. Leave a copy only if that is what your organization wants, and remove it with <strong>Remove sealed copy</strong> if that changes.</p>
+                    </div>
+                    <p data-i18n="docs.proplus.tenantkeys.escrow.use" data-i18n-html>To use the copy, the operator decrypts it with <code>gpg --decrypt</code> on the offline machine and gives the tenant its key back, or runs the restore below with the tenant.</p>
+                </section>
+
+                <section id="lost">
+                    <h2 data-i18n="docs.proplus.tenantkeys.lost.title" data-i18n-html>If the key is lost</h2>
+                    <div class="warning-box">
+                        <p data-i18n="docs.proplus.tenantkeys.lost.warning" data-i18n-html><strong>A lost key means lost backups.</strong> Without the secret key, and without a sealed copy with the operator, nobody can restore the backups encrypted to it: not the tenant, not the operator, not SysManage. There is no reset and no recovery.</p>
+                    </div>
+                    <p data-i18n="docs.proplus.tenantkeys.lost.keep" data-i18n-html>Keep at least two copies of the secret key offline, in separate places, and test a restore by hand soon after setting the key. Until a sealed copy is left with the operator, the card says that a lost key means backups nobody can restore.</p>
+                </section>
+
+                <section id="restore">
+                    <h2 data-i18n="docs.proplus.tenantkeys.restore.title" data-i18n-html>Restoring by hand: the tenant restore runbook</h2>
+                    <p data-i18n="docs.proplus.tenantkeys.restore.intro" data-i18n-html>SysManage does not restore backups encrypted to a tenant's key from the console. The tenant restores them on the host itself, as root, with restate and its secret key. The host already holds what it needs to reach its repository: the capture job file the agent wrote names the repository's address, the host's access token and the certificate it trusts.</p>
+                    <ol>
+                        <li data-i18n="docs.proplus.tenantkeys.restore.step_find" data-i18n-html><strong>Find the repository settings.</strong> On the host, the capture job is <code>/etc/restate/jobs.d/&lt;policy id&gt;.capture.conf</code>. Its <code>repository</code>, <code>repository_token_file</code> and <code>repository_ca_file</code> (or <code>repository_pin_sha256</code>) lines are what the commands below take.</li>
+                        <li data-i18n="docs.proplus.tenantkeys.restore.step_key" data-i18n-html><strong>Bring the secret key to the host, in memory.</strong> restate cannot ask for a passphrase, so give it a copy of the key without one: if your key has a passphrase, import it into a throwaway GnuPG home on your own machine, remove the passphrase there with <code>gpg --passwd</code>, export the key and delete that home. Put the copy in a directory only root can read, on a memory-backed filesystem such as <code>/run</code>, and remove the exported file from your own machine.</li>
+                        <li data-i18n="docs.proplus.tenantkeys.restore.step_list" data-i18n-html><strong>List the snapshots</strong> with the key and the settings from step 1.</li>
+                        <li data-i18n="docs.proplus.tenantkeys.restore.step_restore" data-i18n-html><strong>See what a snapshot holds, then restore it into an empty staging directory</strong>, not over the host's own files. <code>--include</code> limits the restore to what you need. If your snapshots are signed, give the signer's public key with <code>--trusted-key /etc/restate/keys/&lt;policy id&gt;.trusted.asc</code>; otherwise <code>--allow-unverified</code> restores an unsigned snapshot and warns that it is not signed.</li>
+                        <li data-i18n="docs.proplus.tenantkeys.restore.step_check" data-i18n-html><strong>Check the restored files, then copy back what you need.</strong> restate checks each file against the snapshot's index as it puts it back, with its owner, mode and times.</li>
+                        <li data-i18n="docs.proplus.tenantkeys.restore.step_remove" data-i18n-html><strong>Remove the key</strong> from the host as soon as the restore is done.</li>
+                    </ol>
+                    <pre><code># 1
+sudo grep -E '^repository' /etc/restate/jobs.d/*.capture.conf
+
+# 2
+gpg --armor --export-secret-keys TENANT-FINGERPRINT &gt; backup.sec
+ssh HOST 'sudo install -d -m 0700 /run/restate-tenant-key &amp;&amp; sudo tee /run/restate-tenant-key/backup.sec &gt;/dev/null &amp;&amp; sudo chmod 600 /run/restate-tenant-key/backup.sec' &lt; backup.sec
+shred -u backup.sec
+
+# 3
+KEY=/run/restate-tenant-key/backup.sec
+REPO='https://storage.example.org:8443/v1/CLIENT'
+ACCESS='--repository-token-file TOKEN-FILE --repository-ca-file CA-FILE'
+sudo restate snapshots --decrypt-with $KEY $ACCESS "$REPO"
+
+# 4
+sudo restate list --decrypt-with $KEY $ACCESS "$REPO::SNAPSHOT" /etc
+sudo install -d -m 0700 /var/tmp/restore
+sudo restate restore --decrypt-with $KEY --allow-unverified --include /etc/nginx --root /var/tmp/restore $ACCESS "$REPO::SNAPSHOT"
+
+# 6
+sudo shred -u /run/restate-tenant-key/backup.sec &amp;&amp; sudo rmdir /run/restate-tenant-key</code></pre>
+                    <p data-i18n="docs.proplus.tenantkeys.restore.refused" data-i18n-html>Without <code>--decrypt-with</code>, the same commands refuse: the snapshot's index cannot be decrypted. A post-quantum key is given to <code>--decrypt-with</code> in the same way, as the <code>.sec</code> file <code>restate keygen</code> made.</p>
+                    <p data-i18n="docs.proplus.tenantkeys.restore.gone" data-i18n-html>If the host itself is gone, ask the operator for a copy of the repository's directory, or for a read-only restore grant on restate-proxy. Either is safe to hand over, since the repository is encrypted to your key; the same commands then read it from the local path or from the grant's address and token.</p>
+                    <p data-i18n="docs.proplus.tenantkeys.restore.before" data-i18n-html>Files backed up before the switch to your key are in the host's previous repository, and come back from the host's <strong>Restore files</strong> dialog in the console, as before.</p>
+                </section>
+
+                <section>
+                    <h2 data-i18n="docs.proplus.tenantkeys.requirements.title" data-i18n-html>Requirements</h2>
+                    <ul>
+                        <li data-i18n="docs.proplus.tenantkeys.requirements.license" data-i18n-html>An Enterprise SaaS license, with multi-tenancy set up as <a href="../deployment/multi-tenancy.html">Deploying Multi-Tenancy</a> describes. A single-tenant server does not offer tenant-held keys.</li>
+                        <li data-i18n="docs.proplus.tenantkeys.requirements.engine" data-i18n-html>The Professional+ <code>backup_engine</code> module.</li>
+                        <li data-i18n="docs.proplus.tenantkeys.requirements.pq" data-i18n-html>For a post-quantum tenant key, every host and its storage host must be able to use post-quantum keys; until they can, a host already backed up stays on its current repository and a new host's first backup waits.</li>
+                        <li data-i18n="docs.proplus.tenantkeys.requirements.gnupg" data-i18n-html>GnuPG (or restate, for a post-quantum key) on the machine where the tenant makes and keeps its key.</li>
+                    </ul>
+                    <p data-i18n="docs.proplus.tenantkeys.requirements.related" data-i18n-html>See also <a href="backup-multi-tenancy.html">Backup Multi-Tenancy</a> for the operator's pools and keys, and <a href="fleet-backups-pro.html">Fleet Backups Pro</a> for encryption with keys the service holds.</p>
+                </section>
+            </div>
+        </div>
+    </main>
+    <script src="/assets/js/components.js"></script>
+    <script src="/assets/js/i18n.js"></script>
+    <script src="/assets/js/navbar.js"></script>
+    <script src="/assets/js/main.js"></script>
+</body>
+</html>

@@ -747,6 +747,11 @@
       "windows": "A Windows first-logon script with a checked MSI",
       "shell": "A shell script for the BSDs, macOS and kickstart",
       "link": "Installing from Images"
+    },
+    "macos": {
+      "title": "macOS: Signing and Full Disk Access",
+      "description": "What SysManage signs with its Apple Developer ID, and how to give the agent and restate Full Disk Access once, with an MDM profile or in System Settings.",
+      "link": "macOS guide"
     }
   },
   "api": {
@@ -2795,7 +2800,8 @@
         "services_alt": "The iCloud Drive, Contacts, Calendars and Notes tables on the Backups page",
         "fig_services": "Each kind has a table of its own, with a line for each account: its status, last download, what is stored and, for iCloud Drive, when the sign-in ends. A kind that is not turned on reads Off.",
         "kind_dialog_alt": "The Notes settings dialog for an iCloud account",
-        "fig_kind_dialog": "The Notes settings for one account: the notes come from a Mac signed into the Apple ID, on their own schedule."
+        "fig_kind_dialog": "The Notes settings for one account: the notes come from a Mac signed into the Apple ID, on their own schedule.",
+        "notes_fda_mdm": "With an MDM, deploy the Full Disk Access profile instead of these steps; see <a href=\"../agent/macos.html\">macOS: Signing and Full Disk Access</a>."
       },
       "backup_proxy": {
         "meta_description": "How hosts back up to the storage host over HTTPS through restate-proxy: append-only grants per host, tokens the hosts make themselves, a certificate from the SysManage CA, and a route in from outside through a firewall.",
@@ -3065,6 +3071,55 @@
         "next_config": "<a href=\"configuration.html\">Agent Configuration</a>",
         "next_multitenancy": "<a href=\"../deployment/multi-tenancy.html\">Deploying Multi-Tenancy</a>",
         "next_onboard": "<a href=\"../runbooks/onboard-many-hosts.html\">Onboard a Hundred Hosts</a>"
+      },
+      "macos": {
+        "page_title": "macOS: Signing and Full Disk Access - SysManage Agent",
+        "meta_description": "How the SysManage agent, its Python and restate are signed on a Mac, and how to give them Full Disk Access once so that backups read every file.",
+        "crumb": "macOS",
+        "title": "macOS: Signing and Full Disk Access",
+        "intro": "How SysManage's programs are signed on a Mac, and how to give them Full Disk Access once, so that backups read every file and the grant lasts across upgrades.",
+        "signed": {
+          "heading": "What is signed",
+          "team": "SysManage's macOS packages are signed with the Apple Developer ID of BCE Associates, Inc., Team ID <code>M2M9W5M6KG</code>, and notarized by Apple. A release built without the signing keys says so in its release notes.",
+          "pkg": "<strong>The agent package</strong> (<code>sysmanage-agent-VERSION-macos.pkg</code>): signed with the Developer ID Installer certificate, notarized and stapled.",
+          "python": "<strong>The agent's Python:</strong> the package carries its own Python for Apple silicon and Intel Macs, signed under the identifier <code>org.sysmanage.agent.python</code> with the hardened runtime. It is installed in <code>/opt/sysmanage-agent/python</code>. launchd starts it, so it is the program macOS asks about when the agent reads a file.",
+          "restate": "<strong>restate</strong> (<code>/usr/local/sbin/restate</code>), the backup program, signed under the identifier <code>restate</code>.",
+          "check": "To check a downloaded package, run <code>pkgutil --check-signature FILE</code>: it names <code>Developer ID Installer: BCE Associates, Inc. (M2M9W5M6KG)</code>.",
+          "refused": "The agent checks the same signature before it upgrades itself, and before <strong>Equip for backup</strong> installs restate: a package, or a restate inside one, that SysManage's team did not sign is refused, whatever its checksum.",
+          "entitlement": "The agent's Python has one entitlement, <code>com.apple.security.cs.disable-library-validation</code>. The Python libraries the agent uses are installed on the Mac when the agent is installed, from a list of pinned files whose checksums are checked, and they are not signed by SysManage's team. The hardened runtime still protects everything else: the interpreter's own signature, no injected libraries through environment variables, and no debugger attached."
+        },
+        "why": {
+          "heading": "Why Full Disk Access",
+          "body": "macOS lets a program read protected files, such as the data of Mail, Messages and Safari, only when someone has given it Full Disk Access, even when the program runs as root. Without it, a backup skips the protected folders and ends incomplete, and the Notes export cannot open the Notes database.",
+          "programs": "What each program reads, and why",
+          "python": "<strong>The agent's Python</strong> (<code>/opt/sysmanage-agent/python/bin/python3.12</code>): runs the agent, starts backups and runs the Notes export. macOS checks the program that started a backup, so this grant covers the backups the agent starts.",
+          "restate": "<strong>restate</strong> (<code>/usr/local/sbin/restate</code>): reads every file a backup includes when it runs on its own.",
+          "lasts": "Because both programs are signed, a grant names them by their identifier and Team ID rather than by one build, so it lasts when the agent and restate are upgraded."
+        },
+        "mdm": {
+          "heading": "Granting it with an MDM",
+          "download": "Download the Full Disk Access profile from the Mac's host page, or from the <strong>Hosts</strong> tab of the Backups page, and deploy it with your MDM. macOS installs a privacy profile only from an MDM: opened by hand on the Mac, it is refused.",
+          "contents": "The profile grants <code>SystemPolicyAllFiles</code> to both programs, each with the code requirement <code>anchor apple generic and certificate leaf[subject.OU] = \"M2M9W5M6KG\"</code> and its own identifier.",
+          "jamf": "<strong>Jamf Pro:</strong> Computers, Configuration Profiles, Upload; choose the file, then set the scope.",
+          "intune": "<strong>Microsoft Intune:</strong> Devices, macOS, Configuration, Create, Templates, Custom; upload the file and assign it.",
+          "kandji": "<strong>Kandji:</strong> Library, Add new, Custom Profile; upload the file and assign it to a Blueprint.",
+          "mosyle": "<strong>Mosyle:</strong> Management, Custom Profiles, Add new profile; upload the file and assign it.",
+          "signed": "Each release carries a copy of the profile signed with the Developer ID (<code>SysManage-Full-Disk-Access-VERSION.mobileconfig</code>). The server serves the profile unsigned unless you copy the signed one to <code>/var/lib/sysmanage/macos/SysManage-Full-Disk-Access.mobileconfig</code> on it. An MDM signs what it deploys either way."
+        },
+        "manual": {
+          "heading": "Granting it without an MDM",
+          "open": "On the Mac, open System Settings, then Privacy & Security, then Full Disk Access.",
+          "python": "Click <strong>+</strong>, press Command-Shift-G, enter <code>/opt/sysmanage-agent/python/bin/python3.12</code> and click <strong>Open</strong>. Turn it on.",
+          "restate": "Do the same for <code>/usr/local/sbin/restate</code>.",
+          "check": "On the Mac's host page in SysManage, click <strong>Check again</strong>.",
+          "once": "You do this once per Mac: the grant stays when the agent and restate are upgraded."
+        },
+        "report": {
+          "heading": "How SysManage knows",
+          "body": "The agent checks whether it has Full Disk Access by opening, read-only, a file that only a program with Full Disk Access may open, and it reports the answer to the server. A Mac without it shows <strong>Full Disk Access not granted</strong> on its host page, with these steps, before its first backup rather than after one ends incomplete."
+        },
+        "nav_cross_platform": "Cross-Platform Support",
+        "nav_installation": "Installation"
       }
     },
     "api": {
@@ -5229,6 +5284,15 @@
           "li3": "Usage export for billing",
           "li4": "Bring-your-own storage for tenants",
           "link": "Backup Multi-Tenancy Guide →"
+        },
+        "tenantkeys": {
+          "desc": "Backups encrypted to a key only the tenant holds: the operator stores them but cannot read them, with an optional sealed escrow copy and a runbook for restoring by hand.",
+          "li1": "Only the public key is ever given to SysManage",
+          "li2": "A new repository for each host; earlier ones stay restorable",
+          "li3": "Optional escrow copy sealed to the operator's offline key",
+          "li4": "Restore by hand with restate and the tenant's key",
+          "link": "Tenant-Held Backup Keys Guide →",
+          "title": "🔑 Tenant-Held Backup Keys (Enterprise SaaS)"
         }
       },
       "snapproxy": {
@@ -5631,7 +5695,8 @@
           "mount": "Each tenant's backup keys are kept in an OpenBAO mount of its own, <code>sysmanage-backup-&lt;tenant id&gt;</code>, with a policy of its own. Only that tenant's token holds the policy, so the server's own token cannot read the keys and no tenant's token can read another tenant's. SysManage makes the mount, the policy and the token when the tenant is provisioned or first needs a key, and moves keys made earlier into the mount on its own, a few at a time; until a tenant's move has finished, its older keys are still read where they were.",
           "bootstrap": "To let the server make these mounts and tokens, run the provisioning bootstrap once after upgrading: <code>sudo sysmanage-provision-bootstrap</code> on a packaged server, or <code>make provision-bootstrap</code> from a checkout. It adds the rights to the server's provisioning policy and the <code>sysmanage-tenant-backup</code> token role that each tenant's token is minted from. That token has least privilege: it can read only its own tenant's key mount, and SysManage reads a tenant's backup keys with it, on the provider's pools and on the tenant's own storage alike. Until the bootstrap has run, new keys are kept in the shared mount under the tenant's own path, as before.",
           "wait": "While OpenBAO cannot make a host's key, for example because it is down, the host's first backup waits and is tried again on every pass: a first backup written unencrypted could never be encrypted afterwards. Without a license, the backup goes ahead.",
-          "current": "A backup starts only after the host has accepted its current job files, encryption key included, and the storage agent has prepared the new encrypted repository. Until then <strong>Back up now</strong> waits, and the backup starts on its own once both are ready."
+          "current": "A backup starts only after the host has accepted its current job files, encryption key included, and the storage agent has prepared the new encrypted repository. Until then <strong>Back up now</strong> waits, and the backup starts on its own once both are ready.",
+          "tenant_held": "A tenant can instead have its backups encrypted to a key only it holds, so that you store them but cannot read them; see <a href=\"tenant-backup-keys.html\">Tenant-Held Backup Keys</a>."
         },
         "removal": {
           "title": "Removing a tenant",
@@ -5660,6 +5725,70 @@
           "desc": "Storage pools you provide, a quota and a directory of its own for every tenant, and usage metered for billing.",
           "link": "Backup multi-tenancy →"
         }
+      },
+      "tenantkeys": {
+        "breadcrumb": "Tenant-Held Backup Keys",
+        "escrow": {
+          "file": "It is a file on the server that only the operator controls, not a setting a tenant administrator can change in the console. The server reads it again whenever the file changes.",
+          "intro": "The operator can offer to keep a sealed copy of each tenant's secret key, for a tenant that loses its own. The operator makes an escrow key pair on an offline machine, keeps the secret half there, and names the public half in <code>sysmanage.yaml</code> on the server:",
+          "save": "The tenant pastes the result, a <code>-----BEGIN PGP MESSAGE-----</code> block, and uses <strong>Save sealed copy</strong>. SysManage checks only that it is sealed to the operator's escrow key, then keeps it; the server cannot open it. Only the operator's offline secret key can.",
+          "tenant": "The tenant then opens <strong>Leave a sealed copy with the operator</strong>. It compares the fingerprint of the operator escrow key shown there with the one the operator gave it by another channel, imports that key, and runs the command the dialog shows on its own machine, which exports the secret key and encrypts it to the operator's key:",
+          "title": "The optional escrow copy",
+          "tradeoff": "<strong>A sealed copy gives the operator a way in.</strong> Whoever holds the operator's offline escrow key can open the copy and read that tenant's backups. Leave a copy only if that is what your organization wants, and remove it with <strong>Remove sealed copy</strong> if that changes.",
+          "use": "To use the copy, the operator decrypts it with <code>gpg --decrypt</code> on the offline machine and gives the tenant its key back, or runs the restore below with the tenant."
+        },
+        "existing": {
+          "change": "A new key set later is used for the next backups of the repositories already on the tenant's key; snapshots taken before the change still need the earlier key, so keep it. <strong>Stop using it for new repositories</strong> leaves repositories already on the key as they are: SysManage cannot re-encrypt them.",
+          "fresh": "Saving the key re-encrypts nothing. Before each host's next backup, SysManage starts a <strong>new repository</strong> for it on the same storage, named after the host with <code>-tenant</code> at the end and encrypted to the tenant's key from its first file. The repository the host used before is kept as it was, read-only, and stays restorable from the host's <strong>Restore files</strong> dialog the way it always was, with the keys the service holds, until it is retired. That is where files backed up before the switch come back from.",
+          "kept": "A host that still keeps an earlier repository from a previous change, for example from when its backups were first encrypted, goes on backing up where it is until that earlier repository is retired: its backups are never stopped. The card shows how many hosts still back up to a repository the service can read.",
+          "title": "Hosts already backed up"
+        },
+        "header": {
+          "subtitle": "In the <a href=\"enterprise-saas.html\">Enterprise SaaS</a> edition, a tenant can have its backups encrypted to a key that only the tenant holds. The operator running the service stores those backups but cannot read them. This page is for both sides: what each one holds, what happens to hosts already backed up, the optional escrow copy, and how a tenant restores by hand.",
+          "title": "Tenant-Held Backup Keys (Enterprise SaaS)"
+        },
+        "holds": {
+          "intro": "The tenant makes a key pair on a machine of its own and gives SysManage only the <strong>public</strong> half: an OpenPGP key that can encrypt, or a restate post-quantum public key. SysManage refuses a secret key pasted in its place. Backing up needs only the public key: each host's backups are encrypted to it on the host, and nothing that can decrypt them is ever sent to the server, kept in its database or stored in OpenBAO.",
+          "make": "To make an OpenPGP key with GnuPG on a machine the tenant controls, with an RSA 3072 primary key and an encryption subkey, then export the public half to paste:",
+          "title": "What the tenant holds, and what SysManage keeps",
+          "where": "Set the key on the <strong>Backups</strong> page, <strong>Storage</strong> tab, in the card <strong>Your organization's backup key</strong>, with <strong>Set a backup key</strong>. Saving it needs the <strong>Manage Backups</strong> role and the box <strong>I understand that a lost key means backups nobody can restore</strong>. When e-mail is configured, every backup manager of the tenant is told each time the key is set, changed or removed: whoever could swap the key could make the next backups unreadable to the tenant."
+        },
+        "lost": {
+          "keep": "Keep at least two copies of the secret key offline, in separate places, and test a restore by hand soon after setting the key. Until a sealed copy is left with the operator, the card says that a lost key means backups nobody can restore.",
+          "title": "If the key is lost",
+          "warning": "<strong>A lost key means lost backups.</strong> Without the secret key, and without a sealed copy with the operator, nobody can restore the backups encrypted to it: not the tenant, not the operator, not SysManage. There is no reset and no recovery."
+        },
+        "meta_description": "Tenant-held backup keys in the multi-tenant edition: backups encrypted to a key only the tenant holds, what the operator can and cannot do, the optional sealed escrow copy, and how a tenant restores by hand with restate and its own key.",
+        "operator": {
+          "can": "<strong>Can</strong> still store the backups, prune them by the tenant's retention, meter their size for billing, check their structure without the key (every pack against its digest, no snapshot missing a pack), seal them on the storage host and copy them off site. None of that needs the secret key.",
+          "cannot": "<strong>Cannot</strong> read, restore, browse or fully verify a backup encrypted to a tenant's key, and neither can SysManage. In the console, restoring files, browsing a snapshot, <strong>What changed</strong>, comparing snapshots, scheduled full-read verification, recovery drills, clones and rebuilds of such a backup are refused with a message that points to restoring by hand.",
+          "lapse": "If the license lapses, backups go on, since the public key stays on each host's policy, and restoring by hand needs nothing from SysManage.",
+          "never": "SysManage never rotates a tenant's key or makes a key of its own for these backups, and the break-glass key export leaves them out: there is no key on the server to export.",
+          "root": "Root on the storage host sees only encrypted files: the content of every file, the indexes and each snapshot's list of files are all encrypted to the tenant's key. Sizes and dates remain visible.",
+          "title": "What the operator can and cannot do"
+        },
+        "requirements": {
+          "engine": "The Professional+ <code>backup_engine</code> module.",
+          "gnupg": "GnuPG (or restate, for a post-quantum key) on the machine where the tenant makes and keeps its key.",
+          "license": "An Enterprise SaaS license, with multi-tenancy set up as <a href=\"../deployment/multi-tenancy.html\">Deploying Multi-Tenancy</a> describes. A single-tenant server does not offer tenant-held keys.",
+          "pq": "For a post-quantum tenant key, every host and its storage host must be able to use post-quantum keys; until they can, a host already backed up stays on its current repository and a new host's first backup waits.",
+          "related": "See also <a href=\"backup-multi-tenancy.html\">Backup Multi-Tenancy</a> for the operator's pools and keys, and <a href=\"fleet-backups-pro.html\">Fleet Backups Pro</a> for encryption with keys the service holds.",
+          "title": "Requirements"
+        },
+        "restore": {
+          "before": "Files backed up before the switch to your key are in the host's previous repository, and come back from the host's <strong>Restore files</strong> dialog in the console, as before.",
+          "gone": "If the host itself is gone, ask the operator for a copy of the repository's directory, or for a read-only restore grant on restate-proxy. Either is safe to hand over, since the repository is encrypted to your key; the same commands then read it from the local path or from the grant's address and token.",
+          "intro": "SysManage does not restore backups encrypted to a tenant's key from the console. The tenant restores them on the host itself, as root, with restate and its secret key. The host already holds what it needs to reach its repository: the capture job file the agent wrote names the repository's address, the host's access token and the certificate it trusts.",
+          "refused": "Without <code>--decrypt-with</code>, the same commands refuse: the snapshot's index cannot be decrypted. A post-quantum key is given to <code>--decrypt-with</code> in the same way, as the <code>.sec</code> file <code>restate keygen</code> made.",
+          "step_check": "<strong>Check the restored files, then copy back what you need.</strong> restate checks each file against the snapshot's index as it puts it back, with its owner, mode and times.",
+          "step_find": "<strong>Find the repository settings.</strong> On the host, the capture job is <code>/etc/restate/jobs.d/&lt;policy id&gt;.capture.conf</code>. Its <code>repository</code>, <code>repository_token_file</code> and <code>repository_ca_file</code> (or <code>repository_pin_sha256</code>) lines are what the commands below take.",
+          "step_key": "<strong>Bring the secret key to the host, in memory.</strong> restate cannot ask for a passphrase, so give it a copy of the key without one: if your key has a passphrase, import it into a throwaway GnuPG home on your own machine, remove the passphrase there with <code>gpg --passwd</code>, export the key and delete that home. Put the copy in a directory only root can read, on a memory-backed filesystem such as <code>/run</code>, and remove the exported file from your own machine.",
+          "step_list": "<strong>List the snapshots</strong> with the key and the settings from step 1.",
+          "step_remove": "<strong>Remove the key</strong> from the host as soon as the restore is done.",
+          "step_restore": "<strong>See what a snapshot holds, then restore it into an empty staging directory</strong>, not over the host's own files. <code>--include</code> limits the restore to what you need. If your snapshots are signed, give the signer's public key with <code>--trusted-key /etc/restate/keys/&lt;policy id&gt;.trusted.asc</code>; otherwise <code>--allow-unverified</code> restores an unsigned snapshot and warns that it is not signed.",
+          "title": "Restoring by hand: the tenant restore runbook"
+        },
+        "title": "Tenant-Held Backup Keys (Enterprise SaaS) - SysManage"
       }
     },
     "security": {
@@ -28560,7 +28689,7 @@
         "intro": "macOS installs the package from the mirror. It installs the agent in <code>/opt/sysmanage-agent</code> and registers the <code>com.sysmanage.agent</code> launch daemon. If the Mac's own Python is older than 3.10 (a Mac without Homebrew has Apple's Python 3.9), the package also downloads a Python 3.12 build, checks its SHA-256 and installs it in <code>/opt/sysmanage-agent/python</code>.",
         "brew": "Homebrew users can install it from the SysManage tap instead: <code>brew install bceverly/tap/sysmanage-agent</code>.",
         "brew_first": "On macOS, install the agent with Homebrew from the SysManage tap. Homebrew checks the download's SHA-256, and later releases arrive through <code>brew upgrade</code>.",
-        "pkg_checksum": "Without Homebrew, install the package from the mirror. It installs the agent in <code>/opt/sysmanage-agent</code> and registers the <code>com.sysmanage.agent</code> launch daemon. If the Mac's own Python is older than 3.10 (a Mac without Homebrew has Apple's Python 3.9), the package also downloads a Python 3.12 build, checks its SHA-256 and installs it in <code>/opt/sysmanage-agent/python</code>. The package is not signed or notarized by Apple, so check its checksum first:"
+        "pkg_checksum": "Without Homebrew, install the package from the mirror. It installs the agent in <code>/opt/sysmanage-agent</code> and registers the <code>com.sysmanage.agent</code> launch daemon. It also installs the Python 3.12 the package carries, for Apple silicon and Intel Macs, in <code>/opt/sysmanage-agent/python</code>; backups need Full Disk Access for it, see <a href=\"macos.html\">macOS: Signing and Full Disk Access</a>. Check its checksum first; <code>pkgutil --check-signature</code> then shows who signed it:"
       },
       "windows": {
         "intro": "Download the installer for your architecture from the <a href=\"https://github.com/bceverly/sysmanage-agent/releases/latest\">latest release</a> and run it as an administrator. Use the <code>.exe</code> bundle (<code>sysmanage-agent-X.Y.Z-windows-x64.exe</code>, or <code>-windows-arm64.exe</code> on ARM): it installs the Visual C++ runtime and Python first, then the agent, and registers the <code>SysManageAgent</code> service.",

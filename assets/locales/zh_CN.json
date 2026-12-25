@@ -960,6 +960,11 @@
       "windows": "带有已校验 MSI 的 Windows 首次登录脚本",
       "shell": "适用于 BSD、macOS 和 kickstart 的 Shell 脚本",
       "link": "从镜像安装"
+    },
+    "macos": {
+      "title": "macOS: 签名与完全磁盘访问权限",
+      "description": "SysManage 使用其 Apple Developer ID 对哪些内容签名，以及如何通过 MDM 描述文件或在系统设置中为代理和 restate 一次性授予完全磁盘访问权限。",
+      "link": "macOS 指南"
     }
   },
   "airgap": {
@@ -3613,7 +3618,8 @@
         "services_alt": "备份页面上的 iCloud Drive、通讯录、日历和备忘录表格",
         "fig_services": "每种类型都有自己的表格，每个账户占一行：其状态、上次下载、已存储的内容，以及 iCloud Drive 的登录何时到期。未开启的类型显示为关闭。",
         "kind_dialog_alt": "某个 iCloud 账户的备忘录设置对话框",
-        "fig_kind_dialog": "某个账户的备忘录设置：备忘录来自登录了该 Apple ID 的 Mac，按其自己的计划运行。"
+        "fig_kind_dialog": "某个账户的备忘录设置：备忘录来自登录了该 Apple ID 的 Mac，按其自己的计划运行。",
+        "notes_fda_mdm": "如果使用 MDM，请部署完全磁盘访问权限描述文件，而不是执行这些步骤；请参阅<a href=\"../agent/macos.html\">macOS: 签名与完全磁盘访问权限</a>。"
       },
       "backup_proxy": {
         "meta_description": "主机如何通过 restate-proxy 以 HTTPS 备份到存储主机：每台主机的仅追加授权、主机自行生成的令牌、来自 SysManage CA 的证书，以及经由防火墙从外部进入的路由。",
@@ -3884,6 +3890,55 @@
         "next_config": "<a href=\"configuration.html\">代理配置</a>",
         "next_multitenancy": "<a href=\"../deployment/multi-tenancy.html\">部署多租户</a>",
         "next_onboard": "<a href=\"../runbooks/onboard-many-hosts.html\">接入一百台主机</a>"
+      },
+      "macos": {
+        "page_title": "macOS: 签名与完全磁盘访问权限 - SysManage Agent",
+        "meta_description": "SysManage 代理、其 Python 和 restate 在 Mac 上如何签名，以及如何为它们一次性授予完全磁盘访问权限，使备份能够读取每个文件。",
+        "crumb": "macOS",
+        "title": "macOS: 签名与完全磁盘访问权限",
+        "intro": "SysManage 的程序在 Mac 上如何签名，以及如何为它们一次性授予完全磁盘访问权限，使备份能够读取每个文件，并且该授权在升级后依然有效。",
+        "signed": {
+          "heading": "已签名的内容",
+          "team": "SysManage 的 macOS 软件包使用 BCE Associates, Inc. 的 Apple Developer ID (Team ID <code>M2M9W5M6KG</code>) 签名，并经过 Apple 公证。未使用签名密钥构建的版本会在其发行说明中注明这一点。",
+          "pkg": "<strong>代理软件包</strong> (<code>sysmanage-agent-VERSION-macos.pkg</code>): 使用 Developer ID Installer 证书签名，已公证并已装订。",
+          "python": "<strong>代理的 Python:</strong> 软件包自带适用于 Apple 芯片和 Intel 芯片 Mac 的 Python，以标识符 <code>org.sysmanage.agent.python</code> 并启用强化运行时签名。它安装在 <code>/opt/sysmanage-agent/python</code> 中。由 launchd 启动它，因此代理读取文件时，macOS 询问的就是这个程序。",
+          "restate": "<strong>restate</strong> (<code>/usr/local/sbin/restate</code>): 备份程序，以标识符 <code>restate</code> 签名。",
+          "check": "要检查下载的软件包，请运行 <code>pkgutil --check-signature FILE</code>: 它会显示 <code>Developer ID Installer: BCE Associates, Inc. (M2M9W5M6KG)</code>。",
+          "refused": "代理在升级自身之前，以及在<strong>为备份做准备</strong>安装 restate 之前，都会检查同样的签名: 未经 SysManage 团队签名的软件包或其中的 restate 会被拒绝，无论其校验和如何。",
+          "entitlement": "代理的 Python 有一项权利 <code>com.apple.security.cs.disable-library-validation</code>。代理使用的 Python 库在安装代理时从一份固定文件列表安装到 Mac 上，这些文件的校验和会被检查，而且它们并非由 SysManage 团队签名。强化运行时仍然保护其他一切: 解释器自身的签名、不能通过环境变量注入库，以及不能附加调试器。"
+        },
+        "why": {
+          "heading": "为什么需要完全磁盘访问权限",
+          "body": "只有当有人为程序授予了完全磁盘访问权限时，macOS 才允许该程序读取受保护的文件，例如邮件、信息和 Safari 的数据，即使该程序以 root 身份运行也是如此。没有它，备份会跳过受保护的文件夹并以不完整状态结束，备忘录导出也无法打开备忘录数据库。",
+          "programs": "每个程序读取什么以及原因",
+          "python": "<strong>代理的 Python</strong> (<code>/opt/sysmanage-agent/python/bin/python3.12</code>): 运行代理、启动备份并运行备忘录导出。macOS 检查启动备份的程序，因此这项授权涵盖代理启动的备份。",
+          "restate": "<strong>restate</strong> (<code>/usr/local/sbin/restate</code>): 在单独运行时读取备份包含的每个文件。",
+          "lasts": "由于两个程序都已签名，授权按其标识符和 Team ID 而不是按某一个构建来指定它们，因此在代理和 restate 升级后授权依然有效。"
+        },
+        "mdm": {
+          "heading": "使用 MDM 授予",
+          "download": "从 Mac 的主机页面，或从备份页面的<strong>主机</strong>标签页下载完全磁盘访问权限描述文件，并使用您的 MDM 部署它。macOS 只从 MDM 安装隐私描述文件: 在 Mac 上手动打开时，它会被拒绝。",
+          "contents": "该描述文件向两个程序授予 <code>SystemPolicyAllFiles</code>，每个程序都带有代码要求 <code>anchor apple generic and certificate leaf[subject.OU] = \"M2M9W5M6KG\"</code> 及其自己的标识符。",
+          "jamf": "<strong>Jamf Pro:</strong> Computers, Configuration Profiles, Upload；选择文件，然后设置范围。",
+          "intune": "<strong>Microsoft Intune:</strong> Devices, macOS, Configuration, Create, Templates, Custom；上传文件并分配。",
+          "kandji": "<strong>Kandji:</strong> Library, Add new, Custom Profile；上传文件并将其分配给 Blueprint。",
+          "mosyle": "<strong>Mosyle:</strong> Management, Custom Profiles, Add new profile；上传文件并分配。",
+          "signed": "每个版本都附带一份使用 Developer ID 签名的描述文件副本 (<code>SysManage-Full-Disk-Access-VERSION.mobileconfig</code>)。除非您将已签名的副本复制到服务器上的 <code>/var/lib/sysmanage/macos/SysManage-Full-Disk-Access.mobileconfig</code>，否则服务器提供的是未签名的描述文件。无论哪种情况，MDM 都会对其部署的内容签名。"
+        },
+        "manual": {
+          "heading": "不使用 MDM 授予",
+          "open": "在 Mac 上，依次打开系统设置、隐私与安全性、完全磁盘访问权限。",
+          "python": "点按 <strong>+</strong>，按下 Command-Shift-G，输入 <code>/opt/sysmanage-agent/python/bin/python3.12</code> 并点按<strong>打开</strong>。将其开启。",
+          "restate": "对 <code>/usr/local/sbin/restate</code> 执行同样的操作。",
+          "check": "在 SysManage 中该 Mac 的主机页面上，点按<strong>重新检查</strong>。",
+          "once": "每台 Mac 只需执行一次: 在代理和 restate 升级后授权依然保留。"
+        },
+        "report": {
+          "heading": "SysManage 如何得知",
+          "body": "代理通过以只读方式打开一个只有拥有完全磁盘访问权限的程序才能打开的文件，来检查自己是否拥有完全磁盘访问权限，并将结果报告给服务器。没有该权限的 Mac 会在其主机页面上显示<strong>未授予完全磁盘访问权限</strong>以及这些步骤，而且是在第一次备份之前显示，而不是在某次备份以不完整状态结束之后。"
+        },
+        "nav_cross_platform": "跨平台支持",
+        "nav_installation": "安装"
       }
     },
     "api": {
@@ -18541,6 +18596,15 @@
           "li3": "用于计费的用量导出",
           "li4": "租户自带存储",
           "link": "备份多租户指南 →"
+        },
+        "tenantkeys": {
+          "desc": "用只有租户持有的密钥加密的备份：运营方存储这些备份，但无法读取，并提供可选的密封托管副本和手动恢复操作手册。",
+          "li1": "交给 SysManage 的始终只有公钥",
+          "li2": "每台主机使用新的存储库；之前的存储库仍可恢复",
+          "li3": "可选的托管副本，用运营方的离线密钥密封",
+          "li4": "使用 restate 和租户的密钥手动恢复",
+          "link": "租户持有的备份密钥指南 →",
+          "title": "🔑 租户持有的备份密钥（Enterprise SaaS）"
         }
       },
       "mirror": {
@@ -19054,7 +19118,8 @@
           "mount": "每个租户的备份密钥保存在其专属的 OpenBAO 挂载 <code>sysmanage-backup-&lt;tenant id&gt;</code> 中，并带有专属的策略。只有该租户的令牌拥有此策略，因此服务器自己的令牌无法读取这些密钥，任何租户的令牌也无法读取其他租户的密钥。SysManage 会在租户被预配或首次需要密钥时创建挂载、策略和令牌，并自动将之前创建的密钥分批移入该挂载；在某个租户的迁移完成之前，其旧密钥仍从原来的位置读取。",
           "bootstrap": "要让服务器能够创建这些挂载和令牌，请在升级后运行一次预配引导程序：在通过软件包安装的服务器上运行 <code>sudo sysmanage-provision-bootstrap</code>，或在源代码检出目录中运行 <code>make provision-bootstrap</code>。它会将这些权限加入服务器的预配策略，并创建令牌角色 <code>sysmanage-tenant-backup</code>，每个租户的令牌都由它签发。该令牌只具有最小权限：它只能读取其所属租户的密钥挂载，SysManage 使用它读取租户的备份密钥，无论是在提供商的存储池上还是在租户自己的存储上。在运行引导程序之前，新密钥仍像以前一样保存在共享挂载中租户自己的路径下。",
           "wait": "当 OpenBAO 无法创建某台主机的密钥时（例如它已停机），该主机的首次备份会等待，并在每一轮中重试：以未加密方式写入的首次备份以后将永远无法再加密。没有许可证时，备份照常进行。",
-          "current": "只有在主机接受了包含加密密钥在内的当前作业文件，并且存储代理已准备好新的加密仓库之后，备份才会开始。在此之前，<strong>立即备份</strong>会等待，两者都就绪后备份会自动开始。"
+          "current": "只有在主机接受了包含加密密钥在内的当前作业文件，并且存储代理已准备好新的加密仓库之后，备份才会开始。在此之前，<strong>立即备份</strong>会等待，两者都就绪后备份会自动开始。",
+          "tenant_held": "租户也可以改为让其备份用只有它自己持有的密钥加密，这样您负责存储这些备份，但无法读取；请参阅<a href=\"tenant-backup-keys.html\">租户持有的备份密钥</a>。"
         },
         "removal": {
           "title": "删除租户",
@@ -19083,6 +19148,70 @@
           "desc": "您提供的存储池，每个租户都有自己的配额和目录，并计量用量以便计费。",
           "link": "备份多租户 →"
         }
+      },
+      "tenantkeys": {
+        "breadcrumb": "租户持有的备份密钥",
+        "escrow": {
+          "file": "它是服务器上只有运营方能控制的文件，而不是租户管理员可以在控制台中更改的设置。每当该文件发生变化，服务器都会重新读取它。",
+          "intro": "运营方可以为丢失了自己密钥的租户提供服务，保存每个租户私钥的一份密封副本。运营方在一台离线计算机上生成托管密钥对，将私钥部分保留在那里，并在服务器上的 <code>sysmanage.yaml</code> 中指定公钥部分：",
+          "save": "租户粘贴得到的结果，即一个 <code>-----BEGIN PGP MESSAGE-----</code> 块，然后使用<strong>保存密封副本</strong>。SysManage 只检查它是否用运营方的托管密钥密封，然后将其保存；服务器无法打开它。只有运营方的离线私钥可以打开。",
+          "tenant": "然后，租户打开<strong>将密封副本交给运营方</strong>。租户将其中显示的运营方托管密钥指纹与运营方通过其他渠道提供的指纹进行比对，导入该密钥，并在自己的计算机上运行对话框中显示的命令；该命令会导出私钥，并用运营方的密钥对其加密：",
+          "title": "可选的托管副本",
+          "tradeoff": "<strong>密封副本为运营方提供了一条访问途径。</strong>任何持有运营方离线托管密钥的人都可以打开该副本并读取该租户的备份。只有在贵组织确实希望如此时才留存副本；如果情况发生变化，请使用<strong>删除密封副本</strong>将其删除。",
+          "use": "要使用该副本，运营方在离线计算机上用 <code>gpg --decrypt</code> 将其解密，然后把密钥交还给租户，或者与租户一起执行下文的恢复。"
+        },
+        "existing": {
+          "change": "之后设置的新密钥，将用于已使用租户密钥的存储库的下一次备份；在更换之前创建的快照仍然需要之前的密钥，因此请保留它。<strong>不再用于新的存储库</strong>会让已使用该密钥的存储库保持原样：SysManage 无法对它们重新加密。",
+          "fresh": "保存密钥不会重新加密任何内容。在每台主机的下一次备份之前，SysManage 会在同一存储上为其启动一个<strong>新存储库</strong>，以主机名加上结尾的 <code>-tenant</code> 命名，并从第一个文件起就用租户的密钥加密。主机之前使用的存储库保持原样，只读，并且在停用之前，仍可像以往一样通过主机的<strong>恢复文件</strong>对话框、使用服务持有的密钥进行恢复。在切换之前备份的文件就从那里恢复。",
+          "kept": "如果某台主机仍保留着因之前一次更换（例如其备份首次加密时）而留下的旧存储库，它会继续在当前位置备份，直到该旧存储库停用为止：它的备份绝不会停止。卡片上会显示仍在备份到服务可读取的存储库的主机数量。",
+          "title": "已备份的主机"
+        },
+        "header": {
+          "subtitle": "在 <a href=\"enterprise-saas.html\">Enterprise SaaS</a> 版中，租户可以让其备份用只有该租户持有的密钥加密。运行该服务的运营方存储这些备份，但无法读取。本页面向双方：各方持有什么、已备份的主机会发生什么、可选的托管副本，以及租户如何手动恢复。",
+          "title": "租户持有的备份密钥（Enterprise SaaS）"
+        },
+        "holds": {
+          "intro": "租户在自己的计算机上生成密钥对，只把<strong>公钥（PUBLIC）</strong>部分交给 SysManage：一个可用于加密的 OpenPGP 密钥，或一个 restate 后量子公钥。如果在此处粘贴的是私钥，SysManage 会拒绝。备份只需要公钥：每台主机的备份都在主机上用它加密，任何能够解密备份的东西都绝不会发送到服务器、保存在其数据库中或存储在 OpenBAO 中。",
+          "make": "要在租户控制的计算机上使用 GnuPG 生成一个带有 RSA 3072 主密钥和一个加密子密钥的 OpenPGP 密钥，然后导出要粘贴的公钥部分：",
+          "title": "租户持有什么，SysManage 保存什么",
+          "where": "在<strong>备份</strong>页面的<strong>存储</strong>选项卡中，于<strong>贵组织的备份密钥</strong>卡片上使用<strong>设置备份密钥</strong>来设置密钥。保存密钥需要<strong>管理备份</strong>角色，并勾选<strong>我明白密钥丢失意味着备份无人能够恢复</strong>复选框。如果已配置电子邮件，每当密钥被设置、更改或删除时，都会通知该租户的每一位备份管理员：能够调换密钥的人，就能让接下来的备份对租户而言无法读取。"
+        },
+        "lost": {
+          "keep": "请在不同的地方离线保存至少两份私钥副本，并在设置密钥后尽快测试一次手动恢复。在向运营方留存密封副本之前，卡片上会提示密钥丢失意味着备份无人能够恢复。",
+          "title": "如果密钥丢失",
+          "warning": "<strong>密钥丢失就意味着备份丢失。</strong>没有私钥，并且运营方那里也没有密封副本时，任何人都无法恢复用它加密的备份：租户不能，运营方不能，SysManage 也不能。没有重置手段，也无法找回。"
+        },
+        "meta_description": "多租户版中的租户持有的备份密钥：用只有租户持有的密钥加密的备份，运营方能做和不能做的事，可选的密封托管副本，以及租户如何使用 restate 和自己的密钥手动恢复。",
+        "operator": {
+          "can": "<strong>能够</strong>继续存储这些备份、按租户的保留设置清理它们、为计费计量其大小、在没有密钥的情况下检查其结构（将每个数据包与其摘要比对，且没有任何快照缺少数据包）、在存储主机上封存它们，以及将它们复制到异地。这些都不需要私钥。",
+          "cannot": "<strong>无法</strong>读取、恢复、浏览或完整验证用租户密钥加密的备份，SysManage 也不能。在控制台中，对此类备份的恢复文件、浏览快照、<strong>变更内容</strong>、比较快照、计划的完整读取验证、恢复演练、克隆和重建都会被拒绝，并显示一条指向手动恢复的消息。",
+          "lapse": "如果许可证过期，备份仍会继续，因为公钥保留在每台主机的策略中；而手动恢复不需要 SysManage 提供任何东西。",
+          "never": "SysManage 绝不会轮换租户的密钥，也绝不会为这些备份生成自己的密钥；应急密钥导出也不包含它们：服务器上没有可导出的密钥。",
+          "root": "存储主机上的 root 只能看到加密的文件：每个文件的内容、索引以及每个快照的文件列表全部用租户的密钥加密。大小和日期仍然可见。",
+          "title": "运营方能做和不能做的事"
+        },
+        "requirements": {
+          "engine": "Professional+ <code>backup_engine</code> 模块。",
+          "gnupg": "在租户生成并保存其密钥的计算机上安装 GnuPG（对于后量子密钥则为 restate）。",
+          "license": "Enterprise SaaS 许可证，并按照<a href=\"../deployment/multi-tenancy.html\">部署多租户</a>中的说明设置多租户。单租户服务器不提供租户持有的密钥。",
+          "pq": "使用后量子租户密钥时，每台主机及其存储主机都必须能够使用后量子密钥；在此之前，已备份的主机会保留在其当前存储库上，而新主机的首次备份会等待。",
+          "related": "另请参阅<a href=\"backup-multi-tenancy.html\">备份多租户</a>了解运营方的存储池和密钥，以及 <a href=\"fleet-backups-pro.html\">Fleet Backups Pro</a> 了解使用服务持有的密钥进行加密。",
+          "title": "要求"
+        },
+        "restore": {
+          "before": "在切换到您的密钥之前备份的文件位于主机之前的存储库中，并像以前一样通过控制台中主机的<strong>恢复文件</strong>对话框恢复。",
+          "gone": "如果主机本身已经不存在，请向运营方索取该存储库目录的副本，或 restate-proxy 上的只读恢复授权。由于存储库是用您的密钥加密的，两者都可以安全地移交；之后，同样的命令会从本地路径读取，或使用授权的地址和令牌读取。",
+          "intro": "SysManage 不会在控制台中恢复用租户密钥加密的备份。租户以 root 身份在主机本身上，使用 restate 和自己的私钥进行恢复。主机已经具备访问其存储库所需的信息：代理写入的捕获作业文件中指明了存储库的地址、主机的访问令牌以及它信任的证书。",
+          "refused": "如果不使用 <code>--decrypt-with</code>，同样的命令会拒绝执行：快照的索引无法解密。后量子密钥也以同样的方式交给 <code>--decrypt-with</code>，即 <code>restate keygen</code> 生成的 <code>.sec</code> 文件。",
+          "step_check": "<strong>检查恢复的文件，然后复制回您需要的内容。</strong>restate 在放回每个文件时，会对照快照的索引检查该文件及其所有者、模式和时间。",
+          "step_find": "<strong>找到存储库设置。</strong>在主机上，捕获作业是 <code>/etc/restate/jobs.d/&lt;policy id&gt;.capture.conf</code>。其中的 <code>repository</code>、<code>repository_token_file</code> 和 <code>repository_ca_file</code>（或 <code>repository_pin_sha256</code>）行就是下面命令所需的内容。",
+          "step_key": "<strong>将私钥带到主机上，并放在内存中。</strong>restate 无法询问密码短语，因此请给它一份没有密码短语的密钥副本：如果您的密钥有密码短语，请在您自己的计算机上将其导入一个临时的 GnuPG 主目录，在那里用 <code>gpg --passwd</code> 移除密码短语，导出密钥，然后删除该主目录。将副本放在内存文件系统（例如 <code>/run</code>）上一个只有 root 能读取的目录中，并从您自己的计算机上删除导出的文件。",
+          "step_list": "使用密钥和第 1 步中的设置<strong>列出快照</strong>。",
+          "step_remove": "恢复完成后，立即从主机上<strong>删除密钥</strong>。",
+          "step_restore": "<strong>查看快照包含的内容，然后将其恢复到一个空的暂存目录中</strong>，而不是覆盖主机自身的文件。<code>--include</code> 将恢复范围限制为您需要的内容。如果您的快照已签名，请用 <code>--trusted-key /etc/restate/keys/&lt;policy id&gt;.trusted.asc</code> 提供签名者的公钥；否则，<code>--allow-unverified</code> 会恢复未签名的快照，并警告该快照未签名。",
+          "title": "手动恢复：租户恢复操作手册"
+        },
+        "title": "租户持有的备份密钥（Enterprise SaaS） - SysManage"
       }
     },
     "security": {
@@ -28565,7 +28694,7 @@
         "intro": "macOS 从镜像安装软件包。它将代理安装到 <code>/opt/sysmanage-agent</code>，并注册 <code>com.sysmanage.agent</code> 启动守护进程。如果 Mac 自带的 Python 早于 3.10（没有 Homebrew 的 Mac 带有 Apple 的 Python 3.9），软件包还会下载一个 Python 3.12 构建，校验其 SHA-256，并将其安装到 <code>/opt/sysmanage-agent/python</code>。",
         "brew": "Homebrew 用户也可以改从 SysManage tap 安装:<code>brew install bceverly/tap/sysmanage-agent</code>。",
         "brew_first": "在macOS上，使用Homebrew从SysManage tap安装代理。Homebrew检查下载的SHA-256，后续版本通过<code>brew upgrade</code>更新。",
-        "pkg_checksum": "不使用 Homebrew 时，请从镜像安装软件包。它将代理安装到 <code>/opt/sysmanage-agent</code>，并注册 <code>com.sysmanage.agent</code> 启动守护进程。如果 Mac 自带的 Python 早于 3.10（没有 Homebrew 的 Mac 带有 Apple 的 Python 3.9），软件包还会下载一个 Python 3.12 构建，校验其 SHA-256，并将其安装到 <code>/opt/sysmanage-agent/python</code>。该软件包未经 Apple 签名或公证，因此请先校验其校验和："
+        "pkg_checksum": "不使用 Homebrew 时，从镜像安装软件包。它将代理安装到 <code>/opt/sysmanage-agent</code> 中，并注册 <code>com.sysmanage.agent</code> 启动守护进程。它还会将软件包自带的、适用于 Apple 芯片和 Intel 芯片 Mac 的 Python 3.12 安装到 <code>/opt/sysmanage-agent/python</code> 中；备份需要为它授予完全磁盘访问权限，请参阅<a href=\"macos.html\">macOS: 签名与完全磁盘访问权限</a>。请先检查其校验和；然后 <code>pkgutil --check-signature</code> 会显示是谁签名的:"
       },
       "windows": {
         "intro": "从<a href=\"https://github.com/bceverly/sysmanage-agent/releases/latest\">最新发布版本</a>下载适合您架构的安装程序,并以管理员身份运行。请使用 <code>.exe</code> 捆绑包(<code>sysmanage-agent-X.Y.Z-windows-x64.exe</code>,ARM 上为 <code>-windows-arm64.exe</code>):它会先安装 Visual C++ 运行时和 Python,再安装代理,并注册 <code>SysManageAgent</code> 服务。",

@@ -960,6 +960,11 @@
       "windows": "Um script de primeiro logon do Windows com um MSI verificado",
       "shell": "Um script de shell para os BSDs, macOS e kickstart",
       "link": "Instalação a partir de imagens"
+    },
+    "macos": {
+      "title": "macOS: assinatura e Acesso Total ao Disco",
+      "description": "O que o SysManage assina com seu Developer ID da Apple e como conceder Acesso Total ao Disco ao agente e ao restate uma única vez, com um perfil de MDM ou nos Ajustes do Sistema.",
+      "link": "Guia do macOS"
     }
   },
   "airgap": {
@@ -3613,7 +3618,8 @@
         "services_alt": "As tabelas de iCloud Drive, Contatos, Calendários e Notas na página Backups",
         "fig_services": "Cada tipo tem sua própria tabela, com uma linha para cada conta: seu status, o último download, o que está armazenado e, para o iCloud Drive, quando o login termina. Um tipo que não está ativado mostra Desativado.",
         "kind_dialog_alt": "A caixa de diálogo de configurações de Notas de uma conta do iCloud",
-        "fig_kind_dialog": "As configurações de Notas de uma conta: as notas vêm de um Mac conectado com o ID Apple, com sua própria programação."
+        "fig_kind_dialog": "As configurações de Notas de uma conta: as notas vêm de um Mac conectado com o ID Apple, com sua própria programação.",
+        "notes_fda_mdm": "Com um MDM, implante o perfil de Acesso Total ao Disco em vez de seguir estas etapas; consulte <a href=\"../agent/macos.html\">macOS: assinatura e Acesso Total ao Disco</a>."
       },
       "backup_proxy": {
         "meta_description": "Como os hosts fazem backup no host de armazenamento por HTTPS, por meio do restate-proxy: concessões somente de adição por host, tokens criados pelos próprios hosts, um certificado da CA do SysManage e uma rota de entrada de fora por meio de um firewall.",
@@ -3884,6 +3890,55 @@
         "next_config": "<a href=\"configuration.html\">Configuração do Agente</a>",
         "next_multitenancy": "<a href=\"../deployment/multi-tenancy.html\">Implantando Multi-locatários</a>",
         "next_onboard": "<a href=\"../runbooks/onboard-many-hosts.html\">Integrar cem hosts</a>"
+      },
+      "macos": {
+        "page_title": "macOS: assinatura e Acesso Total ao Disco - Agente SysManage",
+        "meta_description": "Como o agente SysManage, seu Python e o restate são assinados em um Mac, e como conceder a eles Acesso Total ao Disco uma única vez para que os backups leiam todos os arquivos.",
+        "crumb": "macOS",
+        "title": "macOS: assinatura e Acesso Total ao Disco",
+        "intro": "Como os programas do SysManage são assinados em um Mac, e como conceder a eles Acesso Total ao Disco uma única vez, para que os backups leiam todos os arquivos e a permissão se mantenha nas atualizações.",
+        "signed": {
+          "heading": "O que é assinado",
+          "team": "Os pacotes do SysManage para macOS são assinados com o Developer ID da Apple da BCE Associates, Inc., Team ID <code>M2M9W5M6KG</code>, e notarizados pela Apple. Uma versão compilada sem as chaves de assinatura informa isso nas notas da versão.",
+          "pkg": "<strong>O pacote do agente</strong> (<code>sysmanage-agent-VERSION-macos.pkg</code>): assinado com o certificado Developer ID Installer, notarizado e com o tíquete anexado (stapled).",
+          "python": "<strong>O Python do agente:</strong> o pacote traz seu próprio Python para Macs com Apple silicon e Intel, assinado com o identificador <code>org.sysmanage.agent.python</code> com o hardened runtime. Ele é instalado em <code>/opt/sysmanage-agent/python</code>. O launchd o inicia, portanto é sobre esse programa que o macOS pergunta quando o agente lê um arquivo.",
+          "restate": "<strong>restate</strong> (<code>/usr/local/sbin/restate</code>), o programa de backup, assinado com o identificador <code>restate</code>.",
+          "check": "Para verificar um pacote baixado, execute <code>pkgutil --check-signature FILE</code>: ele indica <code>Developer ID Installer: BCE Associates, Inc. (M2M9W5M6KG)</code>.",
+          "refused": "O agente verifica a mesma assinatura antes de se atualizar e antes que <strong>Preparar para backup</strong> instale o restate: um pacote, ou um restate dentro de um, que a equipe do SysManage não assinou é recusado, seja qual for sua soma de verificação.",
+          "entitlement": "O Python do agente tem um único entitlement, <code>com.apple.security.cs.disable-library-validation</code>. As bibliotecas Python que o agente usa são instaladas no Mac quando o agente é instalado, a partir de uma lista de arquivos fixados cujas somas de verificação são conferidas, e não são assinadas pela equipe do SysManage. O hardened runtime ainda protege todo o resto: a própria assinatura do interpretador, nenhuma biblioteca injetada por variáveis de ambiente e nenhum depurador anexado."
+        },
+        "why": {
+          "heading": "Por que Acesso Total ao Disco",
+          "body": "O macOS permite que um programa leia arquivos protegidos, como os dados do Mail, do Mensagens e do Safari, somente quando alguém concedeu a ele Acesso Total ao Disco, mesmo quando o programa é executado como root. Sem isso, um backup ignora as pastas protegidas e termina incompleto, e a exportação do Notas não consegue abrir o banco de dados do Notas.",
+          "programs": "O que cada programa lê, e por quê",
+          "python": "<strong>O Python do agente</strong> (<code>/opt/sysmanage-agent/python/bin/python3.12</code>): executa o agente, inicia os backups e executa a exportação do Notas. O macOS verifica o programa que iniciou um backup, portanto esta permissão cobre os backups que o agente inicia.",
+          "restate": "<strong>restate</strong> (<code>/usr/local/sbin/restate</code>): lê todos os arquivos que um backup inclui quando é executado por conta própria.",
+          "lasts": "Como os dois programas são assinados, uma permissão os identifica pelo identificador e pelo Team ID, e não por uma compilação específica, portanto ela se mantém quando o agente e o restate são atualizados."
+        },
+        "mdm": {
+          "heading": "Concedendo com um MDM",
+          "download": "Baixe o perfil de Acesso Total ao Disco na página do host do Mac, ou na aba <strong>Hosts</strong> da página Backups, e implante-o com seu MDM. O macOS instala um perfil de privacidade somente a partir de um MDM: aberto manualmente no Mac, ele é recusado.",
+          "contents": "O perfil concede <code>SystemPolicyAllFiles</code> aos dois programas, cada um com o requisito de código <code>anchor apple generic and certificate leaf[subject.OU] = \"M2M9W5M6KG\"</code> e seu próprio identificador.",
+          "jamf": "<strong>Jamf Pro:</strong> Computers, Configuration Profiles, Upload; escolha o arquivo e depois defina o escopo.",
+          "intune": "<strong>Microsoft Intune:</strong> Devices, macOS, Configuration, Create, Templates, Custom; carregue o arquivo e atribua-o.",
+          "kandji": "<strong>Kandji:</strong> Library, Add new, Custom Profile; carregue o arquivo e atribua-o a um Blueprint.",
+          "mosyle": "<strong>Mosyle:</strong> Management, Custom Profiles, Add new profile; carregue o arquivo e atribua-o.",
+          "signed": "Cada versão traz uma cópia do perfil assinada com o Developer ID (<code>SysManage-Full-Disk-Access-VERSION.mobileconfig</code>). O servidor fornece o perfil sem assinatura, a menos que você copie o assinado para <code>/var/lib/sysmanage/macos/SysManage-Full-Disk-Access.mobileconfig</code> nele. Um MDM assina o que implanta de qualquer forma."
+        },
+        "manual": {
+          "heading": "Concedendo sem um MDM",
+          "open": "No Mac, abra os Ajustes do Sistema, depois Privacidade e Segurança e depois Acesso Total ao Disco.",
+          "python": "Clique em <strong>+</strong>, pressione Command-Shift-G, digite <code>/opt/sysmanage-agent/python/bin/python3.12</code> e clique em <strong>Abrir</strong>. Ative-o.",
+          "restate": "Faça o mesmo para <code>/usr/local/sbin/restate</code>.",
+          "check": "Na página do host do Mac no SysManage, clique em <strong>Verificar novamente</strong>.",
+          "once": "Você faz isso uma vez por Mac: a permissão permanece quando o agente e o restate são atualizados."
+        },
+        "report": {
+          "heading": "Como o SysManage sabe",
+          "body": "O agente verifica se tem Acesso Total ao Disco abrindo, somente para leitura, um arquivo que apenas um programa com Acesso Total ao Disco pode abrir, e informa a resposta ao servidor. Um Mac sem ele mostra <strong>Acesso Total ao Disco não concedido</strong> na página do host, com estas etapas, antes do primeiro backup, e não depois de um terminar incompleto."
+        },
+        "nav_cross_platform": "Suporte multiplataforma",
+        "nav_installation": "Instalação"
       }
     },
     "api": {
@@ -18541,6 +18596,15 @@
           "li3": "Exportação de uso para faturamento",
           "li4": "Armazenamento próprio para os locatários",
           "link": "Guia de backup multilocatário →"
+        },
+        "tenantkeys": {
+          "desc": "Backups criptografados com uma chave que somente o locatário possui: o operador os armazena, mas não consegue lê-los, com uma cópia opcional selada em custódia e um roteiro para restaurar manualmente.",
+          "li1": "Somente a chave pública é entregue ao SysManage",
+          "li2": "Um novo repositório para cada host; os anteriores continuam restauráveis",
+          "li3": "Cópia opcional em custódia, selada com a chave offline do operador",
+          "li4": "Restauração manual com o restate e a chave do locatário",
+          "link": "Guia de chaves de backup mantidas pelo locatário →",
+          "title": "🔑 Chaves de backup mantidas pelo locatário (Enterprise SaaS)"
         }
       },
       "mirror": {
@@ -19054,7 +19118,8 @@
           "mount": "As chaves de backup de cada locatário ficam em um mount próprio do OpenBAO, <code>sysmanage-backup-&lt;tenant id&gt;</code>, com uma política própria. Somente o token desse locatário tem a política, de modo que o token do próprio servidor não consegue ler as chaves e o token de nenhum locatário consegue ler as de outro. O SysManage cria o mount, a política e o token quando o locatário é provisionado ou quando precisa da primeira chave, e move por conta própria para o mount as chaves criadas antes, algumas de cada vez; até que a migração de um locatário termine, as chaves mais antigas dele continuam sendo lidas onde estavam.",
           "bootstrap": "Para permitir que o servidor crie esses mounts e tokens, execute o bootstrap de provisionamento uma vez depois de atualizar: <code>sudo sysmanage-provision-bootstrap</code> em um servidor instalado por pacote, ou <code>make provision-bootstrap</code> a partir de um checkout do código-fonte. Ele acrescenta essas permissões à política de provisionamento do servidor e cria a função de token <code>sysmanage-tenant-backup</code> da qual é emitido o token de cada locatário. Esse token tem o menor privilégio: só consegue ler o mount de chaves do próprio locatário, e o SysManage o usa para ler as chaves de backup de um locatário, tanto nos pools do provedor quanto no armazenamento próprio do locatário. Até que o bootstrap seja executado, as chaves novas ficam no mount compartilhado, no caminho próprio do locatário, como antes.",
           "wait": "Enquanto o OpenBAO não puder criar a chave de um host, por exemplo porque está fora do ar, o primeiro backup do host espera e é tentado novamente a cada passagem: um primeiro backup gravado sem criptografia nunca poderia ser criptografado depois. Sem licença, o backup é feito mesmo assim.",
-          "current": "Um backup só começa depois que o host aceita seus arquivos de tarefa atuais, incluindo a chave de criptografia, e o agente de armazenamento prepara o novo repositório criptografado. Até lá, <strong>Fazer backup agora</strong> espera, e o backup começa por conta própria assim que ambos estiverem prontos."
+          "current": "Um backup só começa depois que o host aceita seus arquivos de tarefa atuais, incluindo a chave de criptografia, e o agente de armazenamento prepara o novo repositório criptografado. Até lá, <strong>Fazer backup agora</strong> espera, e o backup começa por conta própria assim que ambos estiverem prontos.",
+          "tenant_held": "Em vez disso, um locatário pode ter seus backups criptografados com uma chave que somente ele possui, de modo que você os armazena, mas não consegue lê-los; consulte <a href=\"tenant-backup-keys.html\">Chaves de backup mantidas pelo locatário</a>."
         },
         "removal": {
           "title": "Removendo um locatário",
@@ -19083,6 +19148,70 @@
           "desc": "Pools de armazenamento que você oferece, uma cota e um diretório próprios para cada locatário, e uso medido para faturamento.",
           "link": "Backup multilocatário →"
         }
+      },
+      "tenantkeys": {
+        "breadcrumb": "Chaves de backup mantidas pelo locatário",
+        "escrow": {
+          "file": "Trata-se de um arquivo no servidor que somente o operador controla, e não de uma configuração que um administrador do locatário possa alterar no console. O servidor volta a lê-lo sempre que o arquivo muda.",
+          "intro": "O operador pode se oferecer para guardar uma cópia selada da chave secreta de cada locatário, para o caso de um locatário perder a sua. O operador cria um par de chaves de custódia em uma máquina offline, mantém lá a metade secreta e indica a metade pública no <code>sysmanage.yaml</code> do servidor:",
+          "save": "O locatário cola o resultado, um bloco <code>-----BEGIN PGP MESSAGE-----</code>, e usa <strong>Salvar cópia selada</strong>. O SysManage verifica apenas se ele está selado com a chave de custódia do operador e então o guarda; o servidor não consegue abri-lo. Somente a chave secreta offline do operador consegue.",
+          "tenant": "Em seguida, o locatário abre <strong>Deixar uma cópia selada com o operador</strong>. Ele compara a impressão digital da chave de custódia do operador mostrada ali com a que o operador lhe forneceu por outro canal, importa essa chave e executa, em sua própria máquina, o comando que a caixa de diálogo mostra, que exporta a chave secreta e a criptografa com a chave do operador:",
+          "title": "A cópia opcional em custódia",
+          "tradeoff": "<strong>Uma cópia selada dá ao operador uma forma de acesso.</strong> Quem detiver a chave de custódia offline do operador pode abrir a cópia e ler os backups desse locatário. Deixe uma cópia somente se for isso o que a sua organização deseja, e remova-a com <strong>Remover cópia selada</strong> se isso mudar.",
+          "use": "Para usar a cópia, o operador a descriptografa com <code>gpg --decrypt</code> na máquina offline e devolve a chave ao locatário, ou executa a restauração abaixo junto com o locatário."
+        },
+        "existing": {
+          "change": "Uma nova chave definida posteriormente é usada nos próximos backups dos repositórios que já estão na chave do locatário; os snapshots feitos antes da mudança ainda precisam da chave anterior, portanto guarde-a. <strong>Deixar de usá-la para novos repositórios</strong> mantém como estão os repositórios que já estão na chave: o SysManage não consegue criptografá-los novamente.",
+          "fresh": "Salvar a chave não criptografa nada novamente. Antes do próximo backup de cada host, o SysManage inicia um <strong>novo repositório</strong> para ele no mesmo armazenamento, com o nome do host seguido de <code>-tenant</code> e criptografado com a chave do locatário desde o primeiro arquivo. O repositório que o host usava antes é mantido como estava, somente leitura, e continua restaurável pela caixa de diálogo <strong>Restaurar arquivos</strong> do host, como sempre, com as chaves que o serviço mantém, até ser desativado. É de lá que voltam os arquivos copiados antes da mudança.",
+          "kept": "Um host que ainda mantém um repositório anterior de uma mudança prévia, por exemplo de quando seus backups foram criptografados pela primeira vez, continua fazendo backup onde está até que esse repositório anterior seja desativado: seus backups nunca são interrompidos. O cartão mostra quantos hosts ainda fazem backup em um repositório que o serviço consegue ler.",
+          "title": "Hosts que já têm backup"
+        },
+        "header": {
+          "subtitle": "Na edição <a href=\"enterprise-saas.html\">Enterprise SaaS</a>, um locatário pode ter seus backups criptografados com uma chave que somente o locatário possui. O operador que executa o serviço armazena esses backups, mas não consegue lê-los. Esta página é para ambos os lados: o que cada um possui, o que acontece com os hosts que já têm backup, a cópia opcional em custódia e como um locatário restaura manualmente.",
+          "title": "Chaves de backup mantidas pelo locatário (Enterprise SaaS)"
+        },
+        "holds": {
+          "intro": "O locatário cria um par de chaves em uma máquina própria e entrega ao SysManage somente a metade <strong>pública</strong>: uma chave OpenPGP capaz de criptografar, ou uma chave pública pós-quântica do restate. O SysManage recusa uma chave secreta colada no lugar dela. Fazer backup exige apenas a chave pública: os backups de cada host são criptografados com ela no próprio host, e nada que possa descriptografá-los é enviado ao servidor, mantido em seu banco de dados ou armazenado no OpenBAO.",
+          "make": "Para criar uma chave OpenPGP com o GnuPG em uma máquina que o locatário controla, com uma chave primária RSA 3072 e uma subchave de criptografia, e depois exportar a metade pública para colar:",
+          "title": "O que o locatário possui e o que o SysManage guarda",
+          "where": "Defina a chave na página <strong>Backups</strong>, guia <strong>Armazenamento</strong>, no cartão <strong>A chave de backup da sua organização</strong>, com <strong>Definir uma chave de backup</strong>. Para salvá-la, são necessários a função <strong>Gerenciar Backups</strong> e a caixa <strong>Entendo que uma chave perdida significa backups que ninguém consegue restaurar</strong>. Quando o e-mail está configurado, todos os gerentes de backup do locatário são avisados sempre que a chave é definida, alterada ou removida: quem pudesse trocar a chave poderia tornar os próximos backups ilegíveis para o locatário."
+        },
+        "lost": {
+          "keep": "Mantenha pelo menos duas cópias da chave secreta offline, em locais separados, e teste uma restauração manual logo depois de definir a chave. Enquanto não houver uma cópia selada deixada com o operador, o cartão informa que uma chave perdida significa backups que ninguém consegue restaurar.",
+          "title": "Se a chave for perdida",
+          "warning": "<strong>Uma chave perdida significa backups perdidos.</strong> Sem a chave secreta, e sem uma cópia selada com o operador, ninguém consegue restaurar os backups criptografados com ela: nem o locatário, nem o operador, nem o SysManage. Não há redefinição nem recuperação."
+        },
+        "meta_description": "Chaves de backup mantidas pelo locatário na edição multilocatário: backups criptografados com uma chave que somente o locatário possui, o que o operador pode e não pode fazer, a cópia opcional selada em custódia e como um locatário restaura manualmente com o restate e sua própria chave.",
+        "operator": {
+          "can": "<strong>Pode</strong> continuar armazenando os backups, removendo-os conforme a retenção do locatário, medindo seu tamanho para faturamento, verificando sua estrutura sem a chave (cada pacote em relação ao seu digest, nenhum snapshot sem algum pacote), selando-os no host de armazenamento e copiando-os para fora do local. Nada disso precisa da chave secreta.",
+          "cannot": "<strong>Não pode</strong> ler, restaurar, navegar ou verificar completamente um backup criptografado com a chave de um locatário, e o SysManage também não. No console, a restauração de arquivos, a navegação em um snapshot, <strong>O que mudou</strong>, a comparação de snapshots, a verificação agendada por leitura completa, os exercícios de recuperação, os clones e as reconstruções de um backup desse tipo são recusados com uma mensagem que remete à restauração manual.",
+          "lapse": "Se a licença expirar, os backups continuam, pois a chave pública permanece na política de cada host, e a restauração manual não precisa de nada do SysManage.",
+          "never": "O SysManage nunca faz a rotação da chave de um locatário nem cria uma chave própria para esses backups, e a exportação de chaves de emergência os deixa de fora: não há nenhuma chave no servidor para exportar.",
+          "root": "O root no host de armazenamento vê somente arquivos criptografados: o conteúdo de cada arquivo, os índices e a lista de arquivos de cada snapshot estão todos criptografados com a chave do locatário. Tamanhos e datas continuam visíveis.",
+          "title": "O que o operador pode e não pode fazer"
+        },
+        "requirements": {
+          "engine": "O módulo <code>backup_engine</code> do Professional+.",
+          "gnupg": "GnuPG (ou restate, para uma chave pós-quântica) na máquina em que o locatário cria e guarda sua chave.",
+          "license": "Uma licença Enterprise SaaS, com a multilocação configurada conforme descrito em <a href=\"../deployment/multi-tenancy.html\">Implantação da multilocação</a>. Um servidor de locatário único não oferece chaves mantidas pelo locatário.",
+          "pq": "Para uma chave de locatário pós-quântica, todos os hosts e seu host de armazenamento precisam conseguir usar chaves pós-quânticas; até que consigam, um host que já tem backup permanece em seu repositório atual e o primeiro backup de um novo host aguarda.",
+          "related": "Consulte também <a href=\"backup-multi-tenancy.html\">Backup multilocatário</a> para os pools e as chaves do operador, e <a href=\"fleet-backups-pro.html\">Backups da frota</a> para a criptografia com chaves que o serviço mantém.",
+          "title": "Requisitos"
+        },
+        "restore": {
+          "before": "Os arquivos copiados antes da mudança para a sua chave estão no repositório anterior do host e voltam pela caixa de diálogo <strong>Restaurar arquivos</strong> do host no console, como antes.",
+          "gone": "Se o próprio host não existir mais, peça ao operador uma cópia do diretório do repositório ou uma concessão de restauração somente leitura no restate-proxy. Qualquer uma delas pode ser entregue com segurança, pois o repositório está criptografado com a sua chave; os mesmos comandos então o leem a partir do caminho local ou do endereço e do token da concessão.",
+          "intro": "O SysManage não restaura pelo console os backups criptografados com a chave de um locatário. O locatário os restaura no próprio host, como root, com o restate e sua chave secreta. O host já possui o que precisa para alcançar seu repositório: o arquivo de tarefa de captura que o agente gravou indica o endereço do repositório, o token de acesso do host e o certificado em que ele confia.",
+          "refused": "Sem <code>--decrypt-with</code>, os mesmos comandos recusam: o índice do snapshot não pode ser descriptografado. Uma chave pós-quântica é passada a <code>--decrypt-with</code> da mesma forma, como o arquivo <code>.sec</code> que o <code>restate keygen</code> gerou.",
+          "step_check": "<strong>Verifique os arquivos restaurados e depois copie de volta o que precisar.</strong> O restate verifica cada arquivo em relação ao índice do snapshot à medida que o restaura, com seu proprietário, modo e horários.",
+          "step_find": "<strong>Encontre as configurações do repositório.</strong> No host, a tarefa de captura é <code>/etc/restate/jobs.d/&lt;policy id&gt;.capture.conf</code>. Suas linhas <code>repository</code>, <code>repository_token_file</code> e <code>repository_ca_file</code> (ou <code>repository_pin_sha256</code>) são o que os comandos abaixo recebem.",
+          "step_key": "<strong>Leve a chave secreta ao host, em memória.</strong> O restate não consegue pedir uma frase secreta, portanto forneça a ele uma cópia da chave sem frase secreta: se a sua chave tiver uma frase secreta, importe-a para um diretório GnuPG descartável em sua própria máquina, remova a frase secreta ali com <code>gpg --passwd</code>, exporte a chave e exclua esse diretório. Coloque a cópia em um diretório que somente o root pode ler, em um sistema de arquivos baseado em memória como <code>/run</code>, e remova o arquivo exportado da sua própria máquina.",
+          "step_list": "<strong>Liste os snapshots</strong> com a chave e as configurações da etapa 1.",
+          "step_remove": "<strong>Remova a chave</strong> do host assim que a restauração terminar.",
+          "step_restore": "<strong>Veja o que um snapshot contém e depois restaure-o em um diretório de preparação vazio</strong>, e não sobre os próprios arquivos do host. <code>--include</code> limita a restauração ao que você precisa. Se os seus snapshots forem assinados, informe a chave pública do signatário com <code>--trusted-key /etc/restate/keys/&lt;policy id&gt;.trusted.asc</code>; caso contrário, <code>--allow-unverified</code> restaura um snapshot não assinado e avisa que ele não está assinado.",
+          "title": "Restauração manual: o roteiro de restauração do locatário"
+        },
+        "title": "Chaves de backup mantidas pelo locatário (Enterprise SaaS) - SysManage"
       }
     },
     "security": {
@@ -28565,7 +28694,7 @@
         "intro": "O macOS instala o pacote a partir do espelho. Ele instala o agente em <code>/opt/sysmanage-agent</code> e registra o daemon de inicialização <code>com.sysmanage.agent</code>. Se o Python do próprio Mac for anterior ao 3.10 (um Mac sem Homebrew tem o Python 3.9 da Apple), o pacote também baixa uma compilação do Python 3.12, verifica o SHA-256 dela e a instala em <code>/opt/sysmanage-agent/python</code>.",
         "brew": "Quem usa Homebrew pode instalá-lo pelo tap do SysManage: <code>brew install bceverly/tap/sysmanage-agent</code>.",
         "brew_first": "Em macOS, instale o agente com Homebrew da SysManage tap. O Homebrew verifica o SHA-256 do download, e as versões posteriores chegam através de <code>brew upgrade</code>.",
-        "pkg_checksum": "Sem o Homebrew, instale o pacote a partir do espelho. Ele instala o agente em <code>/opt/sysmanage-agent</code> e registra o daemon de inicialização <code>com.sysmanage.agent</code>. Se o Python do próprio Mac for anterior ao 3.10 (um Mac sem Homebrew tem o Python 3.9 da Apple), o pacote também baixa uma compilação do Python 3.12, verifica o SHA-256 dela e a instala em <code>/opt/sysmanage-agent/python</code>. O pacote não é assinado nem autenticado pela Apple, então verifique primeiro a soma de verificação dele:"
+        "pkg_checksum": "Sem o Homebrew, instale o pacote a partir do espelho. Ele instala o agente em <code>/opt/sysmanage-agent</code> e registra o launch daemon <code>com.sysmanage.agent</code>. Ele também instala o Python 3.12 que o pacote traz, para Macs com Apple silicon e Intel, em <code>/opt/sysmanage-agent/python</code>; os backups precisam de Acesso Total ao Disco para ele, consulte <a href=\"macos.html\">macOS: assinatura e Acesso Total ao Disco</a>. Verifique primeiro a soma de verificação; <code>pkgutil --check-signature</code> mostra então quem o assinou:"
       },
       "windows": {
         "intro": "Baixe o instalador para a sua arquitetura na <a href=\"https://github.com/bceverly/sysmanage-agent/releases/latest\">versão mais recente</a> e execute-o como administrador. Use o pacote <code>.exe</code> (<code>sysmanage-agent-X.Y.Z-windows-x64.exe</code>, ou <code>-windows-arm64.exe</code> em ARM): ele instala primeiro o runtime do Visual C++ e o Python, depois o agente, e registra o serviço <code>SysManageAgent</code>.",

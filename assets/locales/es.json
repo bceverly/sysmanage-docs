@@ -960,6 +960,11 @@
       "windows": "Un script de Windows de primer inicio de sesión con un MSI verificado",
       "shell": "Un script de shell para los BSD, macOS y kickstart",
       "link": "Instalación desde imágenes"
+    },
+    "macos": {
+      "title": "macOS: firma y Acceso total al disco",
+      "description": "Qué firma SysManage con su Apple Developer ID, y cómo dar una sola vez Acceso total al disco al agente y a restate, con un perfil MDM o en Ajustes del Sistema.",
+      "link": "Guía de macOS"
     }
   },
   "airgap": {
@@ -3613,7 +3618,8 @@
         "services_alt": "Las tablas de iCloud Drive, Contactos, Calendarios y Notas en la página Copias de seguridad",
         "fig_services": "Cada tipo tiene su propia tabla, con una línea por cada cuenta: su estado, la última descarga, lo que está almacenado y, para iCloud Drive, cuándo termina el inicio de sesión. Un tipo que no está activado muestra Desactivado.",
         "kind_dialog_alt": "El cuadro de diálogo de ajustes de Notas de una cuenta de iCloud",
-        "fig_kind_dialog": "Los ajustes de Notas de una cuenta: las notas vienen de un Mac con sesión iniciada con el ID de Apple, con su propia programación."
+        "fig_kind_dialog": "Los ajustes de Notas de una cuenta: las notas vienen de un Mac con sesión iniciada con el ID de Apple, con su propia programación.",
+        "notes_fda_mdm": "Con un MDM, despliegue el perfil de Acceso total al disco en lugar de seguir estos pasos; consulte <a href=\"../agent/macos.html\">macOS: firma y Acceso total al disco</a>."
       },
       "backup_proxy": {
         "meta_description": "Cómo hacen los hosts copia de seguridad en el host de almacenamiento por HTTPS a través de restate-proxy: concesiones de solo anexión por host, tokens que los propios hosts crean, un certificado de la CA de SysManage y una vía de entrada desde el exterior a través de un firewall.",
@@ -3884,6 +3890,55 @@
         "next_config": "<a href=\"configuration.html\">Configuración del agente</a>",
         "next_multitenancy": "<a href=\"../deployment/multi-tenancy.html\">Desplegar la multitenencia</a>",
         "next_onboard": "<a href=\"../runbooks/onboard-many-hosts.html\">Incorporar cien hosts</a>"
+      },
+      "macos": {
+        "page_title": "macOS: firma y Acceso total al disco - SysManage Agent",
+        "meta_description": "Cómo se firman en un Mac el agente de SysManage, su Python y restate, y cómo darles una sola vez Acceso total al disco para que las copias de seguridad lean todos los archivos.",
+        "crumb": "macOS",
+        "title": "macOS: firma y Acceso total al disco",
+        "intro": "Cómo se firman los programas de SysManage en un Mac, y cómo darles una sola vez Acceso total al disco, para que las copias de seguridad lean todos los archivos y la autorización se mantenga tras las actualizaciones.",
+        "signed": {
+          "heading": "Qué está firmado",
+          "team": "Los paquetes de macOS de SysManage están firmados con el Apple Developer ID de BCE Associates, Inc., Team ID <code>M2M9W5M6KG</code>, y notarizados por Apple. Una versión compilada sin las claves de firma lo indica en sus notas de la versión.",
+          "pkg": "<strong>El paquete del agente</strong> (<code>sysmanage-agent-VERSION-macos.pkg</code>): firmado con el certificado Developer ID Installer, notarizado y grapado (stapled).",
+          "python": "<strong>El Python del agente:</strong> el paquete lleva su propio Python para Mac con chip de Apple y Mac con Intel, firmado con el identificador <code>org.sysmanage.agent.python</code> con el entorno de ejecución reforzado. Se instala en <code>/opt/sysmanage-agent/python</code>. launchd lo inicia, por lo que es el programa por el que pregunta macOS cuando el agente lee un archivo.",
+          "restate": "<strong>restate</strong> (<code>/usr/local/sbin/restate</code>), el programa de copias de seguridad, firmado con el identificador <code>restate</code>.",
+          "check": "Para comprobar un paquete descargado, ejecute <code>pkgutil --check-signature FILE</code>: indica <code>Developer ID Installer: BCE Associates, Inc. (M2M9W5M6KG)</code>.",
+          "refused": "El agente comprueba la misma firma antes de actualizarse a sí mismo y antes de que <strong>Preparar para copias de seguridad</strong> instale restate: un paquete, o un restate dentro de uno, que el equipo de SysManage no haya firmado se rechaza, sea cual sea su suma de comprobación.",
+          "entitlement": "El Python del agente tiene un único entitlement, <code>com.apple.security.cs.disable-library-validation</code>. Las bibliotecas de Python que usa el agente se instalan en el Mac al instalar el agente, a partir de una lista de archivos fijados cuyas sumas de comprobación se verifican, y no están firmadas por el equipo de SysManage. El entorno de ejecución reforzado sigue protegiendo todo lo demás: la propia firma del intérprete, ninguna biblioteca inyectada mediante variables de entorno y ningún depurador conectado."
+        },
+        "why": {
+          "heading": "Por qué Acceso total al disco",
+          "body": "macOS permite que un programa lea archivos protegidos, como los datos de Mail, Mensajes y Safari, solo cuando alguien le ha dado Acceso total al disco, incluso cuando el programa se ejecuta como root. Sin él, una copia de seguridad omite las carpetas protegidas y termina incompleta, y la exportación de Notas no puede abrir la base de datos de Notas.",
+          "programs": "Qué lee cada programa y por qué",
+          "python": "<strong>El Python del agente</strong> (<code>/opt/sysmanage-agent/python/bin/python3.12</code>): ejecuta el agente, inicia las copias de seguridad y ejecuta la exportación de Notas. macOS comprueba el programa que inició una copia de seguridad, por lo que esta autorización cubre las copias de seguridad que inicia el agente.",
+          "restate": "<strong>restate</strong> (<code>/usr/local/sbin/restate</code>): lee todos los archivos que incluye una copia de seguridad cuando se ejecuta por sí solo.",
+          "lasts": "Como ambos programas están firmados, una autorización los identifica por su identificador y su Team ID en lugar de por una compilación concreta, por lo que se mantiene cuando se actualizan el agente y restate."
+        },
+        "mdm": {
+          "heading": "Concederlo con un MDM",
+          "download": "Descargue el perfil de Acceso total al disco desde la página del host del Mac, o desde la pestaña <strong>Hosts</strong> de la página Copias de seguridad, y despliéguelo con su MDM. macOS solo instala un perfil de privacidad desde un MDM: si se abre a mano en el Mac, se rechaza.",
+          "contents": "El perfil concede <code>SystemPolicyAllFiles</code> a ambos programas, cada uno con el requisito de código <code>anchor apple generic and certificate leaf[subject.OU] = \"M2M9W5M6KG\"</code> y su propio identificador.",
+          "jamf": "<strong>Jamf Pro:</strong> Computers, Configuration Profiles, Upload; elija el archivo y, a continuación, defina el alcance (scope).",
+          "intune": "<strong>Microsoft Intune:</strong> Devices, macOS, Configuration, Create, Templates, Custom; suba el archivo y asígnelo.",
+          "kandji": "<strong>Kandji:</strong> Library, Add new, Custom Profile; suba el archivo y asígnelo a un Blueprint.",
+          "mosyle": "<strong>Mosyle:</strong> Management, Custom Profiles, Add new profile; suba el archivo y asígnelo.",
+          "signed": "Cada versión incluye una copia del perfil firmada con el Developer ID (<code>SysManage-Full-Disk-Access-VERSION.mobileconfig</code>). El servidor sirve el perfil sin firmar a menos que copie el firmado en <code>/var/lib/sysmanage/macos/SysManage-Full-Disk-Access.mobileconfig</code> en el servidor. Un MDM firma lo que despliega en cualquier caso."
+        },
+        "manual": {
+          "heading": "Concederlo sin un MDM",
+          "open": "En el Mac, abra Ajustes del Sistema, después Privacidad y seguridad y, después, Acceso total al disco.",
+          "python": "Haga clic en <strong>+</strong>, pulse Comando-Mayúsculas-G, introduzca <code>/opt/sysmanage-agent/python/bin/python3.12</code> y haga clic en <strong>Abrir</strong>. Actívelo.",
+          "restate": "Haga lo mismo con <code>/usr/local/sbin/restate</code>.",
+          "check": "En la página del host del Mac en SysManage, haga clic en <strong>Comprobar de nuevo</strong>.",
+          "once": "Esto se hace una vez por Mac: la autorización se mantiene cuando se actualizan el agente y restate."
+        },
+        "report": {
+          "heading": "Cómo lo sabe SysManage",
+          "body": "El agente comprueba si tiene Acceso total al disco abriendo, en modo de solo lectura, un archivo que solo puede abrir un programa con Acceso total al disco, y comunica la respuesta al servidor. Un Mac sin él muestra <strong>Acceso total al disco no concedido</strong> en su página del host, con estos pasos, antes de su primera copia de seguridad y no después de que una termine incompleta."
+        },
+        "nav_cross_platform": "Compatibilidad multiplataforma",
+        "nav_installation": "Instalación"
       }
     },
     "api": {
@@ -18541,6 +18596,15 @@
           "li3": "Exportación del uso para la facturación",
           "li4": "Almacenamiento propio para los inquilinos",
           "link": "Guía de copias de seguridad multiinquilino →"
+        },
+        "tenantkeys": {
+          "desc": "Copias de seguridad cifradas con una clave que solo tiene el inquilino: el operador las almacena pero no puede leerlas, con una copia en custodia sellada opcional y un procedimiento para restaurar a mano.",
+          "li1": "SysManage solo recibe la clave pública",
+          "li2": "Un repositorio nuevo para cada host; los anteriores siguen siendo restaurables",
+          "li3": "Copia en custodia opcional sellada con la clave sin conexión del operador",
+          "li4": "Restauración a mano con restate y la clave del inquilino",
+          "link": "Guía de claves de copia de seguridad en poder del inquilino →",
+          "title": "🔑 Claves de copia de seguridad en poder del inquilino (Enterprise SaaS)"
         }
       },
       "mirror": {
@@ -19054,7 +19118,8 @@
           "mount": "Las claves de copia de seguridad de cada inquilino se guardan en un montaje propio de OpenBAO, <code>sysmanage-backup-&lt;tenant id&gt;</code>, con una directiva propia. Solo el token de ese inquilino tiene la directiva, de modo que el token propio del servidor no puede leer las claves y el token de ningún inquilino puede leer las de otro. SysManage crea el montaje, la directiva y el token cuando se aprovisiona el inquilino o cuando necesita su primera clave, y traslada al montaje por sí solo las claves creadas antes, unas pocas cada vez; hasta que termine el traslado de un inquilino, sus claves anteriores se siguen leyendo donde estaban.",
           "bootstrap": "Para que el servidor pueda crear estos montajes y tokens, ejecute el bootstrap de aprovisionamiento una vez después de actualizar: <code>sudo sysmanage-provision-bootstrap</code> en un servidor instalado desde paquete, o <code>make provision-bootstrap</code> desde una copia del código fuente. Añade los permisos a la directiva de aprovisionamiento del servidor y el rol de token <code>sysmanage-tenant-backup</code> del que se emite el token de cada inquilino. Ese token tiene el mínimo privilegio: solo puede leer el montaje de claves de su propio inquilino, y SysManage lee con él las claves de copia de seguridad de un inquilino, tanto en los pools del proveedor como en el almacenamiento propio del inquilino. Hasta que se ejecute el bootstrap, las claves nuevas se guardan en el montaje compartido bajo la ruta propia del inquilino, como antes.",
           "wait": "Mientras OpenBAO no pueda crear la clave de un host, por ejemplo porque no está disponible, la primera copia de seguridad del host espera y se reintenta en cada pasada: una primera copia de seguridad escrita sin cifrar nunca podría cifrarse después. Sin licencia, la copia de seguridad se realiza igualmente.",
-          "current": "Una copia de seguridad solo comienza después de que el host haya aceptado sus archivos de tareas actuales, incluida la clave de cifrado, y el agente de almacenamiento haya preparado el nuevo repositorio cifrado. Hasta entonces, <strong>Hacer copia de seguridad ahora</strong> espera, y la copia de seguridad comienza por sí sola en cuanto ambos están listos."
+          "current": "Una copia de seguridad solo comienza después de que el host haya aceptado sus archivos de tareas actuales, incluida la clave de cifrado, y el agente de almacenamiento haya preparado el nuevo repositorio cifrado. Hasta entonces, <strong>Hacer copia de seguridad ahora</strong> espera, y la copia de seguridad comienza por sí sola en cuanto ambos están listos.",
+          "tenant_held": "En cambio, un inquilino puede hacer que sus copias de seguridad se cifren con una clave que solo él tiene, de modo que usted las almacena pero no puede leerlas; consulte <a href=\"tenant-backup-keys.html\">Claves de copia de seguridad en poder del inquilino</a>."
         },
         "removal": {
           "title": "Eliminar un inquilino",
@@ -19083,6 +19148,70 @@
           "desc": "Pools de almacenamiento que usted ofrece, una cuota y un directorio propios para cada inquilino, y uso medido para la facturación.",
           "link": "Copias de seguridad multiinquilino →"
         }
+      },
+      "tenantkeys": {
+        "breadcrumb": "Claves de copia de seguridad en poder del inquilino",
+        "escrow": {
+          "file": "Es un archivo en el servidor que solo controla el operador, no una configuración que un administrador del inquilino pueda cambiar en la consola. El servidor vuelve a leerlo cada vez que el archivo cambia.",
+          "intro": "El operador puede ofrecer guardar una copia sellada de la clave secreta de cada inquilino, para el inquilino que pierda la suya. El operador crea un par de claves de custodia en una máquina sin conexión, conserva allí la mitad secreta e indica la mitad pública en <code>sysmanage.yaml</code> en el servidor:",
+          "save": "El inquilino pega el resultado, un bloque <code>-----BEGIN PGP MESSAGE-----</code>, y usa <strong>Guardar copia sellada</strong>. SysManage solo comprueba que esté sellada con la clave de custodia del operador y luego la guarda; el servidor no puede abrirla. Solo puede hacerlo la clave secreta sin conexión del operador.",
+          "tenant": "A continuación, el inquilino abre <strong>Dejar una copia sellada al operador</strong>. Compara la huella digital de la clave de custodia del operador que se muestra allí con la que el operador le dio por otro canal, importa esa clave y ejecuta en su propia máquina el comando que muestra el diálogo, que exporta la clave secreta y la cifra con la clave del operador:",
+          "title": "La copia en custodia opcional",
+          "tradeoff": "<strong>Una copia sellada le da al operador una vía de acceso.</strong> Quien tenga la clave de custodia sin conexión del operador puede abrir la copia y leer las copias de seguridad de ese inquilino. Deje una copia solo si eso es lo que su organización desea, y elimínela con <strong>Eliminar copia sellada</strong> si eso cambia.",
+          "use": "Para usar la copia, el operador la descifra con <code>gpg --decrypt</code> en la máquina sin conexión y devuelve su clave al inquilino, o realiza junto con el inquilino la restauración que se describe más abajo."
+        },
+        "existing": {
+          "change": "Una clave nueva establecida más adelante se usa para las siguientes copias de seguridad de los repositorios que ya están en la clave del inquilino; las instantáneas tomadas antes del cambio siguen necesitando la clave anterior, así que consérvela. <strong>Dejar de usarla para nuevos repositorios</strong> deja como están los repositorios que ya están en la clave: SysManage no puede volver a cifrarlos.",
+          "fresh": "Guardar la clave no vuelve a cifrar nada. Antes de la siguiente copia de seguridad de cada host, SysManage crea para él un <strong>repositorio nuevo</strong> en el mismo almacenamiento, con el nombre del host y <code>-tenant</code> al final, cifrado con la clave del inquilino desde su primer archivo. El repositorio que el host usaba antes se conserva tal como estaba, de solo lectura, y sigue siendo restaurable desde el diálogo <strong>Restaurar archivos</strong> del host como siempre, con las claves que tiene el servicio, hasta que se retire. De ahí se recuperan los archivos respaldados antes del cambio.",
+          "kept": "Un host que todavía conserva un repositorio anterior de un cambio previo, por ejemplo de cuando sus copias de seguridad se cifraron por primera vez, sigue haciendo copias de seguridad donde está hasta que se retire ese repositorio anterior: sus copias de seguridad nunca se detienen. La tarjeta muestra cuántos hosts todavía hacen copias de seguridad en un repositorio que el servicio puede leer.",
+          "title": "Hosts que ya tienen copias de seguridad"
+        },
+        "header": {
+          "subtitle": "En la edición <a href=\"enterprise-saas.html\">Enterprise SaaS</a>, un inquilino puede hacer que sus copias de seguridad se cifren con una clave que solo tiene el inquilino. El operador que ejecuta el servicio almacena esas copias de seguridad pero no puede leerlas. Esta página es para ambas partes: qué tiene cada una, qué ocurre con los hosts que ya tienen copias de seguridad, la copia en custodia opcional y cómo un inquilino restaura a mano.",
+          "title": "Claves de copia de seguridad en poder del inquilino (Enterprise SaaS)"
+        },
+        "holds": {
+          "intro": "El inquilino crea un par de claves en una máquina propia y entrega a SysManage solo la mitad <strong>pública</strong>: una clave OpenPGP que pueda cifrar, o una clave pública poscuántica de restate. SysManage rechaza una clave secreta pegada en su lugar. Para hacer copias de seguridad solo se necesita la clave pública: las copias de seguridad de cada host se cifran con ella en el propio host, y nada que pueda descifrarlas se envía nunca al servidor, se guarda en su base de datos ni se almacena en OpenBAO.",
+          "make": "Para crear una clave OpenPGP con GnuPG en una máquina que controle el inquilino, con una clave primaria RSA 3072 y una subclave de cifrado, y luego exportar la mitad pública para pegarla:",
+          "title": "Qué tiene el inquilino y qué guarda SysManage",
+          "where": "Establezca la clave en la página <strong>Copias de seguridad</strong>, pestaña <strong>Almacenamiento</strong>, en la tarjeta <strong>La clave de copia de seguridad de su organización</strong>, con <strong>Establecer una clave de copia de seguridad</strong>. Para guardarla se necesitan el rol <strong>Administrar Copias de Seguridad</strong> y la casilla <strong>Entiendo que una clave perdida significa copias de seguridad que nadie puede restaurar</strong>. Cuando el correo electrónico está configurado, se avisa a cada administrador de copias de seguridad del inquilino cada vez que la clave se establece, se cambia o se elimina: quien pudiera sustituir la clave podría hacer que las siguientes copias de seguridad fueran ilegibles para el inquilino."
+        },
+        "lost": {
+          "keep": "Guarde al menos dos copias de la clave secreta sin conexión, en lugares separados, y pruebe una restauración a mano poco después de establecer la clave. Mientras no se deje una copia sellada al operador, la tarjeta indica que una clave perdida significa copias de seguridad que nadie puede restaurar.",
+          "title": "Si se pierde la clave",
+          "warning": "<strong>Una clave perdida significa copias de seguridad perdidas.</strong> Sin la clave secreta, y sin una copia sellada en manos del operador, nadie puede restaurar las copias de seguridad cifradas con ella: ni el inquilino, ni el operador, ni SysManage. No hay restablecimiento ni recuperación posible."
+        },
+        "meta_description": "Claves de copia de seguridad en poder del inquilino en la edición multiinquilino: copias de seguridad cifradas con una clave que solo tiene el inquilino, qué puede y qué no puede hacer el operador, la copia en custodia sellada opcional y cómo un inquilino restaura a mano con restate y su propia clave.",
+        "operator": {
+          "can": "<strong>Puede</strong> seguir almacenando las copias de seguridad, depurarlas según la retención del inquilino, medir su tamaño para la facturación, comprobar su estructura sin la clave (cada pack frente a su resumen, ninguna instantánea a la que le falte un pack), sellarlas en el host de almacenamiento y copiarlas fuera del sitio. Nada de eso necesita la clave secreta.",
+          "cannot": "<strong>No puede</strong> leer, restaurar, examinar ni verificar por completo una copia de seguridad cifrada con la clave de un inquilino, y SysManage tampoco. En la consola, la restauración de archivos, la exploración de una instantánea, <strong>Qué cambió</strong>, la comparación de instantáneas, la verificación programada con lectura completa, los simulacros de recuperación, los clones y las reconstrucciones de una copia de seguridad así se rechazan con un mensaje que remite a la restauración a mano.",
+          "lapse": "Si la licencia caduca, las copias de seguridad continúan, ya que la clave pública permanece en la directiva de cada host, y la restauración a mano no necesita nada de SysManage.",
+          "never": "SysManage nunca rota la clave de un inquilino ni crea una clave propia para estas copias de seguridad, y la exportación de claves de emergencia las excluye: no hay ninguna clave en el servidor que exportar.",
+          "root": "Root en el host de almacenamiento solo ve archivos cifrados: el contenido de cada archivo, los índices y la lista de archivos de cada instantánea están todos cifrados con la clave del inquilino. Los tamaños y las fechas siguen siendo visibles.",
+          "title": "Qué puede y qué no puede hacer el operador"
+        },
+        "requirements": {
+          "engine": "El módulo <code>backup_engine</code> de Professional+.",
+          "gnupg": "GnuPG (o restate, para una clave poscuántica) en la máquina donde el inquilino crea y guarda su clave.",
+          "license": "Una licencia Enterprise SaaS, con la multiinquilinidad configurada como se describe en <a href=\"../deployment/multi-tenancy.html\">Implementación de multiinquilinidad</a>. Un servidor de un solo inquilino no ofrece claves en poder del inquilino.",
+          "pq": "Para una clave de inquilino poscuántica, cada host y su host de almacenamiento deben poder usar claves poscuánticas; mientras no puedan, un host que ya tiene copias de seguridad permanece en su repositorio actual y la primera copia de seguridad de un host nuevo espera.",
+          "related": "Consulte también <a href=\"backup-multi-tenancy.html\">Copias de seguridad multiinquilino</a> para los pools y las claves del operador, y <a href=\"fleet-backups-pro.html\">Fleet Backups Pro</a> para el cifrado con claves que tiene el servicio.",
+          "title": "Requisitos"
+        },
+        "restore": {
+          "before": "Los archivos respaldados antes del cambio a su clave están en el repositorio anterior del host y se recuperan, como antes, desde el diálogo <strong>Restaurar archivos</strong> del host en la consola.",
+          "gone": "Si el propio host ya no existe, pida al operador una copia del directorio del repositorio o una concesión de restauración de solo lectura en restate-proxy. Cualquiera de las dos puede entregarse sin riesgo, ya que el repositorio está cifrado con su clave; los mismos comandos lo leen entonces desde la ruta local o desde la dirección y el token de la concesión.",
+          "intro": "SysManage no restaura desde la consola las copias de seguridad cifradas con la clave de un inquilino. El inquilino las restaura en el propio host, como root, con restate y su clave secreta. El host ya tiene lo que necesita para llegar a su repositorio: el archivo de tarea de captura que escribió el agente indica la dirección del repositorio, el token de acceso del host y el certificado en el que confía.",
+          "refused": "Sin <code>--decrypt-with</code>, los mismos comandos se niegan a ejecutarse: el índice de la instantánea no se puede descifrar. Una clave poscuántica se pasa a <code>--decrypt-with</code> de la misma manera, como el archivo <code>.sec</code> que creó <code>restate keygen</code>.",
+          "step_check": "<strong>Compruebe los archivos restaurados y luego copie de vuelta lo que necesite.</strong> restate comprueba cada archivo con el índice de la instantánea a medida que lo restituye, con su propietario, modo y marcas de tiempo.",
+          "step_find": "<strong>Busque la configuración del repositorio.</strong> En el host, la tarea de captura es <code>/etc/restate/jobs.d/&lt;policy id&gt;.capture.conf</code>. Sus líneas <code>repository</code>, <code>repository_token_file</code> y <code>repository_ca_file</code> (o <code>repository_pin_sha256</code>) son lo que usan los comandos siguientes.",
+          "step_key": "<strong>Lleve la clave secreta al host, en memoria.</strong> restate no puede pedir una frase de contraseña, así que entréguele una copia de la clave sin ella: si su clave tiene frase de contraseña, impórtela en un directorio de GnuPG desechable en su propia máquina, quite allí la frase de contraseña con <code>gpg --passwd</code>, exporte la clave y borre ese directorio. Coloque la copia en un directorio que solo root pueda leer, en un sistema de archivos en memoria como <code>/run</code>, y elimine el archivo exportado de su propia máquina.",
+          "step_list": "<strong>Liste las instantáneas</strong> con la clave y la configuración del paso 1.",
+          "step_remove": "<strong>Elimine la clave</strong> del host en cuanto termine la restauración.",
+          "step_restore": "<strong>Vea qué contiene una instantánea y luego restáurela en un directorio de preparación vacío</strong>, no encima de los propios archivos del host. <code>--include</code> limita la restauración a lo que necesite. Si sus instantáneas están firmadas, indique la clave pública del firmante con <code>--trusted-key /etc/restate/keys/&lt;policy id&gt;.trusted.asc</code>; de lo contrario, <code>--allow-unverified</code> restaura una instantánea sin firmar y advierte de que no está firmada.",
+          "title": "Restauración a mano: el procedimiento de restauración del inquilino"
+        },
+        "title": "Claves de copia de seguridad en poder del inquilino (Enterprise SaaS) - SysManage"
       }
     },
     "security": {
@@ -28565,7 +28694,7 @@
         "intro": "macOS instala el paquete desde el espejo. Instala el agente en <code>/opt/sysmanage-agent</code> y registra el demonio de inicio <code>com.sysmanage.agent</code>. Si el Python propio del Mac es anterior a 3.10 (un Mac sin Homebrew tiene el Python 3.9 de Apple), el paquete también descarga una compilación de Python 3.12, comprueba su SHA-256 y la instala en <code>/opt/sysmanage-agent/python</code>.",
         "brew": "Los usuarios de Homebrew pueden instalarlo en su lugar desde el tap de SysManage: <code>brew install bceverly/tap/sysmanage-agent</code>.",
         "brew_first": "En macOS, instale el agente con Homebrew desde la tap de SysManage. Homebrew verifica el SHA-256 del archivo descargado, y las versiones posteriores llegan a través de <code>brew upgrade</code>.",
-        "pkg_checksum": "Sin Homebrew, instale el paquete desde el espejo. Instala el agente en <code>/opt/sysmanage-agent</code> y registra el demonio de inicio <code>com.sysmanage.agent</code>. Si el Python propio del Mac es anterior a 3.10 (un Mac sin Homebrew tiene el Python 3.9 de Apple), el paquete también descarga una compilación de Python 3.12, comprueba su SHA-256 y la instala en <code>/opt/sysmanage-agent/python</code>. Apple no firma ni notariza el paquete, así que compruebe primero su suma de verificación:"
+        "pkg_checksum": "Sin Homebrew, instale el paquete desde el mirror. Instala el agente en <code>/opt/sysmanage-agent</code> y registra el daemon de arranque <code>com.sysmanage.agent</code>. También instala el Python 3.12 que lleva el paquete, para Mac con chip de Apple y Mac con Intel, en <code>/opt/sysmanage-agent/python</code>; las copias de seguridad necesitan Acceso total al disco para él, consulte <a href=\"macos.html\">macOS: firma y Acceso total al disco</a>. Compruebe primero su suma de comprobación; <code>pkgutil --check-signature</code> muestra después quién lo firmó:"
       },
       "windows": {
         "intro": "Descargue el instalador para su arquitectura desde la <a href=\"https://github.com/bceverly/sysmanage-agent/releases/latest\">última versión</a> y ejecútelo como administrador. Use el paquete <code>.exe</code> (<code>sysmanage-agent-X.Y.Z-windows-x64.exe</code>, o <code>-windows-arm64.exe</code> en ARM): instala primero el entorno de ejecución de Visual C++ y Python, después el agente, y registra el servicio <code>SysManageAgent</code>.",

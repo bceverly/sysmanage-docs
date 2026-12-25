@@ -1,0 +1,97 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title data-i18n="docs.agent.macos.page_title">macOS: Signing and Full Disk Access - SysManage Agent</title>
+    <meta name="description" content="How the SysManage agent, its Python and restate are signed on a Mac, and how to give them Full Disk Access once so that backups read every file." data-i18n-attr="content" data-i18n="docs.agent.macos.meta_description">
+    <link rel="stylesheet" href="/assets/css/style.css">
+    <link rel="icon" type="image/svg+xml" href="/assets/images/favicon.svg">
+</head>
+<body data-auto-header="documentation" data-auto-footer>
+    <!-- Header injected automatically by components.js -->
+
+    <main class="docs-main">
+        <div class="container">
+            <div class="docs-breadcrumb">
+                <a href="../" data-i18n="nav.documentation" data-i18n-html>Documentation</a> &gt; <a href="./" data-i18n="agent_docs.section_title" data-i18n-html>Agent</a> &gt; <span data-i18n="docs.agent.macos.crumb">macOS</span>
+            </div>
+
+            <div class="docs-header">
+                <h1 data-i18n="docs.agent.macos.title">macOS: Signing and Full Disk Access</h1>
+                <p data-i18n="docs.agent.macos.intro">How SysManage's programs are signed on a Mac, and how to give them Full Disk Access once, so that backups read every file and the grant lasts across upgrades.</p>
+            </div>
+
+            <div class="docs-content">
+                <section id="signed">
+                    <h2 data-i18n="docs.agent.macos.signed.heading">What is signed</h2>
+                    <p data-i18n="docs.agent.macos.signed.team" data-i18n-html>SysManage's macOS packages are signed with the Apple Developer ID of BCE Associates, Inc., Team ID <code>M2M9W5M6KG</code>, and notarized by Apple. A release built without the signing keys says so in its release notes.</p>
+                    <ul>
+                        <li data-i18n="docs.agent.macos.signed.pkg" data-i18n-html><strong>The agent package</strong> (<code>sysmanage-agent-VERSION-macos.pkg</code>): signed with the Developer ID Installer certificate, notarized and stapled.</li>
+                        <li data-i18n="docs.agent.macos.signed.python" data-i18n-html><strong>The agent's Python:</strong> the package carries its own Python for Apple silicon and Intel Macs, signed under the identifier <code>org.sysmanage.agent.python</code> with the hardened runtime. It is installed in <code>/opt/sysmanage-agent/python</code>. launchd starts it, so it is the program macOS asks about when the agent reads a file.</li>
+                        <li data-i18n="docs.agent.macos.signed.restate" data-i18n-html><strong>restate</strong> (<code>/usr/local/sbin/restate</code>), the backup program, signed under the identifier <code>restate</code>.</li>
+                    </ul>
+                    <p data-i18n="docs.agent.macos.signed.check" data-i18n-html>To check a downloaded package, run <code>pkgutil --check-signature FILE</code>: it names <code>Developer ID Installer: BCE Associates, Inc. (M2M9W5M6KG)</code>.</p>
+                    <p data-i18n="docs.agent.macos.signed.refused" data-i18n-html>The agent checks the same signature before it upgrades itself, and before <strong>Equip for backup</strong> installs restate: a package, or a restate inside one, that SysManage's team did not sign is refused, whatever its checksum.</p>
+                    <p data-i18n="docs.agent.macos.signed.entitlement" data-i18n-html>The agent's Python has one entitlement, <code>com.apple.security.cs.disable-library-validation</code>. The Python libraries the agent uses are installed on the Mac when the agent is installed, from a list of pinned files whose checksums are checked, and they are not signed by SysManage's team. The hardened runtime still protects everything else: the interpreter's own signature, no injected libraries through environment variables, and no debugger attached.</p>
+                </section>
+
+                <section id="why">
+                    <h2 data-i18n="docs.agent.macos.why.heading">Why Full Disk Access</h2>
+                    <p data-i18n="docs.agent.macos.why.body">macOS lets a program read protected files, such as the data of Mail, Messages and Safari, only when someone has given it Full Disk Access, even when the program runs as root. Without it, a backup skips the protected folders and ends incomplete, and the Notes export cannot open the Notes database.</p>
+                    <h3 data-i18n="docs.agent.macos.why.programs">What each program reads, and why</h3>
+                    <ul>
+                        <li data-i18n="docs.agent.macos.why.python" data-i18n-html><strong>The agent's Python</strong> (<code>/opt/sysmanage-agent/python/bin/python3.12</code>): runs the agent, starts backups and runs the Notes export. macOS checks the program that started a backup, so this grant covers the backups the agent starts.</li>
+                        <li data-i18n="docs.agent.macos.why.restate" data-i18n-html><strong>restate</strong> (<code>/usr/local/sbin/restate</code>): reads every file a backup includes when it runs on its own.</li>
+                    </ul>
+                    <p data-i18n="docs.agent.macos.why.lasts">Because both programs are signed, a grant names them by their identifier and Team ID rather than by one build, so it lasts when the agent and restate are upgraded.</p>
+                </section>
+
+                <section id="mdm">
+                    <h2 data-i18n="docs.agent.macos.mdm.heading">Granting it with an MDM</h2>
+                    <p data-i18n="docs.agent.macos.mdm.download" data-i18n-html>Download the Full Disk Access profile from the Mac's host page, or from the <strong>Hosts</strong> tab of the Backups page, and deploy it with your MDM. macOS installs a privacy profile only from an MDM: opened by hand on the Mac, it is refused.</p>
+                    <p data-i18n="docs.agent.macos.mdm.contents" data-i18n-html>The profile grants <code>SystemPolicyAllFiles</code> to both programs, each with the code requirement <code>anchor apple generic and certificate leaf[subject.OU] = "M2M9W5M6KG"</code> and its own identifier.</p>
+                    <ul>
+                        <li data-i18n="docs.agent.macos.mdm.jamf" data-i18n-html><strong>Jamf Pro:</strong> Computers, Configuration Profiles, Upload; choose the file, then set the scope.</li>
+                        <li data-i18n="docs.agent.macos.mdm.intune" data-i18n-html><strong>Microsoft Intune:</strong> Devices, macOS, Configuration, Create, Templates, Custom; upload the file and assign it.</li>
+                        <li data-i18n="docs.agent.macos.mdm.kandji" data-i18n-html><strong>Kandji:</strong> Library, Add new, Custom Profile; upload the file and assign it to a Blueprint.</li>
+                        <li data-i18n="docs.agent.macos.mdm.mosyle" data-i18n-html><strong>Mosyle:</strong> Management, Custom Profiles, Add new profile; upload the file and assign it.</li>
+                    </ul>
+                    <p data-i18n="docs.agent.macos.mdm.signed" data-i18n-html>Each release carries a copy of the profile signed with the Developer ID (<code>SysManage-Full-Disk-Access-VERSION.mobileconfig</code>). The server serves the profile unsigned unless you copy the signed one to <code>/var/lib/sysmanage/macos/SysManage-Full-Disk-Access.mobileconfig</code> on it. An MDM signs what it deploys either way.</p>
+                </section>
+
+                <section id="manual">
+                    <h2 data-i18n="docs.agent.macos.manual.heading">Granting it without an MDM</h2>
+                    <ol>
+                        <li data-i18n="docs.agent.macos.manual.open">On the Mac, open System Settings, then Privacy &amp; Security, then Full Disk Access.</li>
+                        <li data-i18n="docs.agent.macos.manual.python" data-i18n-html>Click <strong>+</strong>, press Command-Shift-G, enter <code>/opt/sysmanage-agent/python/bin/python3.12</code> and click <strong>Open</strong>. Turn it on.</li>
+                        <li data-i18n="docs.agent.macos.manual.restate" data-i18n-html>Do the same for <code>/usr/local/sbin/restate</code>.</li>
+                        <li data-i18n="docs.agent.macos.manual.check" data-i18n-html>On the Mac's host page in SysManage, click <strong>Check again</strong>.</li>
+                    </ol>
+                    <p data-i18n="docs.agent.macos.manual.once">You do this once per Mac: the grant stays when the agent and restate are upgraded.</p>
+                </section>
+
+                <section id="report">
+                    <h2 data-i18n="docs.agent.macos.report.heading">How SysManage knows</h2>
+                    <p data-i18n="docs.agent.macos.report.body" data-i18n-html>The agent checks whether it has Full Disk Access by opening, read-only, a file that only a program with Full Disk Access may open, and it reports the answer to the server. A Mac without it shows <strong>Full Disk Access not granted</strong> on its host page, with these steps, before its first backup rather than after one ends incomplete.</p>
+                </section>
+            </div>
+
+            <div class="docs-footer">
+                <div class="docs-navigation">
+                    <div class="nav-links">
+                        <a href="cross-platform.html" class="nav-link">&larr; <span data-i18n="docs.agent.macos.nav_cross_platform">Cross-Platform Support</span></a>
+                        <a href="installation.html" class="nav-link"><span data-i18n="docs.agent.macos.nav_installation">Installation</span> &rarr;</a>
+                    </div>
+                </div>
+            </div>
+        </div>
+    </main>
+
+    <!-- Footer injected automatically by components.js -->
+    <script src="/assets/js/components.js"></script>
+    <script src="/assets/js/i18n.js"></script>
+    <script src="/assets/js/navbar.js"></script>
+    <script src="/assets/js/main.js"></script>
+</body>
+</html>
