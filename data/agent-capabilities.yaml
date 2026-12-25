@@ -1,0 +1,87 @@
+# Copyright (c) 2024-2026 Bryan Everly
+# Licensed under the GNU Affero General Public License v3.0 (AGPL-3.0).
+# See the LICENSE file in the project root for the full terms.
+#
+# The words of the two generated tables on docs/security/agent-capabilities.html
+# (between <!-- matrix:agentcap-classes --> and <!-- matrix:agentcap-powerful -->
+# markers), kept by hand.  WHICH commands sit in each class, and which commands
+# are deliberately powerful, are not kept here: they come from
+# data/command-policy.yaml, which scripts/build_agentcap.py --sync copies from
+# the code (the agent's command_policy.py and sysmanage's
+# security/command-inventory.yaml).  `make matrix-check` fails when:
+#   * a class in the code has no entry under ``classes`` here, or one here has
+#     no class in the code;
+#   * a deliberately powerful command is in no ``powerful`` row;
+#   * a row names a command the agent does not accept;
+#   * a command the agent accepts has no class and is not under ``wrappers``;
+#   * data/command-policy.yaml differs from the code beside this repository.
+# Fix: `make agentcap-sync`, then edit this file, then `make matrix`,
+# `make i18n-resync` (changed English is retranslated).
+#
+# Every ``text``, ``feature`` and ``switch`` renders with the data-i18n key
+# security_agentcap.classes.<id>, security_agentcap.powerful.<key> and
+# security_agentcap.powerful.<key>_sw.
+
+classes:
+  - id: inventory
+    text: 'Read only: system and hardware information, installed and available packages, available updates, services, processes, users, certificates, compliance evidence, diagnostics and query packs. Always accepted, because SysManage needs it to work.'
+  - id: updates
+    text: 'Install, update and remove packages, release upgrades, package sources and their signing keys, agent updates and Ubuntu Pro. Package installation runs the package''s own installation scripts as root.'
+  - id: system
+    text: 'Services and processes, reboot and shutdown, local users and groups, the hostname, files and certificates, deployment plans, FIPS mode, swap, the clock, and virtual machines and containers.'
+  - id: security
+    text: 'Malware scans, quarantine and restore of files, and network discovery.'
+  - id: scripts
+    text: 'Code the server sends to run: scripts, shell commands, command sequences, configuration management profiles, custom metrics and deployment plans marked as scripts.'
+  - id: backups
+    text: 'Backups, restores, cloud backups and the off-site copy. A restore writes files as root.'
+
+# Commands the agent accepts that carry no class of their own, with why.
+wrappers:
+  generic_command: 'unwrapped before the policy check; the command inside it is classed and checked'
+
+powerful:
+  - key: scripts
+    feature: 'Scripts, saved and scheduled scripts'
+    commands: [execute_script]
+    switch: '<code>script_execution.enabled</code>, off by default. With <code>script_execution.security.require_approval: true</code> the host runs only scripts approved in SysManage.'
+  - key: shell
+    feature: 'Shell commands'
+    commands: [execute_shell]
+    switch: '<code>script_execution.enabled</code>, off by default; refused outright under <code>require_approval</code>.'
+  - key: sequences
+    feature: 'Command sequences'
+    commands: [execute_command_sequence]
+    switch: 'Their shell and wait steps need <code>script_execution.enabled</code>. A whole sequence is refused if any step is malformed.'
+  - key: metrics
+    feature: 'Custom metrics (Professional and above)'
+    commands: [sync_custom_metrics]
+    switch: '<code>script_execution.enabled</code>; none run under <code>require_approval</code>.'
+  - key: config
+    feature: 'Configuration management (Ansible, DSC, Puppet, Salt, Chef)'
+    commands: [apply_config_profile]
+    switch: '<code>config_management.enabled</code>, <strong>on</strong> by default so existing installs keep working. Turn it off on hosts that do not need it. The root helper runs a playbook only from inside a signed command.'
+  - key: plans
+    feature: 'Deployment plans and file deployment'
+    commands: [apply_deployment_plan, deploy_files]
+    switch: 'The root helper checks the server''s signature on each step and file again, and each kind of step can be turned off in its rules. No plan may write the agent''s own files.'
+  - key: packages
+    feature: 'Package installation'
+    commands: [install_package, install_packages]
+    switch: 'The command policy. Names are checked, and a URL or a file path given as a package name is refused.'
+  - key: repos
+    feature: 'Third-party package sources'
+    commands: [add_third_party_repository]
+    switch: 'The command policy, and on unprivileged hosts the helper''s list of directories it may write source files to. Sources that turn off signature checks are refused.'
+  - key: child
+    feature: 'Virtual machines, containers and WSL'
+    commands: [create_child_host]
+    switch: 'The command policy. Guests are created with script execution off.'
+  - key: ca
+    feature: 'Certificate authority trust'
+    commands: [refresh_ca_trust]
+    switch: 'The command policy.'
+  - key: restore
+    feature: 'Restores, and restores onto another host or a new virtual machine'
+    commands: [backup_restore, backup_run]
+    switch: 'The command policy. On the server, a restore of an unsigned snapshot must be acknowledged, and restores can need a second person (Enterprise). A restore never brings back the agent''s own keys or configuration.'

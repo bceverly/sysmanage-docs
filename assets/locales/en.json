@@ -2277,7 +2277,8 @@
           "import": "On the <strong>repository</strong>, in Settings → Server Role, use the <em>Trusted Collector Keys</em> card: give the collector a name, paste the PEM, and click <strong>Import Key</strong>. The imported key is written to <code>/var/lib/sysmanage/airgap/trusted-collectors/&lt;name&gt;.pub</code> and the card lists it with its fingerprint. The keyring holds multiple keys, so you can trust several collectors and rotate keys without downtime.",
           "summary": "The repository will only ingest media signed by a collector it trusts. Trust is established by copying the collector's <em>public</em> key to the repository -- the private signing key never leaves the collector.",
           "title": "Step 2 -- Establish trust (copy & import the public key)",
-          "transfer": "Move the key text to the repository over any channel you trust (it's a public key -- sneakernet, signed email, or an existing trusted ingest all work)."
+          "transfer": "Move the key text to the repository over any channel you trust (it's a public key -- sneakernet, signed email, or an existing trusted ingest all work).",
+          "pq": "The collector also has an ML-DSA-87 (post-quantum) key, <code>collector-ed25519-mldsa.key</code>, and signs every manifest with both keys. Its public key text holds two blocks, the Ed25519 key and then the ML-DSA-87 key: copy and import the whole text, so the repository checks both signatures. A key imported before this change holds only the Ed25519 block and still works; import the collector's key again to add the post-quantum check."
         },
         "backup": {
           "title": "Step 7 -- Back up the air-gapped hosts",
@@ -3267,6 +3268,10 @@
         "crumb_api": "API",
         "crumb_docs": "Documentation",
         "title": "There is no configuration API"
+      },
+      "control_plane_authz": {
+        "title": "Who Can Call It",
+        "p": "Every route below needs the <strong>Manage Tenants</strong> role and answers 403 without it, except <code>GET /api/v1/control-plane/status</code>, which every signed-in user's console asks to decide whether to show the tenant switcher. Without the role, it reports zero tenants and that no provisioner is configured."
       }
     },
     "architecture": {
@@ -4697,7 +4702,8 @@
           "saml_metadata": "anonymous; this server's SP metadata, for the IdP",
           "sso_providers": "anonymous; the server-wide providers (empty without the engine)",
           "sso_session": "exchanges the one-shot hand-off cookie for the session",
-          "login_discover": "anonymous; step one of the login page: the password and the providers an email address may use, decided by its domain alone"
+          "login_discover": "anonymous; step one of the login page: the password and the providers an email address may use, decided by its domain alone",
+          "roles": "Reading or changing providers, their role mappings and the identity-provider settings needs the <strong>Edit User Security Roles</strong> role; without it, the Authentication tab in Settings is hidden. The sign-in page shows only each provider's name, type and start link, to anyone."
         },
         "breadcrumb": "External Identity Providers",
         "fallback": {
@@ -4742,7 +4748,8 @@
           "default": "If no entries match AND a mapping has <code>default_for_unmapped=true</code>, that entry's role is granted as a catch-all (e.g. read-only viewer for anyone who authenticates successfully but isn't in a privileged group).",
           "intro": "Each provider has a per-row mapping table that translates external group identifiers into sysmanage <code>SecurityRole</code> names. Rules:",
           "match": "If any of the user's external groups matches an entry's <code>external_group</code>, the entry contributes its <code>role_name</code>. Multiple matches are unioned.",
-          "title": "External Group → sysmanage Role Mapping"
+          "title": "External Group → sysmanage Role Mapping",
+          "manage_tenants": "Only a user who holds <strong>Manage Tenants</strong> can create or delete a mapping to that role. A mapping that already exists still applies at sign-in, and every sign-in that grants Manage Tenants through a mapping is written to the audit log."
         },
         "title": "External Identity Providers - Professional+ - SysManage",
         "saml": {
@@ -10892,7 +10899,7 @@
           "065": "Windows (Chocolatey)",
           "066": "API Best Practices",
           "067": "Security Considerations",
-          "068": "HTTPS Only: Always use HTTPS repository URLs to prevent man-in-the-middle attacks",
+          "068": "HTTPS Only: Always use HTTPS repository URLs to prevent man-in-the-middle attacks. The agent refuses plain HTTP URLs for FreeBSD, NetBSD, Chocolatey and winget sources.",
           "069": "GPG Keys: Provide GPG keys for all Linux repositories to ensure package verification",
           "070": "Verify Sources: Only add repositories from trusted, verified sources",
           "071": "Admin Only: Repository management requires administrative privileges",
@@ -19718,6 +19725,9 @@
     "mtls4": {
       "ask_now": "The card lists the hosts that present no certificate yet. <strong>Ask these hosts for a certificate now</strong> makes each of their agents request one at once and reconnect to present it, instead of waiting for its daily check. An agent too old to do this is named on the card: update it first.",
       "enforced_refuses": "Under Enforced, a host that holds no certificate is refused on its connection like any other host. Its agent requests one at <code>POST /api/agent/certificate</code>, the one route that serves a host on its host token alone, and reconnects with it. A host that already holds a valid certificate gets a new one only by presenting the old one, so a stolen host token cannot be used to obtain a certificate."
+    },
+    "invitations": {
+      "prereq_admin": "<strong>Administrator access and Manage Tenants</strong> -- only an administrator can send an invitation that grants administrator access, and only a user who holds the <strong>Manage Tenants</strong> role can send one that carries it."
     }
   },
   "features": {
@@ -23279,7 +23289,8 @@
         },
         "identity": {
           "body": "Pinning the certificate that is fetched over the network would, on its own, be trust-on-first-use: an attacker who intercepts the enrollment could present its own certificate and be pinned. The enrollment token cannot close this gap because it is a shared secret that travels over the same channel. SysManage therefore anchors enrollment on each server's long-lived <strong>Ed25519 identity key</strong>, whose <em>private</em> half never leaves the box. Before enrolling, the operator exchanges the two servers' identity <em>public</em> keys out of band (they are public, so any channel works -- the Server Role page shows each key and its fingerprint). During enrollment each side signs the exact certificate it is presenting with its identity private key, and the other side verifies that signature against the pre-shared identity public key before pinning. A man-in-the-middle that swaps a certificate cannot forge the matching signature, so enrollment is refused rather than pinned. This verification is <strong>strict and mandatory</strong>: enrollment fails if an identity key was not pre-registered or the proof does not verify. Because the proof is over the certificate fingerprint, rotating a TLS certificate later is just a re-sign by the same identity key -- no second out-of-band exchange.",
-          "title": "Out-of-band identity verification"
+          "title": "Out-of-band identity verification",
+          "pq": "Each server also has an ML-DSA-87 (post-quantum) identity key beside the Ed25519 one and signs its enrollment proof with both. The identity public key on the Server Role page therefore holds two blocks, the Ed25519 key and then the ML-DSA-87 key: copy the whole text to the peer. When the registered key holds the ML-DSA-87 block, a post-quantum proof that does not verify refuses enrollment. A key registered before this change holds only the Ed25519 block and is still accepted; register the peer's key again to add the post-quantum check."
         }
       }
     },
@@ -24285,7 +24296,8 @@
         "title": "Findings and Decisions",
         "scanner_test": "<strong>Scanner test</strong> -- recorded by SysManage, not decided by you: the file is the EICAR test file, which every antivirus product detects on purpose so that you can check it works. It is never an open finding, is not counted in the totals and never raises an alert, and the scan that saw it shows <em>Scanner test detected</em> as proof that the scanner works. Any other detection in the same file is still a finding of its own.",
         "own_file": "<strong>SysManage's own file</strong> -- recorded by SysManage, not decided by you: a scanner's temporary copy of a file it was reading, or a SysManage rule feed hit on SysManage's own files. Those are the agent's install, state, log and quarantine directories, the server's install and engines, and, in a SysManage source tree, the malware engine's source, tests named for malware or quarantine and an agent checkout's logs. A ClamAV signature, a host antivirus detection or an imported rule on those files is still a finding, and a file merely placed in a folder named after SysManage is not trusted. Open findings like these close by themselves within minutes, with the reason on the Decided tab; one you reopen yourself stays open.",
-        "host_filter": "The <strong>Host</strong> list above the Open findings and Decided tabs shows the findings of one host. It lists every host with findings there, with how many, and keeps the chosen host when you switch tabs."
+        "host_filter": "The <strong>Host</strong> list above the Open findings and Decided tabs shows the findings of one host. It lists every host with findings there, with how many, and keeps the chosen host when you switch tabs.",
+        "rechecked": "A finding is closed as resolved when a scan reads its path and no longer sees it, including when the file or its whole folder was removed. A host that is online with open findings and no scan for a week is scanned again over its usual folders and the folders where the findings were made, so a finding on a file that is gone does not stay open. Open findings of a host that was deleted are closed too, with the reason that the host was deleted. The <em>Malware detected</em> alert raises one alert per host, resolves it when the host has no qualifying finding left, and repeats its notice daily until someone acknowledges it."
       },
       "header": {
         "description": "Is there malware on my fleet? Every managed host can run ClamAV, so each host scans itself -- with ClamAV's own signatures and with a YARA rule feed the server keeps current -- and the server turns the reports into findings you decide on. What could not be checked is stated beside the findings, so a quiet page never pretends to be a clean fleet.",
@@ -24301,7 +24313,8 @@
         "rootkit": "<strong>Rootkit checks</strong> -- chkrootkit and rkhunter, whichever the host has (they can be chosen as a host's antivirus on Linux and the BSDs). They check the whole system, not the scan's paths, and run as root through the agent's sudo rules.",
         "vendor": "<strong>Host antivirus</strong> -- Microsoft Defender on Windows, or Defender for Endpoint on macOS and Linux, and Sophos wherever it is installed, asked to scan the same paths. It only reports here; what it does with a threat is still up to its own settings. CrowdStrike Falcon, SentinelOne, Trellix and Symantec appear on the host's page but are never asked to scan: none has a local scan whose results the agent can read.",
         "read_access": "<strong>Reading every file.</strong> On Linux and the BSDs the agent runs as an unprivileged user, so the rule feed and ClamAV scan through a small root-owned helper the agent's package installs (<code>sysmanage-malware-scan</code>). It reads every file in the scan's paths, home directories and <code>/root</code> included, and it can only scan: it cannot delete, move or quarantine anything. An agent without it (one run from a source checkout) cannot scan files its own user cannot read.",
-        "signature_refresh": "<strong>Fresh signatures.</strong> Before every scan the agent updates the signatures of the scanners it will use: ClamAV with <code>freshclam</code> (a running <code>clamd</code> loads them before the scan starts) and Microsoft Defender with its own update. It does not ask again within an hour of a successful update, or while the update server asks it to wait. A failed update never stops the scan: the scan runs with the signatures the host has and records their date, and a host scanned with a ClamAV database more than three days old is listed as a blind spot."
+        "signature_refresh": "<strong>Fresh signatures.</strong> Before every scan the agent updates the signatures of the scanners it will use: ClamAV with <code>freshclam</code> (a running <code>clamd</code> loads them before the scan starts) and Microsoft Defender with its own update. It does not ask again within an hour of a successful update, or while the update server asks it to wait. A failed update never stops the scan: the scan runs with the signatures the host has and records their date, and a host scanned with a ClamAV database more than three days old is listed as a blind spot.",
+        "signature_refresh_more": "<strong>Other scanners.</strong> Defender for Endpoint on macOS and Linux is updated the same way, with <code>mdatp definitions update</code>. Sophos is not asked to update: it takes its updates from Sophos Central or its own update cache. The SysManage rule feed needs no update on the host: the server sends the current feed with every scan, including the new rules of an engine update installed minutes before."
       },
       "limits": {
         "defender": "On Windows, Microsoft Defender may remove a known-malicious file before a scan reaches it. That is Defender doing its job; the file then simply is not there to report.",
@@ -24354,7 +24367,8 @@
         "scope": "Each policy is for all hosts, the hosts with a tag, or one host, and can be turned off as a whole. <strong>Switch off for...</strong> turns it off for one host or tag inside its scope, and removing that switch turns it back on. Findings already open under a new exclusion stay open until you decide on them.",
         "one_off": "A scan started by hand can also leave paths out, on top of the hosts' exclusion policies.",
         "always_skipped": "The tab also shows, read-only, what every scan <strong>always skips</strong>, so nothing is left out silently: the agent's own files, the scanners' temporary files (a ClamAV temporary file on Linux and the BSDs only when root, the agent or the ClamAV user owns it), and SysManage's own files for the SysManage rule feed (see <em>SysManage's own file</em> below).",
-        "pace": "A schedule can also set the pace of its scans: <strong>Time budget per scan (hours)</strong>, how long one scan of a host reads before it stops and carries on where it stopped at the next run (1 to 168), and <strong>Re-check period (days)</strong>, within which every unchanged shared file is read again (1 to 365). Left empty, each host keeps its own setting from its agent configuration. A scan started by hand, and the daily scan of what a host shares, use the longest time budget and the shortest re-check period of the schedules that are on for that host."
+        "pace": "A schedule can also set the pace of its scans: <strong>Time budget per scan (hours)</strong>, how long one scan of a host reads before it stops and carries on where it stopped at the next run (1 to 168), and <strong>Re-check period (days)</strong>, within which every unchanged shared file is read again (1 to 365). Left empty, each host keeps its own setting from its agent configuration. A scan started by hand, and the daily scan of what a host shares, use the longest time budget and the shortest re-check period of the schedules that are on for that host.",
+        "default_scan": "<strong>Scanned by default.</strong> A host that no schedule names is still scanned once a week over its usual folders, at night in the host's own time zone, or at once when it has never been scanned or is two weeks overdue. To choose when hosts are scanned, add a schedule. To stop these scans for some hosts, add a schedule for them and switch it off: a schedule that is off, or switched off for a host, still counts as your choice."
       },
       "shared": {
         "title": "Network Shares and Shared Data",
@@ -24593,7 +24607,8 @@
         "title": "Frontend Permission Checks"
       },
       "title": "Implementation Details",
-      "upgrade_grants": "The upgrade that adds the <strong>Manage Alerting</strong> and <strong>Manage Provisioning</strong> roles grants both to administrators and to every user who already holds every other role, so nobody loses access they had. Grant them to anyone else in the <strong>Security Roles</strong> section of that user's page under <strong>Users</strong>."
+      "upgrade_grants": "The upgrade that adds the <strong>Manage Alerting</strong> and <strong>Manage Provisioning</strong> roles grants both to administrators and to every user who already holds every other role, so nobody loses access they had. Grant them to anyone else in the <strong>Security Roles</strong> section of that user's page under <strong>Users</strong>.",
+      "manage_tenants": "<strong>Manage Tenants</strong> makes its holder an operator of a multi-tenant server, so only a user who already holds it can give it to someone or take it away, whether in a user's security roles, in an invitation or in an identity-provider group mapping; <strong>Edit User Security Roles</strong> alone is not enough. In the same way, only an administrator can grant or remove administrator rights, including through an invitation."
     },
     "overview": {
       "description": "SysManage has more than 100 individual security roles, grouped by functional area, and each user holds any combination of them. Role-based access control is part of every edition, including Community; roles for features that need a license (for example secrets management) have an effect only where that feature is licensed.",
@@ -29488,7 +29503,9 @@
       "p4": "<strong>The agent identity statement.</strong> Before an agent trusts a changed server certificate, the server signs a statement naming its TLS keys. That statement now also carries an ML-DSA-87 signature from a key the server creates beside its TLS identity key. The agent pins that key the first time it sees it; from then on a certificate change is accepted only with a valid signature from the pinned key, so a forged classical certificate chain alone cannot move an agent to another server.",
       "p5": "<strong>Keep the key with the certificates.</strong> The server's ML-DSA key is <code>server-identity-mldsa.key</code> in the certificates directory, which the server backup already includes. If it is lost, agents that pinned it refuse the next certificate change until they are re-pinned deliberately, the same recovery as for a replaced certificate authority.",
       "planned": "<strong>Backup snapshots</strong> (Professional+) are signed twice where the storage host runs restate and restate-proxy 5.4 or later: with OpenPGP as before, and with ML-DSA-87 and Ed448 in a second signature. A restore checks each signature for which the host has a trusted key. See <a href=\"../professional-plus/fleet-backups-pro.html\">Fleet Backups (Professional+)</a>.",
-      "commands": "<strong>Commands</strong> the server sends to agents carry both signatures too; see <a href=\"#signed-commands\">Signed Commands</a>."
+      "commands": "<strong>Commands</strong> the server sends to agents carry both signatures too; see <a href=\"#signed-commands\">Signed Commands</a>.",
+      "license": "<strong>Licenses</strong> carry an ML-DSA-87 signature beside their classical ECDSA signature, checked against an ML-DSA-87 key compiled into the server. A server older than this check still accepts the new licenses on their ECDSA signature, and until every license in use carries the new signature, a license without it is still accepted.",
+      "p6": "<strong>Release checksums, air-gap media and federation enrollment.</strong> Each release's checksum list, <code>SHA512SUMS.txt</code>, carries an ML-DSA-87 signature beside its build-provenance attestation (see <a href=\"how-we-build.html#verify\">How SysManage Is Built</a>). An air-gap collector signs every media manifest with ML-DSA-87 as well as Ed25519, and each federation server signs its enrollment proof with both. The public keys an operator copies between servers now hold two blocks: the Ed25519 key, then the ML-DSA-87 key. For now a manifest or proof with only the Ed25519 signature is still accepted, so older collectors and peers keep working; one whose ML-DSA-87 signature does not verify is always refused."
     },
     "title": "Planning the Move to Post-Quantum Cryptography",
     "why": {
@@ -30644,7 +30661,7 @@
       "title": "Cross-Compiling, in Plain Words",
       "p1": "Cross-compiling means building, on one kind of machine (here Linux on x86_64), programs that run on another kind, such as FreeBSD on riscv64. It takes minutes where an emulator took hours. But nothing built this way can run on the build machine, so each step below is there to catch what a native build would have caught by itself.",
       "sysroot": "<strong>The operating system's own files.</strong> The compiler is clang, with the lld linker. What it compiles against (the headers, the C library and the system libraries) is the operating system's own published base system: FreeBSD's <code>base.txz</code>, and NetBSD's <code>base</code> and <code>comp</code> sets. We use the oldest supported minor release of each major version (FreeBSD 14.5 and 15.1, NetBSD 10.1 and 11.0), because a program built for it also runs on the later minor releases of that major version.",
-      "pins": "<strong>Every source download checked against two digests.</strong> The build stops unless a download matches both digests written in the repository: the one its upstream publishes, and our own SHA-512 of the same bytes. For FreeBSD's <code>base.txz</code> the upstream digest is the SHA-256 in the release's <code>MANIFEST</code>; NetBSD publishes SHA-512 for its sets, so there our own digest is a SHA-256. CPython's SHA-256 comes from python.org, and OpenSSL's is accepted only with a good OpenPGP signature from one of OpenSSL's release keys. libffi's SHA-256 is the one GitHub publishes for the release file. SQLite and libyaml publish none, so we computed theirs (SQLite's after checking its published SHA3-256). The build tools from PyPI are pinned by PyPI's SHA-256 and our SHA-512; pip's <code>--require-hashes</code> accepts a file when either one matches, so the build downloads them, checks both digests itself, and only then installs them, offline. The Rust toolchain is a pinned nightly that rustup checks against its manifest. The exception is the Python packages the agent itself needs: they are downloaded from PyPI over HTTPS when the runtime is built, at the newest versions its requirements allow, with no pinned checksum.",
+      "pins": "<strong>Every source download checked against two digests.</strong> The build stops unless a download matches both digests written in the repository: the one its upstream publishes, and our own SHA-512 of the same bytes. For FreeBSD's <code>base.txz</code> the upstream digest is the SHA-256 in the release's <code>MANIFEST</code>; NetBSD publishes SHA-512 for its sets, so there our own digest is a SHA-256. CPython's SHA-256 comes from python.org, and OpenSSL's is accepted only with a good OpenPGP signature from one of OpenSSL's release keys. libffi's SHA-256 is the one GitHub publishes for the release file. SQLite and libyaml publish none, so we computed theirs (SQLite's after checking its published SHA3-256). The build tools from PyPI are pinned by PyPI's SHA-256 and our SHA-512; pip's <code>--require-hashes</code> accepts a file when either one matches, so the build downloads them, checks both digests itself, and only then installs them, offline. The Rust toolchain is a pinned nightly that rustup checks against its manifest. The Python packages the agent itself needs are pinned the same way: each is locked to an exact version with PyPI's SHA-256 and our SHA-512 (<code>requirements-lock.txt</code>), checked against both digests after the download, and installed offline.",
       "baseline": "<strong>Each processor's baseline, pinned and checked.</strong> Every compile is told the oldest processor it must run on: rv64gc for riscv64, armv8-a for aarch64 and POWER8 for powerpc64le. It is never left to the compiler's default: the clang we build with defaults riscv64 to a newer profile with vector instructions, and FreeBSD 14.5 on riscv64 runs rv64gc only, so in testing the first such instruction crashed the program. Every build checks that the C compiler and the Rust compiler target nothing beyond the baseline. On riscv64 it also checks every binary file it built and fails on anything outside rv64gc. On aarch64 and powerpc64le the binaries are not scanned, because OpenSSL there carries faster code paths that it chooses at run time after asking the processor what it supports, and a scan cannot tell those from a mistake; the compiler checks cover everything that is compiled.",
       "parity": "<strong>Compared with a native build.</strong> The result is compared with what a native build from the same pins and requirements would install: the same Python modules, and every package the requirements resolve to. A missing package fails the build, and every other difference is listed in the build log with its reason.",
       "smoke": "<strong>Run on the real operating system.</strong> A smoke test then boots the real release for that processor in a virtual machine (emulated, and limited to 60 minutes), unpacks the runtime and runs its self-test: every program and library links only to the base system or to the runtime itself, a virtual environment can be made, every module imports with warnings treated as errors, Python's <code>ssl</code> and <code>cryptography</code> both report OpenSSL 3.5, and, where the network allows, a real TLS handshake negotiates the post-quantum group <code>X25519MLKEM768</code>.",
@@ -30710,7 +30727,8 @@
       "pins": "<strong>The pins.</strong> Every version and checksum named on this page is in the agent's and the server's repositories: <code>installer/bsd-python/pins</code> (CPython, OpenSSL, SQLite and libffi), <code>installer/cross/pins</code> (libyaml and the Rust toolchain), <code>installer/cross/targets</code> (each target's base system archive, its digests and its processor baseline), <code>installer/cross/build-sudo.sh</code>, <code>installer/cross/build-pkg.sh</code>, and <code>installer/cross/tools.txt</code>, <code>build-backends.txt</code> and <code>cross-backends.txt</code> for the build tools. Each source pin has both digests, with a comment saying where the upstream one came from, and <code>installer/bsd-python/digests.sh</code> is the check that holds a download to both.",
       "scripts": "<strong>The build itself.</strong> The scripts under <code>installer/cross/</code> and <code>installer/bsd-python/</code>, and the release workflow that runs them, are public in the open-source repositories, so you can read every step, or run it yourself on a Linux x86_64 machine.",
       "record": "<strong>On the installed system.</strong> The private Python's <code>SYSMANAGE-RUNTIME</code> file, and the private <code>sudo</code>'s <code>SYSMANAGE-SUDO</code> file, say what was built, from what, and how.",
-      "engines": "The Professional+ engines are the exception: their source and their build workflow are private. What you can rely on there is that a server loads only engine bundles signed with our keys."
+      "engines": "The Professional+ engines are the exception: their source and their build workflow are private. What you can rely on there is that a server loads only engine bundles signed with our keys.",
+      "pqlist": "<strong>Signed checksum list.</strong> Each server, agent and Professional+ release also carries <code>SHA512SUMS.txt</code>, the SHA-512 of every file in it, and <code>SHA512SUMS.txt.pq.sig</code>, an ML-DSA-87 (post-quantum) signature over that list. Check the signature with OpenSSL 3.5 or later and the release public key, <code>https://sysmanage.org/keys/sysmanage-release-mldsa87.pem</code>, then check the files against the list: <code>openssl base64 -d -A -in SHA512SUMS.txt.pq.sig -out SHA512SUMS.txt.sig</code>, then <code>openssl pkeyutl -verify -pubin -inkey sysmanage-release-mldsa87.pem -rawin -in SHA512SUMS.txt -sigfile SHA512SUMS.txt.sig</code>, then <code>sha512sum -c --ignore-missing SHA512SUMS.txt</code>. A release made before this signature existed has no <code>.pq.sig</code> file; for it, the build-provenance attestation is the signature."
     },
     "next": {
       "title": "Related Pages",
@@ -31055,7 +31073,8 @@
       "title": "The Command Classes",
       "updates": "Install, update and remove packages, release upgrades, package sources and their signing keys, agent updates and Ubuntu Pro. Package installation runs the package's own installation scripts as root.",
       "fig_refused_alt": "A host page with the Refused by this host's command policy banner",
-      "fig_refused": "A host whose own configuration file accepts only inventory commands and security scans: its page names the classes it accepts and lists the reboot, the script and the package installation it refused."
+      "fig_refused": "A host whose own configuration file accepts only inventory commands and security scans: its page names the classes it accepts and lists the reboot, the script and the package installation it refused.",
+      "generated": "The command names in these tables are read from the agent's source code, and a check fails when the page and the code disagree."
     },
     "crumb": "What the Agent Can and Cannot Do",
     "lead": "Every kind of command the agent accepts, what it runs as, which features are powerful on purpose, and the switches on the host that keep them off.",
@@ -31120,7 +31139,8 @@
       "windows": "Windows",
       "windows_how": "It already has them, as on the root platforms."
     },
-    "title": "What the Agent Can and Cannot Do"
+    "title": "What the Agent Can and Cannot Do",
+    "th_commands": "Commands"
   },
   "security_arch": {
     "boundaries": {
@@ -31300,7 +31320,7 @@
     },
     "backup": {
       "p1": "An encrypted backup policy has its own key pair (RSA-3072). Hosts and storage hosts receive only the public key, so they can write backups they cannot read. The secret key is kept in OpenBAO, under the tenant's own path. For a restore the agent fetches it once, over the encrypted connection, keeps it in a file only root can read and removes it when the restore ends. Keys are replaced with a new pair every 365 days by default, and older keys are kept while any backup still needs them.",
-      "p2": "An administrator holding both backup roles can export the secret keys, sealed to a key of their own, for safekeeping outside SysManage. Do that, and keep the export with OpenBAO's escrowed files: a backup whose secret key is lost cannot be restored by anyone. On a multi-tenant server the operator can reach every tenant's backup keys; keys held only by the tenant are planned.",
+      "p2": "An administrator holding both backup roles can export the secret keys, sealed to a key of their own, for safekeeping outside SysManage. Do that, and keep the export with OpenBAO's escrowed files: a backup whose secret key is lost cannot be restored by anyone. On a multi-tenant server the operator can reach every tenant's backup keys, unless the tenant holds its own key (see <a href=\"../professional-plus/tenant-backup-keys.html\">Tenant-Held Backup Keys</a>).",
       "title": "Backup Keys (Professional and Above)"
     },
     "bao": {
@@ -31389,7 +31409,7 @@
     },
     "vendor": {
       "engine": "<strong>The engine signing key</strong> (Ed25519, with ML-DSA-87 alongside) signs every licensed engine and plugin bundle when it is built. Its public keys are compiled into the server, so a key beside the modules can never vouch for them; changing it ships as a server release. Where it is kept, so that one compromised build machine is not enough to publish a signed engine, is still being decided.",
-      "license": "<strong>The license key</strong> signs license files. The server fetches the matching public key from the license service the first time it needs it and keeps a copy, but it accepts only a key whose fingerprint is pinned in the server release: any other key, offered by the license service or found in the copy on disk, is refused, so a new license key ships as a server release. A key file the operator names in <code>license.public_key_path</code> is used as is. A license decides which engines and features a server may use; it cannot make a server load an engine that is not signed.",
+      "license": "<strong>The license key</strong> signs license files. Each license file also carries an ML-DSA-87 signature, which the server checks against a post-quantum key compiled into the server release; a license issued before that signature was added is still accepted on its classical signature for now. The server fetches the matching public key from the license service the first time it needs it and keeps a copy, but it accepts only a key whose fingerprint is pinned in the server release: any other key, offered by the license service or found in the copy on disk, is refused, so a new license key ships as a server release. A key file the operator names in <code>license.public_key_path</code> is used as is. A license decides which engines and features a server may use; it cannot make a server load an engine that is not signed.",
       "packages": "<strong>The package repository key</strong> signs the SysManage package repositories. Its public key is published with the installation instructions, and your package manager checks every package against it.",
       "title": "Keys the Vendor Holds"
     }

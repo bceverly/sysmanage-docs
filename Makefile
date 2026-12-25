@@ -1615,7 +1615,14 @@ matrix: $(VENV_ACTIVATE)
 
 matrix-check: $(VENV_ACTIVATE)
 	@$(PYTHON) scripts/build_matrix.py --check
-.PHONY: matrix matrix-check
+
+# The command tables of docs/security/agent-capabilities.html come from the
+# code: copy the agent's command policy classes and sysmanage's command
+# inventory into data/command-policy.yaml (needs both repositories beside this
+# one), then `make matrix`.  matrix-check fails when the copy is stale.
+agentcap-sync: $(VENV_ACTIVATE)
+	@$(PYTHON) scripts/build_agentcap.py --sync --check-source
+.PHONY: matrix matrix-check agentcap-sync
 
 # The Download page (download/index.html) from data/downloads.yaml: every link
 # checked against the current server and agent releases before it goes on the
@@ -1819,9 +1826,10 @@ endif
 lint-semgrep-packs: $(SUPPLY_SEMGREP_DEP)
 	@$(SUPPLY_PY) scripts/run_semgrep_packs.py --semgrep $(SUPPLY_SEMGREP)
 
-SUPPLY_DEPTRY_ARGS := scripts --requirements-files requirements-dev.txt
+SUPPLY_DEPTRY_ARGS := scripts --config deptry.toml --requirements-files requirements-dev.txt
 SUPPLY_VULTURE_ARGS := scripts screenshots --min-confidence 80 --exclude "*/.venv/*,*/node_modules/*"
 SUPPLY_MYPY_ARGS :=
-# Already at zero (2026-12-14): a new finding fails.
-SUPPLY_GATING := vulture
+# Already at zero (2026-12-14; osv and deptry 2026-12-25, deptry's exceptions in
+# deptry.toml): a new finding fails.
+SUPPLY_GATING := vulture osv deptry
 include supply-chain.mk

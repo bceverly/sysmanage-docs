@@ -18,9 +18,11 @@ NAME is ``editions`` (capability x edition, with availability),
 ``platforms`` (capability x operating system), ``releases`` (operating
 system x release x architecture x install method), ``edition-summary``
 (a short count per edition for marketing pages), ``parity`` (the agent's
-features on every platform, from data/parity.yaml -- see build_parity.py)
-or ``bundled`` (what the packages bundle and why, from
-data/bundled-components.yaml -- see build_bundled.py).
+features on every platform, from data/parity.yaml -- see build_parity.py),
+``bundled`` (what the packages bundle and why, from
+data/bundled-components.yaml -- see build_bundled.py), or ``agentcap-classes``
+and ``agentcap-powerful`` (the agent's command classes and its deliberately
+powerful features, from the code -- see build_agentcap.py).
 Every label carries a ``data-i18n`` key under ``matrix.*`` (``parity.*``
 for the last), so `make i18n-resync` handles the words like any other page.
 
@@ -38,6 +40,7 @@ from pathlib import Path
 import yaml
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))
+import build_agentcap  # noqa: E402  pylint: disable=wrong-import-position
 import build_bundled  # noqa: E402  pylint: disable=wrong-import-position
 import build_parity  # noqa: E402  pylint: disable=wrong-import-position
 
@@ -264,6 +267,10 @@ BUILDERS = {
     "parity": build_parity.parity_tables,
     # What the packages bundle, from data/bundled-components.yaml.
     "bundled": build_bundled.bundled_tables,
+    # The agent's command classes and powerful features, from the code
+    # (data/command-policy.yaml + data/agent-capabilities.yaml).
+    "agentcap-classes": build_agentcap.classes_table,
+    "agentcap-powerful": build_agentcap.powerful_table,
 }
 
 
@@ -329,7 +336,8 @@ def main() -> int:
     args = parser.parse_args()
     data = yaml.safe_load(DATA.read_text(encoding="utf-8"))
     errors = (validate(data) + build_parity.validate(build_parity.load())
-              + build_bundled.validate(build_bundled.load()))
+              + build_bundled.validate(build_bundled.load())
+              + build_agentcap.validate(build_agentcap.load(), build_agentcap.load_words()))
     if errors:
         print(f"ERROR: {DATA.relative_to(REPO)} is not valid:")
         for line in errors:
@@ -355,6 +363,8 @@ def main() -> int:
             if not args.check:
                 page.write_text(new, encoding="utf-8")
     if args.check and build_parity.check_source(build_parity.AGENT_MATRIX):
+        return 1
+    if args.check and build_agentcap.check_source():
         return 1
     if args.check and stale:
         print("ERROR: these pages no longer match data/capabilities.yaml:")
