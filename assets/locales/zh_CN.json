@@ -18648,7 +18648,7 @@
           "host": "<code>host_id</code> -- 运行同步计划的代理。磁盘树位于该主机上的 <code>{mirror_root_path}/{name}</code>。",
           "intro": "每个镜像都是 <code>mirror_repository</code> 表中由管理员管理的行。常见字段：",
           "name": "<code>name</code> -- 简短标识（slug），用作磁盘上的子目录名称。包含路径遍历字符的名称会被拒绝。",
-          "pm_specific": "每个包管理器字段：APT 使用 <code>suite</code> + <code>components</code> + 可选的 <code>signing_key_url</code> ； DNF 使用 <code>repoid</code> + 可选 <code>gpgkey_url</code> ； zypper 使用 <code>repo_alias</code> ； pkg 使用可选的 <code>release</code> （例如 <code>FreeBSD:14:amd64</code> ）。",
+          "pm_specific": "每个包管理器字段：APT 使用 <code>suite</code> + <code>components</code> + 可选的 <code>signing_key_url</code> ； DNF 使用 <code>repoid</code> + 可选 <code>gpgkey_url</code> ； zypper 使用 <code>repo_alias</code> ； pkg 使用可选的 <code>release</code> （例如 <code>FreeBSD:14:amd64</code> ）。 两个密钥 URL 都必须使用 https，并且密钥绝不会通过普通 http 获取，即使经过重定向也不会。",
           "tier": "<code>network_tier</code> -- 自由格式标签（例如 <em> us-east </em> 、 <em> edge </em> ），让客户端选择最近的镜像。",
           "title": "Per-镜像 配置",
           "upstream": "<code>upstream_url</code> -- 您同步的公共镜像。"
@@ -18904,7 +18904,8 @@
           "title": "后量子密钥",
           "body": "足够大的量子计算机可能破解 RSA 密钥，而保存多年的备份，尤其是异地备份，正是有人现在复制、以后再读取的目标。因此，在启用加密或轮换密钥时，SysManage 创建的每个新密钥都会尽可能采用后量子密钥：每个文件的密钥同时用 ML-KEM-1024 和 X448 封装，只要其中任一种不被攻破就依然安全。这无需任何设置：它会自动进行，完成后主机的<strong>已加密</strong>标签会显示<strong>已加密，后量子</strong>。",
           "needs": "只有当接触该仓库的每台机器都能使用后量子密钥时才会创建它：主机运行 restate 5.1 或更高版本，其存储主机运行 restate 和 restate-proxy 5.6.0.15 或更高版本，且各自配有最新的代理；如果目标有异地副本，其存储主机也须如此。以这种方式封装的第一个文件会标记该仓库，之后较旧的 restate 会拒绝该仓库。restate 5.6.0.15 是第一个能够为存储主机保持为仅追加的仓库添加该标记的版本，而 SysManage 准备的每个仓库都是如此。SysManage 服务器还需要具备 ML-KEM-1024 的加密库（其下为 OpenSSL 3.5 或更高版本）。在这些条件全部满足之前，新密钥仍为 OpenPGP，服务器会记录原因，下一次轮换时会再次尝试。",
-          "move": "要迁移已经加密的主机，请轮换其密钥：新的备份使用后量子密钥封装，较早的备份仍使用之前的 OpenPGP 密钥封装，并继续用这些密钥恢复，因为恢复时会提供主机曾经持有的所有密钥。之后，加密面板中的<strong>迁移较早的备份</strong>会用后量子密钥重新封装较早的文件，而不重写其数据。主机通过 restate-proxy 重新包装每个文件的密钥，而将仓库保持为仅追加且受保护状态的存储主机会亲自将每个重新包装的文件放置到位，并保留其所有者、模式和标志。随后仅用后量子密钥重新读取这些备份，此后才能删除仍保存着旧的 RSA 包装密钥的撤销日志。迁移期间发生变化的文件会被拒绝并报告，再次开始迁移会从停止的地方继续。当主机或其存储主机上的 restate 还无法做到这一点时，面板会说明需要先升级什么。异地副本不会被重新封装。应急密钥导出包含这两种：OpenPGP 密钥以 <code>.asc</code> 结尾，后量子密钥以 <code>.sec</code> 结尾，使用时需要 restate 5.1 或更高版本。",
+          "move": "要迁移已经加密的主机，请轮换其密钥：新的备份使用后量子密钥封装，较早的备份仍使用之前的 OpenPGP 密钥封装，并继续用这些密钥恢复，因为恢复时会提供主机曾经持有的所有密钥。之后，加密面板中的<strong>迁移较早的备份</strong>会用后量子密钥重新封装较早的文件，而不重写其数据。主机通过 restate-proxy 重新包装每个文件的密钥，而将仓库保持为仅追加且受保护状态的存储主机会亲自将每个重新包装的文件放置到位，并保留其所有者、模式和标志。随后仅用后量子密钥重新读取这些备份，此后才能删除仍保存着旧的 RSA 包装密钥的撤销日志。迁移期间发生变化的文件会被拒绝并报告，再次开始迁移会从停止的地方继续。当主机或其存储主机上的 restate 还无法做到这一点时，面板会说明需要先升级什么。另一台存储主机上的异地副本会一直使用旧密钥，直到您使用<strong>迁移副本</strong>；在备份仅凭后量子密钥即可读回之后，面板会为它提供此操作：每个快照都会再次复制到那里，只发送每个文件的新文件头，不发送任何私钥，其存储主机暂存的文件会在那里放置到位，并由检查确认那里的每个文件都是后量子的。这需要两台存储主机上都有 restate 和 restate-proxy 6.0.0.10 或更高版本。如果之后副本仍含有旧密钥，面板会说明原因：其代理暂存但未放置到位的文件（再次迁移会将其放置到位），或者此主机已不再拥有的快照（按名称列出，您可以在副本上清理它们，或使用旧私钥通过其代理为其更换密钥；在此之前，只有它们使用的数据包仍保留旧密钥）。应急密钥导出包含这两种：OpenPGP 密钥以 <code>.asc</code> 结尾，后量子密钥以 <code>.sec</code> 结尾，使用时需要 restate 5.1 或更高版本。",
+          "offsite": "<strong>异地云副本会跟随迁移。</strong>迁移较早的备份会重写每个被重新封装文件的头部，因此云副本的下一次夜间上传会重新发送这些文件。迁移开始之前，面板会说明其费用：发送多少数据、使用哪种存储类别以及保留多久。不会从归档中读回任何内容，因此没有取回费用；不会提前删除任何内容，因此没有提前删除费用。迁移之前的上传仍包含旧密钥；它们会留在存储桶中直到保留期结束，届时存储桶的生命周期规则会将其删除，面板会给出该日期以及现在手动删除它们的费用。只有在您确认已阅读这些内容后，迁移才会开始。在备份仅凭后量子密钥即可读回之后，<strong>开始新的异地完整副本</strong>会在当晚的增量副本之外上传存储库数据集的新完整副本，使最新的还原点不再需要任何旧的上传；其费用会先显示，面板会显示它是在等待、正在上传、失败（会在下一次上传时重试）还是已完成。主机会保留其旧密钥，因此从旧上传进行还原仍可正常进行，即使没有许可证也是如此。在 restate 6.0.0.10 之前进行的迁移会使数据包的校验和过期，因此尽管数据可以完整读回，存储主机上的无密钥检查仍会把已迁移的数据包报告为已损坏。存储主机运行 restate 6.0.0.10 或更高版本后，会统计过期的校验和、重新写入并检查存储库，面板会显示结果。",
           "clone": "<strong>克隆到虚拟机</strong>目前还无法使用以后量子密钥封装的快照，因为克隆启动所用的安装程序只读取 OpenPGP 密钥。SysManage 只提供在主机密钥变为后量子密钥之前创建的快照，并拒绝迁移当前密钥为后量子密钥的主机。"
         }
       },
@@ -19743,13 +19744,13 @@
       "pkg_col_does": "这个包做了什么",
       "pkg_deb_platform": "Ubuntu, Debian",
       "pkg_deb_command": "<code>sudo apt update &amp;&amp; sudo apt install --only-upgrade sysmanage</code>",
-      "pkg_deb_does": "为升级而停止服务器，并保持其停止状态。不进行迁移。打印剩余的两个步骤：迁移，然后重启。",
+      "pkg_deb_does": "如果服务器原本在运行（或已启用），则应用迁移并重新启动它。存在 <code>/etc/sysmanage/no-auto-migrate</code> 时两者都不做：服务器保持停止，并打印剩余的两个步骤（先迁移，再启动）。",
       "pkg_rhel_platform": "RHEL 系列（Copr）",
       "pkg_rhel_command": "<code>sudo dnf upgrade sysmanage</code>",
-      "pkg_rhel_does": "如果服务器正在运行，则重启它，不进行迁移。新版本在旧模式下运行，直到您进行迁移。",
+      "pkg_rhel_does": "如果服务器原本在运行，则应用迁移并重新启动它。存在 <code>/etc/sysmanage/no-auto-migrate</code> 时两者都不做，并说明需要运行什么。",
       "pkg_suse_platform": "openSUSE",
       "pkg_suse_command": "<code>sudo zypper refresh &amp;&amp; sudo zypper update sysmanage</code>",
-      "pkg_suse_does": "更新后重启服务器（openSUSE的默认设置，除非<code>DISABLE_RESTART_ON_UPDATE=yes</code>在<code>/etc/sysconfig/services</code>中设置），不进行迁移。",
+      "pkg_suse_does": "如果服务器原本在运行，则应用迁移并重新启动它。若 <code>/etc/sysconfig/services</code> 中设置了 <code>DISABLE_RESTART_ON_UPDATE=yes</code>，则只迁移，重启交由您完成；存在 <code>/etc/sysmanage/no-auto-migrate</code> 时两者都不做。",
       "pkg_fbsd_platform": "FreeBSD",
       "pkg_fbsd_command": "安装新的<code>sysmanage-X.Y.Z.pkg</code>，按照<a href=\"../server/installation.html\">安装指南</a>进行",
       "pkg_fbsd_does": "删除旧版本会停止服务器；新版本既不会启动服务器，也不会执行迁移。请以 root 身份使用 <code>sysmanage-migrate</code> 进行迁移，然后运行 <code>service sysmanage start</code>。OpenBAO 作为 <code>sysmanage_openbao</code> 服务运行；升级会自动沿用旧的 <code>openbao_enable</code> 设置。",
@@ -19760,7 +19761,7 @@
       "pkg_win_command": "<code>winget upgrade --id sysmanage.sysmanage --exact</code>，或者运行新的MSI安装程序",
       "pkg_win_does": "自行应用迁移并启动 <code>SysManageServer</code>。如果迁移失败，服务器仍会启动并显示迁移横幅，失败信息会连同需要重新运行的命令一起写入安装日志和应用程序事件日志（来源 SysManage，事件 1001）。",
       "h_migrate": "应用迁移并重启",
-      "migrate_intro": "在Linux上，升级包后：",
+      "migrate_intro": "在 Linux 上，如果软件包没有完成这些步骤（存在 <code>/etc/sysmanage/no-auto-migrate</code>，或服务器原本未运行）：",
       "migrate_what": "<code>sysmanage-migrate</code> 以 <code>sysmanage</code> 用户身份、针对 <code>/etc/sysmanage.yaml</code> 运行服务器自带的迁移工具：先是引导数据库的注册表链、共享链和租户链，然后是每个租户数据库。它只会向前迁移。<code>--dry-run</code> 显示将要运行的内容，<code>--no-tenants</code> 跳过租户数据库，<code>--tenants-only</code> 只运行租户数据库。",
       "migrate_restart": "<strong>迁移后请重启，即使服务器已经在运行。</strong>因模式过旧而在启动时被拒绝的 Professional+ 引擎，只有在服务器再次启动时才会加载。如果您在服务器运行期间进行了迁移，黄色横幅会变为“重新启动 SysManage 以加载 Pro+ 引擎”，在您重启之前，这些引擎的功能将保持关闭。有关该横幅，请参阅<a href=\"../administration/maintenance.html\">维护</a>。",
       "migrate_verify": "然后检查 <code>/api/health</code> 和 <code>/api/health/db</code> 是否正确响应，无迁移横幅显示，且主机在代理重新连接后变为活动状态。",
@@ -20549,6 +20550,11 @@
     },
     "invitations": {
       "prereq_admin": "<strong>管理员访问权限和管理租户</strong> -- 只有管理员才能发送授予管理员访问权限的邀请，只有持有<strong>管理租户</strong>角色的用户才能发送包含该角色的邀请。"
+    },
+    "agent_helper_rules": {
+      "h": "根帮助程序规则中的新部分",
+      "p1": "每种 root 操作在 <code>sysmanage-agent-helper.json</code> 中都有自己的部分，没有对应部分的操作会被拒绝。当升级带来新的操作种类时，会自动为您添加其部分：软件包运行 <code>sysmanage-agent-helper upgrade-rules</code>，当某个操作需要该部分时，帮助程序也会这样做。只会添加文件中从未有过的部分，使用软件包提供的默认值，原来的文件会以 <code>sysmanage-agent-helper.json.bak-</code> 加时间的名称保存在旁边。文件中已有的内容不会改变，您删除的部分不会被重新添加，没有 <code>\"version\"</code> 行的文件保持原样。",
+      "p2": "要让某个操作保持关闭，请在其部分中设置 <code>\"enabled\": false</code>，而不是删除该部分。要手动添加新部分，请以 root 身份运行："
     }
   },
   "ent": {
@@ -21239,7 +21245,8 @@
       "intro": "一个 Professional+ 服务器在运行时交换引擎更新。每个服务器进程每隔几分钟检查是否有比当前运行版本更新的引擎版本，无论是下载的还是手动安装的，并将其加载到旧版本旁边：正在运行的请求继续使用旧版本完成，新请求则使用新版本，没有任何东西会重启。管理员可以看到带有“Pro+ 引擎已更新无需重启”的横幅，该横幅列出了每个引擎及其旧版和新版。刷新页面以获取引擎的最新界面。",
       "refused": "当无法应用更新时，正在运行的版本将继续使用，并且横幅“Pro+ 引擎更新未应用”将说明原因：等待数据库迁移完成、需要更新的 SysManage 服务器、签名验证失败或加载失败。",
       "memory": "旧版本在切换后仍保留在服务器进程的内存中，因为仍在使用的库不能从正在运行的进程中移除。对于漏洞引擎而言，每个进程大约占用 2 到 3 MB 的空间。一旦旧版本累积到 64 MB 或最旧版本超过一天，则服务器会在安静时刻替换该进程。它首先启动新进程，并在新进程开始服务请求后才停止旧进程，因此不会丢失任何请求；连接到旧进程的代理会重新连接。调度任务执行期间从不中断进程。使用 SQLite 的服务器中没有任何内容会被替换，重启可以释放内存。",
-      "settings": "设置，在 <code>license:</code> 中的 <code>sysmanage.yaml</code> 下：<code>engine_swap_check_minutes</code>（默认值为 3），<code>engine_swap_drain_seconds</code>（运行中的请求保留旧版本的时间，以秒计，默认值为 600 秒），<code>engine_recycle_mb</code>（默认值为 64），<code>engine_recycle_hours</code>（默认值为 24），<code>engine_recycle_quiet_minutes</code>（等待安静时刻的时长，默认值为 30 秒）和 <code>engine_recycle</code>（<code>false</code> 关闭进程替换功能）。",
+      "settings": "这些设置位于<strong>设置 → 配置 → Pro+ 引擎更新</strong>，并存储在数据库中：<code>engine_swap_check_minutes</code>（默认 3）、<code>engine_swap_drain_seconds</code>（正在运行的请求保留旧版本、直到旧版本释放其数据库连接的时间，默认 600）、<code>engine_recycle_mb</code>（默认 64）、<code>engine_recycle_hours</code>（默认 24）、<code>engine_recycle_quiet_minutes</code>（等待空闲时机的时间，默认 30）以及 <code>engine_recycle</code>（关闭后不再替换进程；从下次启动起生效）。<code>sysmanage.yaml</code> 中 <code>license:</code> 下仍设置的值会一直使用，直到在此处保存新值。审计日志会记录每次更改。",
+      "unavailable": "当许可证服务器没有您许可证所含引擎的、适用于此服务器平台和 Python 版本的构建时，管理员会看到横幅“尚无适用于此服务器构建的 Pro+ 引擎”。它列出每个引擎和平台，并说明已安装的版本是否继续使用；构建一经发布即会安装。绝不会改用旧构建：在 FreeBSD、OpenBSD 和 NetBSD 上，引擎针对每个 Python 版本分别构建，因此使用没有构建的 Python 版本的服务器会等待构建。同一列表也在 <code>GET /api/v1/license/module-compat</code> 的 <code>unavailable_engines</code> 中。",
       "restart_rare": "仅当无法复制更新进行加载时（例如磁盘空间不足）才需要重新启动。此时会出现带有“引擎更新已下载：请重启 SysManage 以应用它们”的横幅，并列出受影响的引擎，然后按照下面所述的方式进行重启。",
       "button_title": "立即重新启动 SysManage",
       "button": "如果 SysManage 软件包安装了重启助手，横幅上会有 <strong>立即重新启动 SysManage</strong> 按钮。确认后，SysManage 会在大约一分钟内重新启动：代理会自动重新连接，服务器上正在进行的工作会被中断，服务器带着新引擎恢复后页面会重新加载。审计日志会记录每个请求以及发出请求的管理员。",
@@ -23660,6 +23667,7 @@
           "title": "离线身份验证",
           "pq": "每个服务器在 Ed25519 身份密钥之外还有一个 ML-DSA-87（后量子）身份密钥，并用两者为其注册证明签名。因此 Server Role 页面上的身份公钥包含两个块：先是 Ed25519 密钥，然后是 ML-DSA-87 密钥。请将完整文本复制到对等方。当已注册的密钥包含 ML-DSA-87 块时，验证失败的后量子证明会导致注册被拒绝。在此更改之前注册的密钥只包含 Ed25519 块，仍被接受；再次注册对等方的密钥即可加上后量子检查。"
         },
+        "transport_pin": "<strong>固定的 TLS。</strong> 在使用 HTTPS 的部署中，每台服务器还会在 <code>/api/v1/federation/transport-pin</code> 发布一份声明，列出它提供的 TLS 密钥，并用其联合证书和 ML-DSA-87 身份密钥签名。对端会用它固定的证书和身份密钥检查该声明，并在发送任何请求字节之前，拒绝密钥未列在声明中的任何 TLS 连接。无法验证的后量子签名会导致连接被拒绝；早于此更改的对端，或使用仅含 Ed25519 的身份密钥注册的对端，会凭经典签名被接受。",
         "intro": "联合流量双向认证。注册建立信任材料；每次后续同步和推送都基于此。",
         "rotation": {
           "body": "重新运行注册（或通过 {{c1}} 将站点迁移到不同的协调器）替换承载令牌和重置证书----防止过期令牌继续在旧协调器上触发的关键步骤。从协调器中删除站点会清除其凭据，使已注销的站点无法再进行身份验证。",
@@ -25745,12 +25753,12 @@
         "description": "<strong>调度和排除</strong>选项卡包含两种策略。两者都被计划并由SysManage执行，每一次扫描仍然通过主机的代理进行，因此其发现结果会传回服务器：",
         "exclusion": "<strong>从扫描中排除路径</strong> -- 所有覆盖的主机无论是手动启动还是按计划执行的扫描都忽略的路径。ClamAV会自己跳过它们；任何其他检查在其中报告的内容都会被丢弃。使用它来存储安全工具自己的检测样本，例如测试文件。",
         "one_off": "手动启动的扫描也可能遗漏路径，再加上主机的排除策略。",
-        "schedule": "<strong>按计划扫描</strong> -- 每天、每周或每月特定时间（UTC）进行，或者使用cron表达式。 在那个时间点，服务器开始对政策覆盖的主机执行常规扫描作业；每次扫描都会等待其主机的维护窗口，就像其他命令一样。 服务器在停机期间错过的计划，会在恢复后立即运行一次，而不是每隔一个未到期的时间运行一次。 <strong>立即运行</strong> 会立即启动它。",
+        "schedule": "<strong>按计划扫描</strong> -- 在 UTC 的某个时间每天、每周或每月运行，或使用 cron 表达式。到那个时间，服务器会对策略覆盖的主机启动一个普通扫描作业。扫描只读取文件，因此维护窗口不会推迟它：请选择适合这些主机的时间。服务器停机期间错过的计划会在服务器恢复后运行一次，而不是每错过一次就运行一次。<strong>立即运行</strong> 会立即启动它。",
         "scope": "每条策略适用于所有主机，带有标签的主机或单个主机，并且可以作为一个整体关闭。 <strong>关闭...</strong> 会将其关闭为范围内的单个主机或标签，而删除该开关则重新启用它。在新的排除下已打开的发现将保持开放，直到您对其做出决定。",
         "title": "调度和排除",
         "always_skipped": "该选项卡还以只读方式显示每次扫描<strong>始终跳过</strong>的内容，确保没有任何内容被悄悄排除：代理自身的文件、扫描器的临时文件（在 Linux 和 BSD 上，ClamAV 临时文件仅在其所有者为 root、代理或 ClamAV 用户时跳过），以及针对 SysManage 规则源的 SysManage 自身文件（参见下文的 <em>SysManage 自身的文件</em>）。",
         "pace": "计划还可以设置其扫描的节奏：<strong>每次扫描的时间上限（小时）</strong>，即一次主机扫描在停止前读取的时长，停止后会在下次运行时从停止处继续（1 到 168）；以及<strong>重新检查周期（天）</strong>，在此期间每个未更改的共享文件都会被重新读取（1 到 365）。留空时，每台主机保留其代理配置中自身的设置。手动启动的扫描以及对主机共享内容的每日扫描，会使用该主机上已开启的计划中最长的时间上限和最短的重新检查周期。",
-        "default_scan": "<strong>默认扫描。</strong> 未被任何计划包含的主机仍会每周扫描一次其常用文件夹，扫描在主机所在时区的夜间进行；如果主机从未扫描过或已逾期两周，则立即扫描。要选择何时扫描主机，请添加计划。要停止对某些主机的这些扫描，请为它们添加计划并将其关闭：已关闭的计划，或对某台主机关闭的计划，仍算作您的选择。"
+        "default_scan": "<strong>默认扫描。</strong> 未被任何计划包含的主机仍会每周扫描一次其常用文件夹，扫描在主机所在时区的夜间进行；如果已逾期两周，则任何时间都会扫描。从未完整扫描过的主机会在上线后几分钟内进行首次扫描；如果该扫描未完成（例如 ClamAV 仍在安装时），会在几小时后重试，之后间隔越来越长。当主机的维护窗口关闭时（在打开的窗口内，扫描可在任何时间开始），以及在收集主机指标的情况下主机 CPU 繁忙时，这些扫描会等待。要选择何时扫描主机，请添加计划。要停止对某些主机的这些扫描，请为它们添加计划并将其关闭：已关闭的计划，或对某台主机关闭的计划，仍算作您的选择。"
       },
       "shared": {
         "title": "网络共享和共享数据",
@@ -26585,7 +26593,10 @@
       "intro": "当已配置 OpenBAO（<code>vault.enabled</code>）且无法连接或已封印时，在所有版本中，拥有 <strong>启动 Vault</strong> 或 <strong>停止 Vault</strong> 权限的用户会在每个页面顶部看到一条错误横幅。其标题说明是哪种情况：<strong>无法连接机密存储 OpenBAO</strong> 或 <strong>机密存储 OpenBAO 已封印</strong>。",
       "features": "横幅会列出在 OpenBAO 恢复之前 SysManage 无法读取或存储的内容，只列出您的许可证包含的部分：已存储的 SSH 密钥和证书、自动化脚本机密、用于 macOS 更新的 Mac 卷所有者密码、等待审批的 Ubuntu Pro 密钥、备份加密密钥和异地副本凭据、用于 iCloud 备份的 Apple ID 密码、动态机密租约，以及集成和身份提供方凭据。",
       "pending": "当有自动化机密正在等待从 OpenBAO 中删除时，横幅还会显示其数量：作为单独的警告，或在 OpenBAO 也不可用时作为额外的一行。OpenBAO 接受删除后，它们会被自动删除。请参阅<a href=\"../professional-plus/automation-engine.html#secret-parameters\">机密参数与 OpenBAO</a>。",
-      "behavior": "浏览器标签页可见时，横幅每分钟检查一次。它无法关闭，当 OpenBAO 恢复且没有等待中的删除时会自行消失。其 <strong>OpenBAO 设置</strong> 按钮会打开 <strong>设置 → 集成</strong>，OpenBAO 卡片会在那里显示详细信息。若要在无人查看控制台时收到通知，请使用 <a href=\"../professional-plus/alerting.html#secret-store\">机密存储 (OpenBAO) 不可用</a> 警报条件。"
+      "behavior": "浏览器标签页可见时，横幅每分钟检查一次。它无法关闭，当 OpenBAO 恢复且没有等待中的删除时会自行消失。其 <strong>OpenBAO 设置</strong> 按钮会打开 <strong>设置 → 集成</strong>，OpenBAO 卡片会在那里显示详细信息。若要在无人查看控制台时收到通知，请使用 <a href=\"../professional-plus/alerting.html#secret-store\">机密存储 (OpenBAO) 不可用</a> 警报条件。",
+      "errors": "在其他所有需要 OpenBAO 的地方，失败的操作都会说明原因，而不是报告一般错误：消息会说明机密存储 (OpenBAO) 无法连接或已封印，并请管理员先启动或解封 OpenBAO，然后再重试。在 OpenBAO 停止期间无法读取的密钥或密码会显示为暂时不可用，而不是已删除。",
+      "log": "服务器日志也会记录故障，因此即使当时没有人打开控制台，之后也能查到：当 OpenBAO 无法连接或被封印时，记录一条警告，并列出无法使用的功能；故障持续期间每 15 分钟记录一次提醒；恢复后记录一条包含故障时长的信息。同一检查还会在解封材料未确认已保存或已更改时记录警告，并每天重复一次，直到有人确认。",
+      "probe": "对于无法登录的监控系统，当 OpenBAO 正在提供机密或未配置时，<code>GET /api/health/secrets</code> 返回 HTTP 200；当它无法连接或已封印时，返回 HTTP 503。它只报告可用或不可用，并根据缓存 30 秒的检查结果作答，因此频繁轮询不会给 OpenBAO 带来负载。<code>/api/health</code> 仍是存活检查，在 OpenBAO 故障期间不会改变。"
     }
   },
   "secure_installation": {
@@ -27228,7 +27239,7 @@
         "step5": "<strong>验证：</strong>验证所有系统正常运行",
         "step6": "<strong>回滚计划：</strong>准备回滚程序以备需要",
         "title": "更新程序",
-        "step4_pkg": "<strong>更新：</strong> 升级软件包（在Ubuntu上运行<code>sudo apt upgrade</code>），然后运行<code>sudo sysmanage-migrate</code>并重启服务"
+        "step4_pkg": "<strong>更新：</strong>升级软件包（Ubuntu 上为 <code>sudo apt upgrade</code>）。升级会迁移并重启正在运行的服务器；存在 <code>/etc/sysmanage/no-auto-migrate</code> 时，请自行运行 <code>sudo sysmanage-migrate</code> 并重启服务"
       },
       "tasks": {
         "daily": {
@@ -27575,7 +27586,8 @@
         "title": "Ubuntu（通过 Launchpad PPA）",
         "intro": "SysManage 服务器发布在 <code>ppa:bceverly/sysmanage</code> Launchpad PPA 中，适用于 Ubuntu 22.04 LTS、24.04 LTS 和 26.04 LTS。这是运行服务器的推荐方式。",
         "what": "软件包将服务器安装到 <code>/opt/sysmanage</code>，并将其 Python 依赖项下载到该目录下的专用环境中，因此主机在安装期间需要能够访问互联网。它还会创建 <code>/etc/sysmanage.yaml</code>，其中包含为本次安装生成的机密，并安装和解封 OpenBAO，以及配置 nginx。SysManage 服务会被启用，但在您完成<a href=\"#after-installing\">安装后</a>中的步骤之前保持停止状态。",
-        "upgrade": "后续版本通过 <code>sudo apt upgrade</code> 获取。升级会保留您的配置和数据库，并打印之后需要运行的两条命令：数据库迁移和服务重启。",
+        "python": "<strong>服务器的 Python。</strong> 服务器需要链接 OpenSSL 3.5 或更新版本的 Python 3.11 或更新版本，这样它自身的出站连接（许可证检查、模块下载、联合）才会使用后量子密钥交换。系统的 Python 符合条件时，软件包使用它；否则会把代理所用的同一个固定 Python 3.12 构建安装到 <code>/opt/sysmanage/python</code>，并用其 SHA-256 校验。升级会把现有服务器迁移到它上面。没有互联网访问时，请在安装前把气隙介质中的 Python 归档放到 <code>/opt/sysmanage/installer/python</code>；否则将使用系统的 Python，这些连接仍为经典方式。",
+        "upgrade": "后续版本通过 <code>sudo apt upgrade</code> 获取。升级会保留您的配置和数据库；如果服务器原本在运行（或已启用），升级会自动应用数据库迁移并重新启动服务器。若要自己完成这些步骤，请在升级前创建 <code>/etc/sysmanage/no-auto-migrate</code>：这样升级会让服务器保持停止状态，并打印两条命令：<code>sudo sysmanage-migrate</code>，然后是 <code>sudo systemctl start sysmanage</code>。",
         "arch": "软件包为 amd64、arm64、ppc64el 和 s390x 构建，涵盖列出的每个发行版。ppc64el 和 s390x 软件包还包含 PyPI 未针对这些处理器发布的 Python wheel 包。在 riscv64 上，请改为从 SysManage APT 仓库安装（见下方的 Debian 选项卡）：PPA 不构建 riscv64。",
         "riscv64_move": "在 riscv64 上从 PPA 安装的服务器会停留在 3.15 版本，这是 PPA 为 riscv64 构建的最后一个版本。要将其迁移到 SysManage APT 仓库，请用 <code>sudo add-apt-repository --remove ppa:bceverly/sysmanage</code> 删除 PPA，用下方 Debian 选项卡中的命令添加该仓库，然后运行 <code>sudo apt update</code> 和 <code>sudo apt upgrade</code>。升级会保留您的配置和数据库。"
       },
@@ -27620,6 +27632,7 @@
       "windows": {
         "intro": "从版本发布页面下载 <code>sysmanage-X.Y.Z-windows-x64.msi</code>（ARM 上为 <code>sysmanage-X.Y.Z-windows-arm64.msi</code>），并以管理员身份运行。它会将服务器安装到 <code>C:\\Program Files\\SysManage Server</code>，并注册 <code>SysManageServer</code>、<code>SysManageNginx</code> 和 <code>SysManageOpenBAO</code> 服务。nginx 在安装过程中下载，使用前会校验其 SHA-256。",
         "start": "服务器保持停止状态。完成<a href=\"#after-installing\">安装后</a>中的步骤后，在管理员 PowerShell 中运行 <code>Set-Service SysManageServer -StartupType Automatic</code>、<code>Start-Service SysManageServer</code> 和 <code>Restart-Service SysManageNginx</code> 启动它。",
+        "upgrade": "<strong>升级。</strong> 以相同方式运行新的安装程序。升级会保留 nginx 的配置、证书和日志。替换文件期间 nginx 会停止，配置测试通过后会重新启动。",
         "winget": "服务器也发布到了 winget:<code>winget install sysmanage.sysmanage</code> 会安装同一个 MSI。",
         "intro_winget": "在 Windows 上，使用 winget 安装服务器，该服务器会检查安装程序的 SHA-256 与其清单进行匹配。它将服务器安装在 <code>C:\\Program Files\\SysManage Server</code> 中并注册 <code>SysManageServer</code>、<code>SysManageNginx</code> 和 <code>SysManageOpenBAO</code> 服务。nginx 在安装过程中下载，并在使用前对其 SHA-256 进行检查。",
         "direct": "要手动安装MSI文件，下载<code>sysmanage-X.Y.Z-windows-x64.msi</code>（或<code>-windows-arm64.msi</code>用于ARM）及其<code>.sha512</code>从发布页面。MSI文件未进行代码签名，因此Windows会显示未知出版商警告；首先比较校验和，然后从管理员PowerShell中运行它："
@@ -29410,7 +29423,7 @@
     "backups": {
       "p1": "备份是大多数部署中保存时间最长的机密，因此在“现在收集，日后解密”面前最为重要。如今 restate 仓库中的每个文件（每个包、索引和快照）都是一条独立的 OpenPGP 消息：其内容用对称会话密钥加密，而该会话密钥用策略的 RSA-3072 密钥封装。对称加密在量子计算机面前依然强固；每个会话密钥的 RSA-3072 封装则不然。",
       "p2": "异地副本已经额外添加了一层自己的对称 AES-256-GCM 加密，可以抵御量子计算机。请参阅<a href=\"../professional-plus/fleet-backups-pro.html\">主机群备份（Professional+）</a>。",
-      "planned": "<strong>后量子密钥（Professional+）：</strong>只要接触该存储库的每台机器都支持（存储主机上为 restate 和 restate-proxy 5.6.0.15 或更高版本），新的备份密钥就会同时使用 ML-KEM-1024 和 X448 封装。<strong>尚不支持：</strong>用后量子密钥重新封装现有存储库及其异地副本和 Deep Archive 副本中的较早文件；在此之前，这些文件保留其以 RSA 封装的密钥。重新封装已归档的副本将需要先将其取回，这会产生取回费用和提前删除费用。请参阅<a href=\"../professional-plus/fleet-backups-pro.html\">主机群备份（Professional+）</a>。",
+      "planned": "<strong>后量子密钥（Professional+）：</strong>只要接触该存储库的每台机器都支持（存储主机上为 restate 和 restate-proxy 5.6.0.15 或更高版本），新的备份密钥就会同时使用 ML-KEM-1024 和 X448 封装。之后，<strong>迁移较早的备份</strong>会用后量子密钥重新封装现有存储库中的旧文件，异地云副本会随下一次上传跟进；费用会在迁移开始前显示，并且不会取回或提前删除任何归档副本，因此迁移之前的上传会保留旧密钥直到其保留期结束。另一台存储主机上的异地副本通过<strong>迁移副本</strong>进行迁移，这需要两台存储主机上都有 restate 和 restate-proxy 6.0.0.10 或更高版本；在此之前，它仍保留其旧文件的 RSA 包装密钥。请参阅<a href=\"../professional-plus/fleet-backups-pro.html\">主机群备份（Professional+）</a>。",
       "title": "备份"
     },
     "browsers": {
@@ -29430,7 +29443,7 @@
     },
     "checklist": {
       "agents": "<strong>升级代理。</strong> 显示未知的运行在过时的代理上。一个在升级到 3.16 后仍保持经典模式的主机位于 FIPS 模式下，使用从 ports 树构建的 FreeBSD 代理，或者位于检查 TLS 的设备后面（见浏览器和中间件）。",
-      "backups": "<strong>规划备份密钥的更换。</strong>将每台存储主机上的 restate 和 restate-proxy 升级到 5.6.0.15 或更高版本，并轮换每台已加密主机的密钥，使新的备份以后量子密钥封装。列出在重新封装可用后需要重新封装较早文件的存储库，以及异地副本和 Deep Archive 副本，并为已归档副本的取回费用和提前删除费用做好预算。",
+      "backups": "<strong>规划备份密钥的更换。</strong>将每台存储主机上的 restate 和 restate-proxy 升级到 5.6.0.15 或更高版本，并轮换每台加密主机的密钥，使新的备份用后量子密钥封装。然后在了解其在异地云副本中的费用后，在每台主机上使用<strong>迁移较早的备份</strong>。迁移之前的云副本上传会保留旧密钥直到其保留期结束，另一台存储主机上的异地副本则会保留旧密钥，直到您使用<strong>迁移副本</strong>（两台存储主机上都需要 restate 和 restate-proxy 6.0.0.10 或更高版本）。",
       "banner": "<strong>关注横幅。</strong>它统计过去 7 天内出现过、仍为传统方式或未报告的已批准主机，因此停机更久的主机不会拖住它。",
       "inventory": "<strong>进行盘点。</strong>升级服务器并打开主机列表。密钥交换列会显示哪些主机是后量子、传统或未知。",
       "refuse": "<strong>启用“拒绝传统连接”。</strong>当横幅显示所有主机都是后量子时，在<strong>设置 -&gt; 配置</strong>中启用，并且要从一个本身以后量子密钥交换连接的浏览器进行操作。确认之前，请检查所有将被排除的主机。",
@@ -29490,8 +29503,8 @@
       "intro": "一个连接能否实现后量子，取决于两端的 TLS 库：服务器上是 nginx 的库，每台主机上是代理所用 Python 的库。在真实系统上的测量结果：",
       "notyet_detail": "3.16 之前的代理：在它们仍然可以连接时升级它们。FIPS 模式的主机（见下文）。使用 FreeBSD 的代理或服务器，而不是 SysManage 的包，它链接了 FreeBSD 14 的 OpenSSL 3.0。直到 <code>sysmanage-nginx</code> 安装之前的一行中的服务器。尚未测试过 LibreSSL 4.3 的 OpenBSD 7.9 代理（OpenSSL 3.0）。",
       "notyet_label": "尚不具备能力",
-      "planned_detail": "用后量子密钥重新封装现有备份存储库及其异地副本和 Deep Archive 副本中的较早文件（见备份）。",
-      "planned_label": "计划中",
+      "planned_detail": "将另一台存储主机上的异地副本迁移到后量子密钥，以及重新写入早先的迁移所留下的过期数据包校验和，需要存储主机上有 restate 6.0.0.10 或更高版本（请参阅备份）。",
+      "planned_label": "需要 restate 6.0.0.10",
       "server_detail": "链接 OpenSSL 3.5 或更高版本的 nginx(例如 Ubuntu 26.04, Debian 13, RHEL 10, Alpine 3.22 及更高版本、openSUSE Leap 16、macOS 上的 Homebrew,以及其捆绑 nginx 带有 OpenSSL 3.5 的 Windows 服务器)。OpenBSD 自带的 nginx 通过 LibreSSL 协商后量子密钥交换,但既不能报告也不能强制要求它,因此 OpenBSD 服务器使用 <code>sysmanage-nginx</code>。",
       "server_label": "目前已具备能力的服务器",
       "th_detail": "详情",
@@ -30679,7 +30692,7 @@
     },
     "python": {
       "title": "私有 Python",
-      "linux": "<strong>Linux、macOS 和 Windows。</strong>如果系统自带的 Python 无法进行后量子密钥交换，或者版本过旧，代理会带上一个固定版本的 python-build-standalone 构建：Python 3.12.16 搭配 OpenSSL 3.5.10，服务器在 Linux 上也会带上同样的构建。每一个都仅在其 SHA-256 匹配时安装。在 Linux 和 macOS 上，这是通过询问系统的 Python 来决定的，而不是依据手工维护的版本列表，因此随着旧版本结束支持，捆绑它的软件包会越来越少。Windows 安装程序始终携带它：代理为 Python 3.12.16，服务器为 Python 3.13.18，两者都搭配 OpenSSL 3.5.10。",
+      "linux": "<strong>Linux、macOS 和 Windows。</strong>如果系统自带的 Python 无法进行后量子密钥交换，或者版本过旧，代理会带上一个固定版本的 python-build-standalone 构建：Python 3.12.16 搭配 OpenSSL 3.5.10，服务器在 Linux 和 macOS 上也会带上同样的构建。每一个都仅在其 SHA-256 匹配时安装。在 Linux 和 macOS 上，这是通过询问系统的 Python 来决定的，而不是依据手工维护的版本列表，因此随着旧版本结束支持，捆绑它的软件包会越来越少。Windows 安装程序始终携带它：代理为 Python 3.12.16，服务器为 Python 3.13.18，两者都搭配 OpenSSL 3.5.10。",
       "bsd": "<strong>FreeBSD 和 NetBSD。</strong>python-build-standalone 不发布 BSD 构建，因此我们从源代码构建私有 Python：CPython 3.12.16，链接了 OpenSSL 3.5.10、SQLite 3.54.1 和 libffi 3.8.3，并为目标平台编译代理所需的每个 Python 包。它在 FreeBSD 上安装在 <code>/usr/local/lib/sysmanage-agent/python</code> 下，在 NetBSD 上安装在 <code>/usr/pkg/lib/sysmanage-agent/python</code> 下，其 <code>SYSMANAGE-RUNTIME</code> 文件记录了其中包含的内容。",
       "th_release": "版本和处理器",
       "th_python": "Python",
@@ -30757,6 +30770,14 @@
       "media": "<strong>可移动介质同样如此。</strong> 隔离网络覆盖包的安装程序让每个引擎和插件都经过相同的检查，因此更旧或被篡改的覆盖包无法替换服务器正在运行的内容。",
       "license": "<strong>许可证密钥。</strong> 用于验证许可证的公钥同样内置于服务器中：提供其他密钥的许可证服务器，或任何冒充许可证服务器的对象，都会被拒绝。",
       "mismatch": "当检查失败时，正在运行的引擎继续运行，并且不会安装任何内容。拒绝信息会写入服务器日志和审计日志，管理员会看到附带原因的 <strong>Pro+ 引擎更新未应用</strong> 通知。"
+    },
+    "guards": {
+      "title": "每次发布的其他检查",
+      "intro": "除了上面介绍的固定来源之外，服务器和代理的每次发布还要经过以下检查：",
+      "openbao": "<strong>用两个摘要检查 OpenBAO 下载。</strong> 每个下载 OpenBAO（密钥代理）的安装程序都会将压缩包与其项目发布的 SHA-256 以及我们对相同字节计算的 SHA-512 进行比对，这两个值都写在安装程序中，任一不符即拒绝。Linux 软件包的辅助程序不再依赖同一发布中的校验和文件。",
+      "pythonlock": "<strong>每周通过拉取请求重新锁定 Python 软件包。</strong> 服务器和代理的 Python 软件包固定为确切版本，每个文件都带有 PyPI 发布的 SHA-256 和我们自己的 SHA-512。每周一次，一个作业会重新解析这些软件包，只采用已发布至少七天的版本，并打开一个拉取请求，对每项变更进行评级：如果 OSV 漏洞数据库列出了新版本修复的公告，则评为安全修复，否则评为主版本、次版本或补丁更新。测试通过后，由人工合并。",
+      "behavior": "<strong>新的风险行为会阻止发布。</strong> 在发布服务器或代理版本之前，<code>malcontent</code> 工具会将其源代码以及 Debian 和 RPM 软件包与上一个已发布的版本进行比较。新加入的高或严重级别行为，例如打开反向 shell 或更改系统安全设置，会阻止发布，除非仓库中有文件说明为何这是预期行为。",
+      "egress": "<strong>部分构建作业中阻止出站连接。</strong> Harden-Runner 会记录公共仓库中每个由 GitHub 托管的构建作业连接到哪里。连接目标已清楚的作业（例如发布检查）现在会阻止一份简短的 GitHub 和 PyPI 地址列表之外的所有连接；其他作业在弄清其流量之前仍然只做记录。"
     }
   },
   "bundled": {
@@ -31049,6 +31070,14 @@
       "ci_container_images": {
         "name": "使用消化值固定工作流程中的容器镜像",
         "used": "不满意、二进制格式、构建工具包、签名、半语法检查和测试镜像在持续集成中"
+      },
+      "rcodesign": {
+        "name": "rcodesign（apple-codesign；在 Linux 上进行 macOS 代码签名和公证）",
+        "used": "在 Linux 上为代理的 macOS 安装包签名：其中每个程序的代码签名、安装程序签名、Apple 公证以及票据装订；从不随产品发布。"
+      },
+      "bomutils": {
+        "name": "bomutils mkbom（在 Linux 上生成 macOS 安装包的物料清单）",
+        "used": "在 Linux 上构建代理的 macOS 安装包时写入其文件清单（Bom）；从固定版本的源代码构建，从不随产品发布。"
       },
       "komac": {
         "name": "Komac（提交 winget 清单）",
