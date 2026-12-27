@@ -20542,7 +20542,8 @@
       "h": "root 輔助程式的伺服器與主機",
       "p1": "當代理以 <code>sysmanage-agent</code> 使用者身分執行時，其 root 輔助程式 <code>sysmanage-agent-helper</code> 會在部署步驟、套件安裝或其他已簽署的 root 作業之前再次檢查伺服器的簽章。它只信任一個伺服器身分，該身分在代理註冊時記錄，同時記錄的還有本主機在 SysManage 中的 ID。只有當伺服器是為本主機簽署時，它才會執行已簽署的命令：為其他主機簽署的命令會被拒絕並記錄到日誌中，即使簽署的是同一台伺服器。",
       "p2": "兩者都保存在只有 root 能變更的檔案中，即 <code>/var/lib/sysmanage-agent-helper</code> 中的 <code>trust.json</code>（在 FreeBSD、NetBSD、OpenBSD 和 macOS 上為 <code>/var/db/sysmanage-agent-helper</code>）；代理自己的帳戶無法變更它們。升級以較早版本註冊的主機時，套件會從代理的資料庫記錄主機的 ID。如果代理日誌顯示 root 輔助程式尚未記錄本主機的 ID，請以 root 身分執行以下命令，也可以在其後加上 SysManage 中該主機的 ID：",
-      "p3": "如果主機在 SysManage 中被刪除後重新註冊，或現在向另一台伺服器回報，輔助程式會拒絕其命令，直到 root 將其重設。請以 root 身分執行以下命令，然後重新啟動代理，代理會再次記錄伺服器和主機。如果您在 <code>sysmanage-agent-helper.json</code> 的 <code>playbooks</code> 區段設定了 <code>server_identity_sha256</code> 或 <code>host_id</code>，請改為在那裡修改。"
+      "p_rebind": "如果主機在 SysManage 中被刪除後又在同一台伺服器上重新註冊，輔助程式會自動跟隨它使用新的 ID（代理 3.16.1.52 及更新版本）。代理會向伺服器請求一份為主機新 ID 簽署的聲明，將輔助程式從已刪除主機的 ID 移到新 ID。只有當主機已獲核准、且伺服器上已不存在使用舊 ID 的主機時，伺服器才會簽署該聲明；輔助程式也只接受它已信任的伺服器發出的聲明。代理日誌會記錄輔助程式何時被移動，或伺服器拒絕的原因。",
+      "p3": "如果主機現在向另一台伺服器回報，或伺服器拒絕移動輔助程式，輔助程式會拒絕其命令，直到 root 將其重設。請以 root 身分執行以下命令，然後重新啟動代理，代理會再次記錄伺服器和主機。如果您在 <code>sysmanage-agent-helper.json</code> 的 <code>playbooks</code> 區段設定了 <code>server_identity_sha256</code> 或 <code>host_id</code>，請改為在那裡修改：輔助程式絕不會離開在那裡設定的 <code>host_id</code>。"
     },
     "mtls4": {
       "ask_now": "此卡片列出尚未出示憑證的主機。<strong>立即向這些主機要求憑證</strong>會讓它們的每個代理程式立即申請憑證並重新連線以出示憑證，而不必等待每日檢查。版本過舊、無法執行此操作的代理程式會在卡片上列出：請先更新它。",
@@ -20555,6 +20556,12 @@
       "h": "根協助程式規則中的新區段",
       "p1": "每種 root 操作在 <code>sysmanage-agent-helper.json</code> 中都有自己的區段，沒有對應區段的操作會被拒絕。當升級帶來新的操作種類時，會自動為您新增其區段：套件會執行 <code>sysmanage-agent-helper upgrade-rules</code>，當某個操作需要該區段時，協助程式也會這麼做。只會新增檔案中從未有過的區段，使用套件提供的預設值，原本的檔案會以 <code>sysmanage-agent-helper.json.bak-</code> 加上時間的名稱保留在旁邊。檔案中已有的內容不會改變，您移除的區段不會被重新新增，沒有 <code>\"version\"</code> 行的檔案保持原樣。",
       "p2": "若要讓某個操作保持關閉，請在其區段中設定 <code>\"enabled\": false</code>，而不是移除該區段。若要手動新增新區段，請以 root 身分執行："
+    },
+    "mtls5": {
+      "refused_title": "主機顯示為連線遭拒",
+      "refused_symptom": "<strong>症狀：</strong>主機清單中某台主機的狀態顯示為<em>連線遭拒</em>，主機頁面上顯示說明原因的紅色提示",
+      "refused_cause": "<strong>原因：</strong>伺服器拒絕了代理的用戶端憑證：簽發給另一台主機的憑證（該主機已刪除後重新註冊，或其代理的檔案已移至新機器）、並非由本伺服器簽發的憑證、已被較新憑證取代的憑證、已過期的憑證，或在憑證設為強制時未提供任何憑證",
+      "refused_fix": "<strong>解決方法：</strong>依照提示操作。3.16.1.52 及更新版本的代理會自行替換簽發給另一台主機的憑證。對於較舊的代理，或並非由本伺服器簽發的憑證，請將 <code>/etc/sysmanage-agent</code>（Windows 上為 <code>C:\\ProgramData\\SysManage</code>）中的 <code>client.crt</code> 和 <code>client.key</code> 移到別處並重新啟動代理；代理隨後會申請新憑證。對於已被取代的憑證，請檢查是否有另一台機器在執行該代理的副本；如果這台機器就是該主機，請在主機頁面上使用<strong>重新註冊代理</strong>。伺服器最多每小時記錄一次原因，下一次連線被接受時提示即會消失。"
     }
   },
   "ent": {
