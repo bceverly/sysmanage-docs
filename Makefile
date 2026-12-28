@@ -1809,10 +1809,10 @@ SUPPLY_SEMGREP_DEP :=
 else
 SUPPLY_SEMGREP := $(SUPPLY_SEMGREP_VENV)/bin/semgrep
 SUPPLY_SEMGREP_DEP := $(SUPPLY_SEMGREP_VENV)/.installed
-$(SUPPLY_SEMGREP_VENV)/.installed: requirements-semgrep.txt
+$(SUPPLY_SEMGREP_VENV)/.installed: requirements-semgrep.txt requirements-lock-pip.txt
 	@echo "Creating the semgrep tool venv ($(SUPPLY_SEMGREP_VENV))..."
 	@$(PYTHON) -m venv $(SUPPLY_SEMGREP_VENV)
-	@$(SUPPLY_SEMGREP_VENV)/bin/pip install --quiet --upgrade pip
+	@$(SUPPLY_SEMGREP_VENV)/bin/pip install --quiet --require-hashes -r requirements-lock-pip.txt
 	@$(SUPPLY_SEMGREP_VENV)/bin/pip install --quiet -r requirements-semgrep.txt \
 		|| echo "Note: semgrep is not available on this platform; lint-backdoor will skip"
 	@touch $@

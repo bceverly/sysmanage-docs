@@ -33,10 +33,30 @@ jobs:
     runs-on: ubuntu-latest
     timeout-minutes: 40
     steps:
-      - name: Harden the runner (audit outbound calls)
+      - name: Harden the runner (block outbound calls but the allowlist)
         uses: step-security/harden-runner@2729a7c62761011636927c1fdd6ae297c79cf96c # v2.24.1
         with:
-          egress-policy: audit
+          egress-policy: block
+          # Allowed: no audit run of this job was available, so only
+          # what its steps fetch; anything else is refused and shows as an
+          # annotation.  A new endpoint: add it here.  GitHub's own are
+          # required by scripts/check_harden_runner.py (GITHUB_BASE).
+          allowed-endpoints: >-
+            github.com:443
+            api.github.com:443
+            *.actions.githubusercontent.com:443
+            *.blob.core.windows.net:443
+            *.githubapp.com:443
+            prod.app-api.stepsecurity.io:443
+            codeload.github.com:443
+            cwe.mitre.org:443
+            googlechromelabs.github.io:443
+            nodejs.org:443
+            objects.githubusercontent.com:443
+            raw.githubusercontent.com:443
+            registry.npmjs.org:443
+            release-assets.githubusercontent.com:443
+            storage.googleapis.com:443
 
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
@@ -132,3 +152,67 @@ jobs:
               "$pa11y" --config .pa11yrc.json "http://localhost:8080/$page"
             fi
           done
+
+  # The one check the main-protection ruleset requires (2026-12-27, as in
+  # sysmanage and sysmanage-agent): its name never changes, so renaming or
+  # splitting a job cannot leave pull requests waiting on a check nothing
+  # reports.  It needs every other job in this workflow and refuses to pass
+  # if one is missing (tests/test_ci_summary_job.py checks it before a push).
+  all-passed:
+    name: All CI checks passed
+    if: ${{ always() }}
+    needs:
+      - checks
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - name: Harden the runner (block outbound calls but the allowlist)
+        uses: step-security/harden-runner@2729a7c62761011636927c1fdd6ae297c79cf96c # v2.24.1
+        with:
+          egress-policy: block
+          # The same job in sysmanage and the agent reaches only GitHub
+          # (audit runs 2026-12-24 to 26); anything else is refused.  GitHub's
+          # own are required by scripts/check_harden_runner.py (GITHUB_BASE).
+          allowed-endpoints: >-
+            github.com:443
+            api.github.com:443
+            *.actions.githubusercontent.com:443
+            *.blob.core.windows.net:443
+            *.githubapp.com:443
+            prod.app-api.stepsecurity.io:443
+
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+          sparse-checkout: .github/workflows/checks.yml
+          sparse-checkout-cone-mode: false
+
+      - name: Every job in this workflow is one this waits for
+        env:
+          NEEDS: ${{ toJSON(needs) }}
+        run: |
+          set -eu
+          awk '/^jobs:/ { in_jobs = 1; next }
+               in_jobs && /^  [A-Za-z0-9_-]+:[ ]*$/ { sub(/^  /, ""); sub(/:.*/, ""); print }' \
+            .github/workflows/checks.yml | grep -vx all-passed | sort > jobs.txt
+          printf '%s' "$NEEDS" | jq -r 'keys[]' | sort > needs.txt
+          if ! cmp -s jobs.txt needs.txt; then
+            echo "::error::'All CI checks passed' must need every other job in checks.yml; the differences:"
+            diff jobs.txt needs.txt || true
+            exit 1
+          fi
+
+      - name: Every one of them passed or was skipped
+        env:
+          NEEDS: ${{ toJSON(needs) }}
+        run: |
+          set -eu
+          FAILED=$(printf '%s' "$NEEDS" |
+                   jq -r 'to_entries[] | select(.value.result != "success" and .value.result != "skipped") |
+                          "\(.key) (\(.value.result))"')
+          if [ -n "$FAILED" ]; then
+            echo "::error::Not every docs check passed:"
+            printf '%s\n' "$FAILED" | sed 's/^/  /'
+            exit 1
+          fi
+          printf '%s' "$NEEDS" | jq -r 'to_entries[] | "  \(.key): \(.value.result)"'
