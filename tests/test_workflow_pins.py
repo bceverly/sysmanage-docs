@@ -36,7 +36,11 @@ def test_publish_jobs_name_their_runner(name):
 # branch rule and reviewers GitHub enforces whatever a branch's copy of the
 # workflow says (ROADMAP 28.14, sysmanage docs/security/build-boxes.md).
 _NO_ENVIRONMENT_OK = {
-    "GITHUB_TOKEN"
+    "GITHUB_TOKEN",
+    # The automation app (dependabot-auto-merge.yml, dependabot-watch.yml),
+    # as in sysmanage's list.
+    "SYSMANAGE_APP_CLIENT_ID",
+    "SYSMANAGE_APP_PRIVATE_KEY",
 }
 _KNOWN_EXCEPTIONS = {}
 
