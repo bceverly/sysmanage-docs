@@ -42,7 +42,9 @@ on:
   # And every hour, at a fixed minute that is not :00 (the busiest minute on
   # GitHub's schedulers): channels that publish later than the release run
   # (Launchpad, Copr, OBS, the Snap Store, Homebrew, winget) are picked up
-  # without anyone dispatching, and lag is measured hourly.
+  # without anyone dispatching, and lag is measured hourly.  An hourly run
+  # that finds nothing new skips the search index, the PDFs and the deploy
+  # (the "Decide whether to deploy" step below); every other trigger deploys.
   schedule:
     - cron: '41 * * * *'
   workflow_dispatch:
@@ -69,6 +71,7 @@ jobs:
       contents: read
     outputs:
       alerts: ${{ steps.alerts.outputs.alerts }}
+      changed: ${{ steps.changed.outputs.changed }}
     steps:
       - name: Harden the runner (block outbound calls but the allowlist)
         uses: step-security/harden-runner@2729a7c62761011636927c1fdd6ae297c79cf96c # v2.24.1
@@ -192,10 +195,36 @@ jobs:
             echo "alerts=$(jq -c -s '{groups: (map(.groups) | add)}' "${files[@]}" | base64 -w0)" >> "$GITHUB_OUTPUT"
           fi
 
+      # Everything that varies between runs is now in _site: the pages, this
+      # run's Download page and state.json, and the docs version.  One digest
+      # of it and of the commit (scripts/site_digest.py; the per-run times in
+      # state.json left out) is published as site-digest.txt.  An hourly run
+      # whose digest equals the live site's stops here: nothing it would
+      # publish differs.  A push, a release's dispatch, the prune's
+      # workflow_run and a manual run always deploy, and so does an hourly run
+      # that cannot read the live digest.  The issues job runs either way.
+      - name: Decide whether to deploy
+        id: changed
+        env:
+          EVENT: ${{ github.event_name }}
+          SHA: ${{ github.sha }}
+          RUN_ID: ${{ github.run_id }}
+        run: |
+          digest=$(python3 scripts/site_digest.py _site --extra "$SHA" --write)
+          live=$(curl -fsS --max-time 30 "https://sysmanage.org/site-digest.txt?run=$RUN_ID" 2>/dev/null | tr -d '[:space:]' || true)
+          echo "This run: $digest; live site: ${live:-unknown}"
+          if [ "$EVENT" = schedule ] && [ -n "$live" ] && [ "$live" = "$digest" ]; then
+            echo "changed=false" >> "$GITHUB_OUTPUT"
+            echo "::notice::Nothing changed since the last deploy; the site is not rebuilt."
+          else
+            echo "changed=true" >> "$GITHUB_OUTPUT"
+          fi
+
       # Documentation search (assets/js/search.js) reads one index per
       # language; it is generated here from the staged pages and the locale
       # files so it always matches what is published, and is never committed.
       - name: Build the search index
+        if: steps.changed.outputs.changed == 'true'
         run: python3 scripts/build_search_index.py _site
 
       # The whitepapers as PDF, one per paper and language, printed from the
@@ -207,6 +236,7 @@ jobs:
       # where the script's `import 'playwright'` looks; the Noto fonts cover
       # Arabic, Devanagari and Chinese, Japanese and Korean.
       - name: Build the whitepaper PDFs
+        if: steps.changed.outputs.changed == 'true'
         run: |
           npm ci --ignore-scripts --no-audit --no-fund --prefix tools/ci
           ln -s tools/ci/node_modules node_modules
@@ -219,6 +249,7 @@ jobs:
       # two artifacts of one name ("Multiple artifacts named github-pages",
       # 2026-12-05).
       - name: Upload artifact
+        if: steps.changed.outputs.changed == 'true'
         uses: actions/upload-pages-artifact@184611a949513b20f61dfa428290541c8711cfdf # v5.0.1
         with:
           path: _site
@@ -226,6 +257,7 @@ jobs:
 
   deploy:
     needs: build
+    if: needs.build.outputs.changed == 'true'
     runs-on: ubuntu-26.04
     timeout-minutes: 20
     # One deployment at a time, and one that has started is never canceled;
