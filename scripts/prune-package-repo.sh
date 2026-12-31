@@ -36,7 +36,7 @@ ROOT="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
 REPO="$ROOT/repo"
 [ -d "$REPO" ] || { echo "No repo/ at $REPO"; exit 1; }
 
-REMOVE="$(mktemp)"; trap 'rm -f "$REMOVE"' EXIT
+REMOVE="$(mktemp)"; VERIFY_KEYRING=""; trap 'rm -f "$REMOVE" ${VERIFY_KEYRING:+"$VERIFY_KEYRING"}' EXIT
 # Path relative to $REPO, for log lines.  Anchored prefix-strip, not a sed
 # substitution: the sed form was unanchored (it would have cut "$REPO/" out of
 # the MIDDLE of a path) and it left "$REPO" itself untouched, which is how a
@@ -108,6 +108,14 @@ projected=$(( (start_bytes - removed_bytes) / 1048576 ))
 echo "Marked $count path(s) to remove."
 if [ "$DRY_RUN" = "0" ]; then
   xargs -r -d '\n' rm -rf < "$REMOVE"
+  # What the bucket holds is checked before it is re-indexed and re-signed
+  # (ROADMAP 28.39): a .deb the last signed InRelease does not list, with
+  # the same SHA-256, is left out of the new index
+  # (scripts/verify_pulled_repo.py, shared from sysmanage-agent).  The key is
+  # the public half of the one the previous step imported, never the bucket's.
+  VERIFY_KEYRING="$(mktemp)"
+  gpg --batch --export > "$VERIFY_KEYRING"
+  [ -s "$VERIFY_KEYRING" ] || { echo "ERROR: no signing key imported; cannot check the pulled apt pools" >&2; exit 1; }
   # apt
   # Process substitution, NOT `find | while`.  A piped while-loop runs in a
   # SUBSHELL, so an `exit 1` inside it exits only that subshell and the script
@@ -131,6 +139,7 @@ if [ "$DRY_RUN" = "0" ]; then
     # 2026-08-16 signing failed for both repos ("No secret key") and the job
     # still reported success, publishing unsigned metadata with a green tick.
     # Check the status explicitly and abort.
+    python3 "$(dirname "$0")/verify_pulled_repo.py" deb --root "$debroot" --keyring "$VERIFY_KEYRING"
     if "$(dirname "$0")/build-apt-repo.sh" "$debroot"; then
       echo "  regen apt: $(rel "$debroot")"
     else
