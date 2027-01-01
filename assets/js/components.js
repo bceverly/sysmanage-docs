@@ -1,4 +1,4 @@
-// Copyright (c) 2024-2026 Bryan Everly
+// Copyright (c) 2024-2027 Bryan Everly
 // Licensed under the GNU Affero General Public License v3.0 (AGPL-3.0).
 // See the LICENSE file in the project root for the full terms.
 
@@ -118,7 +118,7 @@ class Components {
                 </div>
             </div>
             <div class="footer-bottom">
-                <p data-i18n="footer.copyright">&copy; 2024-2026 SysManage. All rights reserved.</p>
+                <p data-i18n="footer.copyright">&copy; 2024-2027 SysManage. All rights reserved.</p>
                 <p class="footer-translation-note" data-i18n="footer.translation_disclosure" data-i18n-html>Translations into languages other than English are machine-generated and have not been reviewed by a native speaker. Corrections are welcome &mdash; see <a href="https://github.com/bceverly/sysmanage/blob/main/CONTRIBUTING.md" target="_blank">CONTRIBUTING.md</a>.</p>
             </div>
         </div>
